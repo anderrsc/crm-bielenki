@@ -372,7 +372,7 @@ flowchart LR
 ### 6.12 IA — Central de IA, Lia e JARVIS → ver §10.
 
 ### 6.13 Automações
-`/automacoes` (`automations-hub.tsx`, `workflow-builder.tsx`, `automation-settings.tsx`), `workflows`, `automation_rules`. ⚠️ O construtor existe (E2E salva rascunho), mas o uso real em produção **não foi verificado** ❓. O despacho de mensagens agendadas é feito por `pg_cron` (`crm-bielenki-whatsapp-dispatcher`, a cada 5 min).
+`/automacoes` (`automations-hub.tsx`, `workflow-builder.tsx`, `automation-settings.tsx`), `workflows`, `automation_rules`. ⚠️ **Os fluxos não enviam nada**: não existe quem execute `workflow_executions`. A tela avisa isso, só salva rascunho, e a migração `20261130171500_automacoes_sem_envio.sql` desativa os fluxos, cancela as execuções pendentes e faz `trigger_workflow_event` parar de registrar. O despacho de mensagens agendadas é feito por `pg_cron` (`crm-bielenki-whatsapp-dispatcher`, a cada 5 min).
 
 ### 6.14 Configurações e administração
 - **Telas:**

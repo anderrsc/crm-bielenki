@@ -693,7 +693,6 @@ export async function saveWorkflow(formData: FormData) {
 
   const id = String(formData.get("id") || "");
   const name = String(formData.get("name") || "").trim();
-  const status = String(formData.get("status") || "rascunho");
   if (!name) redirect("/automacoes/novo?erro=Informe o nome do fluxo");
 
   let steps: unknown[] = [], conditions: unknown[] = [];
@@ -704,7 +703,8 @@ export async function saveWorkflow(formData: FormData) {
     company_id: profile.company_id,
     name,
     description: String(formData.get("description") || "").trim() || null,
-    status,
+    // Nada executa os fluxos: nenhum é salvo como ativo.
+    status: "rascunho",
     trigger_type: String(formData.get("trigger_type") || "manual"),
     trigger_config: (() => { try { return JSON.parse(String(formData.get("trigger_config") || "{}")); } catch { return {}; } })(),
     conditions,
@@ -723,16 +723,6 @@ export async function saveWorkflow(formData: FormData) {
     revalidatePath("/automacoes");
     redirect(`/automacoes?salvo=1`);
   }
-}
-
-export async function toggleWorkflow(formData: FormData) {
-  const db = await createClient();
-  const id = String(formData.get("id") || "");
-  const currentStatus = String(formData.get("current_status") || "inativo");
-  const newStatus = currentStatus === "ativo" ? "inativo" : "ativo";
-  const { error } = await db.from("workflows").update({ status: newStatus, updated_at: new Date().toISOString() }).eq("id", id);
-  if (error) redirect(`/automacoes?erro=${encodeURIComponent(error.message)}`);
-  revalidatePath("/automacoes");
 }
 
 export async function deleteWorkflow(formData: FormData) {
