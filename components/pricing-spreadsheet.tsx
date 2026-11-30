@@ -1,5 +1,6 @@
 "use client";
 
+import { foldText } from "@/lib/query";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AlertTriangle, Check, Plus, Save, Search, Trash2, ToggleLeft, ToggleRight } from "lucide-react";
 import { bulkSavePrices } from "@/app/(crm)/pricing-actions";
@@ -145,11 +146,11 @@ export function PricingSpreadsheet({ initialRows, canManage }: { initialRows: Pr
   const [isPending, startTransition] = useTransition();
 
   const visible = useMemo(() => {
-    const query = filter.trim().toLowerCase();
+    const query = foldText(filter.trim());
     return rows
       .filter((row) => !deleted.has(row.id))
       .filter((row) => catFilter === "Todos" || row.category === catFilter)
-      .filter((row) => !query || row.product.toLowerCase().includes(query) || (row.notes ?? "").toLowerCase().includes(query))
+      .filter((row) => !query || foldText(row.product).includes(query) || foldText(row.notes ?? "").includes(query))
       .sort((a, b) => Number(b.id.startsWith("new-")) - Number(a.id.startsWith("new-"))
         || productOrder.compare(`${a.category}-${a.product}`, `${b.category}-${b.product}`));
   }, [rows, deleted, catFilter, filter]);

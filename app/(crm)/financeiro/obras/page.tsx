@@ -1,3 +1,4 @@
+import { searchFilter } from "@/lib/query";
 import Link from "next/link";
 import { getRequestClient } from "@/lib/supabase/server";
 import { money } from "@/lib/utils";
@@ -16,7 +17,7 @@ export default async function OrderResultsPage({ searchParams }: { searchParams:
   const situacao = search.situacao && SITUACOES[search.situacao] ? search.situacao : "abertas";
   const page = Math.max(1, Number.parseInt(search.pagina ?? "1", 10) || 1);
   let query = db.from("v_order_result").select("*").order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE);
-  if (term) query = query.or(`order_number.ilike.*${term}*,client_name.ilike.*${term}*`);
+  if (term) query = query.or(searchFilter(["order_number", "client_name"], term));
   if (situacao === "abertas") query = query.not("operational_status", "in", "(finalizado,cancelado)");
   if (situacao === "semprevisao") query = query.is("expected_cost", null);
   const [{ data, error }, { data: allowed }] = await Promise.all([query, db.rpc("has_table_access", { resource: "financial_entries", action: "update" })]);

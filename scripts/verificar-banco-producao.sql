@@ -311,7 +311,7 @@ with expected_columns(table_name, column_name) as (
   ('public', 'fiscal_audit', '', 'e80abf5e200fa26195f8ad23ba6ac08e'),
   ('public', 'fiscal_classification_guard', '', '85ec7cf6e081df0b5a92739e570e1484'),
   ('public', 'generate_operational_alerts', '', 'f90c6cfb40f46dc766475b7a3a1af8e6'),
-  ('public', 'global_search', 'p_query text', '61c02c377e0157cb5b08a4c2cd65f343'),
+  ('public', 'global_search', 'p_query text', '99a84f755b7a8330334066b5deef9602'),
   ('public', 'guard_cash_opening_balance', '', 'd0646d5486640755bd4b4e2f04c6a77d'),
   ('public', 'guard_installation_completion', '', '2a117be52760d203d2d08538c65b4d09'),
   ('public', 'guard_profile_update', '', '16b603fce59d1fdaa4d372958a1dc9cf'),

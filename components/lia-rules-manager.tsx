@@ -1,4 +1,5 @@
 "use client";
+import { foldText } from "@/lib/query";
 import { useState, useTransition, useMemo } from "react";
 import { ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Circle, Search, Shield, Zap, User, Ban } from "lucide-react";
 import { toggleLiaRule, updateRuleAutonomy } from "@/app/(crm)/lia-central-actions";
@@ -97,7 +98,7 @@ function CategorySection({ blockN, rules, search, onToggle, onAutonomy }: {
   const [open, setOpen] = useState(false);
   const block = BLOCKS.find(b => b.n === blockN);
   const filtered = useMemo(() => search
-    ? rules.filter(r => r.title.toLowerCase().includes(search) || String(r.rule_number).includes(search))
+    ? rules.filter(r => foldText(r.title).includes(search) || String(r.rule_number).includes(search))
     : rules, [rules, search]);
   if (search && filtered.length === 0) return null;
   const active = rules.filter(r => r.is_active).length;
@@ -134,7 +135,7 @@ export function LiaRulesManager({ initialRules }: { initialRules: LiaRuleRow[] }
   const [msg, setMsg] = useState<{ text: string; tone: "ok" | "error" } | null>(null);
   const [, startT] = useTransition();
 
-  const q = search.trim().toLowerCase();
+  const q = foldText(search.trim());
   const grouped = useMemo(() => {
     const map = new Map<number, LiaRuleRow[]>();
     for (const r of rules) {
