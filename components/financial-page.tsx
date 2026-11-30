@@ -1,3 +1,4 @@
+import { searchFilter } from "@/lib/query";
 import { MobileCollapse } from "./mobile-collapse";
 import { PaymentReversals } from "@/components/payment-reversals";
 import { SupplierCredits } from "@/components/supplier-credits";
@@ -61,7 +62,7 @@ export async function FinancialPage({ filter, error, received, created, notice, 
   const servico = filters.servico && /^[0-9a-f-]{36}$/i.test(filters.servico) ? filters.servico : undefined;
   let q = db.from("v_financial_entries").select("*").order("due_date", { ascending: true }).order("id", { ascending: true }).range(from, to);
   if (filter) q = q.eq("entry_type", filter);
-  if (safeTerm) q = q.or(`description.ilike.*${safeTerm}*,client_name.ilike.*${safeTerm}*,supplier_name.ilike.*${safeTerm}*`);
+  if (safeTerm) q = q.or(searchFilter(["description", "client_name", "supplier_name"], safeTerm));
   if (isDate(filters.de)) q = q.gte("due_date", filters.de!);
   if (isDate(filters.ate)) q = q.lte("due_date", filters.ate!);
   if (servico) q = q.eq("sale_type_id", servico);

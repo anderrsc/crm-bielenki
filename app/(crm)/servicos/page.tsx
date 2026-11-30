@@ -1,3 +1,4 @@
+import { accentPattern, searchFilter } from "@/lib/query";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getRequestClient } from "@/lib/supabase/server";
@@ -26,9 +27,9 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
   if (filtro === "concluidos") query = query.eq("status", "concluido");
   if (tipo) query = query.eq("kind", tipo);
   if (term) {
-    const { data: found } = await db.from("clients").select("id").ilike("name", `%${term}%`).limit(200);
+    const { data: found } = await db.from("clients").select("id").filter("name", "imatch", accentPattern(term)).limit(200);
     const ids = (found ?? []).map((c) => c.id);
-    query = query.or([`service_number.ilike.*${term}*`, `description.ilike.*${term}*`, ids.length ? `client_id.in.(${ids.join(",")})` : ""].filter(Boolean).join(","));
+    query = query.or([searchFilter(["service_number", "description"], term), ids.length ? `client_id.in.(${ids.join(",")})` : ""].filter(Boolean).join(","));
   }
   const [{ data, error }, { data: canCreate }] = await Promise.all([query, db.rpc("has_table_access", { resource: "service_orders", action: "insert" })]);
   if (error) return <div className="mx-auto max-w-5xl"><p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">Não foi possível carregar os serviços. Atualize a página.</p></div>;

@@ -1,3 +1,4 @@
+import { accentPattern } from "@/lib/query";
 import Link from "next/link";
 import { getRequestClient } from "@/lib/supabase/server";
 import { deadlineFrom, spDate } from "@/lib/service-order";
@@ -24,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   else if (filtro === "impressas") query = query.not("os_printed_at", "is", null).order("os_printed_at", { ascending: false });
   else query = query.order("created_at", { ascending: false });
   if (term) {
-    const { data: found } = await db.from("clients").select("id").ilike("name", `%${term}%`).limit(200);
+    const { data: found } = await db.from("clients").select("id").filter("name", "imatch", accentPattern(term)).limit(200);
     query = query.in("client_id", (found ?? []).map(c => c.id).concat("00000000-0000-0000-0000-000000000000"));
   }
   const { data, error } = await query;
@@ -59,7 +60,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   else if (filtro === "impressas") serviceQuery = serviceQuery.neq("status", "cancelado").not("os_printed_at", "is", null).order("os_printed_at", { ascending: false });
   else serviceQuery = serviceQuery.neq("status", "cancelado").order("created_at", { ascending: false });
   if (term) {
-    const { data: found } = await db.from("clients").select("id").ilike("name", `%${term}%`).limit(200);
+    const { data: found } = await db.from("clients").select("id").filter("name", "imatch", accentPattern(term)).limit(200);
     serviceQuery = serviceQuery.in("client_id", (found ?? []).map(c => c.id).concat("00000000-0000-0000-0000-000000000000"));
   }
   const serviceResult = await serviceQuery;
