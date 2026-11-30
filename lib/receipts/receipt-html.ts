@@ -62,6 +62,9 @@ export function renderReceiptHtml(d: ReceiptData, a: ReceiptAssets): string {
   const paidPct = d.net > 0 ? Math.min(100, ((d.paidBefore + d.amount) / d.net) * 100) : 100;
   const prevPct = d.net > 0 ? Math.min(100, (d.paidBefore / d.net) * 100) : 0;
   const nowPct = Math.max(0, paidPct - prevPct);
+  // Com saldo em aberto nunca mostra 100%, mesmo que o arredondamento chegue lá.
+  const open = d.balance > 0.009;
+  const shownPct = open ? Math.min(99, Math.round(paidPct)) : 100;
   const ref = d.orderNumber ? `à baixa do pedido nº ${esc(d.orderNumber)}` : d.saleNumber ? `à baixa da venda nº ${esc(d.saleNumber)}` : `a: ${esc(d.reference || "lançamento")}`;
   const refTail = d.quoteNumber ? `, vinculado ao orçamento ${esc(d.quoteNumber)}` : "";
   const itemsTotal = d.items.reduce((s, i) => s + i.total, 0);
@@ -128,8 +131,9 @@ table.items tfoot td{padding:2.2mm 2.5mm;font-weight:700;font-size:8.8pt;border-
 .line.this{background:var(--red-soft);margin:.8mm -2mm;padding:1.4mm 2mm;border-radius:4px;color:var(--ink);font-weight:600}
 .line.this b{color:var(--red);font-weight:700}
 .line.saldo{border-top:1.5px solid var(--ink);margin-top:1.5mm;padding-top:2mm;font-size:10pt;font-weight:700;color:var(--ink)} .line.saldo b{font-weight:700}
-.progress{margin-top:2.5mm}.bar{height:2mm;background:var(--soft);border-radius:2mm;overflow:hidden;display:flex}
-.bar i{display:block;height:100%}.bar i.prev{background:#9ca3af}.bar i.now{background:var(--red)}
+.progress{margin-top:2.5mm}.bar{height:2mm;background:var(--line);border-radius:2mm;overflow:hidden;display:flex}
+/* Tudo o que está pago é verde (antes em tom claro); o cinza que sobra é o saldo. Vermelho lia como dívida. */
+.bar i{display:block;height:100%}.bar i.prev{background:#86c79a}.bar i.now{background:var(--green)}
 .cap{display:flex;justify-content:space-between;margin-top:1.2mm;font-size:7.2pt;color:var(--muted)}
 .badge{display:inline-block;padding:.8mm 2.6mm;border-radius:20px;font-size:7.6pt;font-weight:700;letter-spacing:.3px;text-transform:uppercase}
 .badge.quitado{background:#dcfce7;color:var(--green)}.badge.parcial{background:#fef3c7;color:var(--amber)}
@@ -196,7 +200,7 @@ table.items tfoot td{padding:2.2mm 2.5mm;font-weight:700;font-size:8.8pt;border-
       <div class="line this"><span>Baixa neste recibo</span><b>R$ ${brl(d.amount)}</b></div>
       <div class="line saldo"><span>Saldo restante</span><b>R$ ${brl(Math.max(0, d.balance))}</b></div>
       <div class="progress"><div class="bar"><i class="prev" style="width:${prevPct.toFixed(1)}%"></i><i class="now" style="width:${nowPct.toFixed(1)}%"></i></div>
-        <div class="cap"><span>${Math.round(paidPct)}% pago</span><span>${100 - Math.round(paidPct)}% a pagar</span></div></div>
+        <div class="cap"><span>${shownPct}% pago</span><span>${open ? `${100 - shownPct}% a pagar` : "Quitado"}</span></div></div>
     </div>
   </div>
   <p class="note">${d.notes ? `<b>Observação:</b> ${esc(d.notes)} · ` : ""}Documento financeiro${d.orderNumber ? ` vinculado ao pedido nº ${esc(d.orderNumber)}` : ""}; não é ficha de produção. Recibo gerado automaticamente pelo CRM Bielenki.</p>

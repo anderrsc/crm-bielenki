@@ -1,3 +1,4 @@
+import { accentPattern } from "@/lib/query";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -38,7 +39,7 @@ export default async function BankReconciliationPage({searchParams}:{searchParam
   const canWrite=access['bank_reconciliation:update']&&access['financial_entries:select']&&access['financial_entries:update']&&access['payments:select'];
   const selectedMovement=search.movimento&&z.uuid().safeParse(search.movimento).success?search.movimento:null;
   if(search.movimento&&!selectedMovement)notFound();
-  const query=account?db.from('bank_statement_rows').select('id,account_id,external_id,posted_at,amount,description,status,payment_id,generated_payment_id',{count:'exact'}).eq('account_id',account).eq('status',status).ilike('description',`%${term.replace(/[\\%_]/g,'\\$&')}%`).order('posted_at',{ascending:false}).order('id').range((page-1)*20,page*20-1):null;
+  const query=account?db.from('bank_statement_rows').select('id,account_id,external_id,posted_at,amount,description,status,payment_id,generated_payment_id',{count:'exact'}).eq('account_id',account).eq('status',status).filter('description','imatch',accentPattern(term)).order('posted_at',{ascending:false}).order('id').range((page-1)*20,page*20-1):null;
   const [list,detail]=await Promise.all([query??{data:[],count:0,error:null},selectedMovement?db.from('bank_statement_rows').select('id,account_id,external_id,posted_at,amount,description,status,payment_id,generated_payment_id').eq('id',selectedMovement).eq('account_id',account).maybeSingle():{data:null,error:null}]);
   if(list.error||detail.error)return <p role="alert">Não foi possível carregar o extrato. Atualize a página.</p>;
   if(selectedMovement&&!detail.data)notFound();
@@ -81,7 +82,7 @@ async function MovementPanel({movement:r,accountName,access,canWrite,search}:{mo
   const before=unsigned(search.antes)||null;
   const [candidates,entries,duplicates,categories,history]=await Promise.all([
     canWrite&&r.status==='pending'?db.rpc('bank_reconciliation_candidates',{p_row:r.id,p_window:window,p_query:query||null}):{data:[],error:null},
-    canWrite&&access['payments:insert']&&r.status==='pending'?db.from('financial_entries').select('id,description,open_amount,due_date').eq('entry_type',Number(r.amount)>0?'receber':'pagar').neq('status','cancelado').gte('open_amount',Math.abs(Number(r.amount))).ilike('description',`%${query.replace(/[\\%_]/g,'\\$&')}%`).order('due_date').order('id').limit(30):{data:[],error:null},
+    canWrite&&access['payments:insert']&&r.status==='pending'?db.from('financial_entries').select('id,description,open_amount,due_date').eq('entry_type',Number(r.amount)>0?'receber':'pagar').neq('status','cancelado').gte('open_amount',Math.abs(Number(r.amount))).filter('description','imatch',accentPattern(query)).order('due_date').order('id').limit(30):{data:[],error:null},
     db.from('bank_statement_rows').select('id,description,status').eq('account_id',r.account_id).eq('posted_at',r.posted_at).eq('amount',r.amount).eq('status','matched').neq('id',r.id).limit(5),
     canWrite&&r.status==='pending'&&Number(r.amount)<0?db.from('financial_categories').select('id,name').eq('entry_type','pagar').eq('active',true).order('name'):{data:[],error:null},
     db.rpc('bank_reconciliation_history',{p_row:r.id,p_before:before}),

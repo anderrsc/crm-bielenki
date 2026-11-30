@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { summarizePending, type PendingItem } from '@/lib/pending';
 import { agendaStatus, agendaTimestamp } from '@/lib/agenda';
-import { pageNumber, searchFilter } from '@/lib/query';
+import { accentPattern, foldText, pageNumber, searchFilter } from '@/lib/query';
 import { money, shortDate, localISODate, proxyLogoUrl } from '@/lib/utils';
 import { encryptSecret, decryptSecret, maskSecret } from '@/lib/encrypt';
 import { gutterCategoryForProduct, gutterItemTypeForCategory, isFabricationCategory, normalizeGutterThickness, normalizeGutterColor } from '@/lib/gutters';
@@ -34,8 +34,15 @@ describe('agenda dates and status', () => {
 describe('pagination and search', () => {
   test.each(['NaN','Infinity','-2','0','1.5','9007199254740992','bad',''])('invalid page %s falls back to page one',p=>expect(pageNumber(p)).toBe(1));
   test.each(['1','2','50'])('valid page %s',p=>expect(pageNumber(p)).toBe(Number(p)));
-  test('quotes PostgREST input with separators',()=>expect(searchFilter(['name','phone'],'João, (Rau)')).toBe('name.ilike."%João, (Rau)%",phone.ilike."%João, (Rau)%"'));
-  test('escapes wildcard and quotes',()=>expect(searchFilter(['name'],'10%_"')).toBe('name.ilike."%10\\%\\_\\"%"'));
+  test('quotes PostgREST input with separators',()=>expect(searchFilter(['name','phone'],'João, Rau')).toBe('name.imatch."j[oóòôõö][aáàâãä][oóòôõö], r[aáàâãä][uúùûü]",phone.imatch."j[oóòôõö][aáàâãä][oóòôõö], r[aáàâãä][uúùûü]"'));
+  test('busca ignora acentos nos dois sentidos e trata o digitado ao pé da letra',()=>{
+    for(const termo of ['joao','João','JOAO']) expect(new RegExp(accentPattern(termo),'i').test('Maria João')).toBe(true);
+    expect(new RegExp(accentPattern('jaragua (sc)'),'i').test('Jaraguá (SC)')).toBe(true);
+    expect(new RegExp(accentPattern('a.c'),'i').test('abc')).toBe(false);
+    expect(accentPattern('')).toBe('^');
+    expect(foldText('Ângela Conceição')).toBe('angela conceicao');
+    expect(searchFilter(['name'],'2.5"')).toBe('name.imatch."2\\\\.5\\""');
+  });
 });
 
 describe('quote catalog',()=>{

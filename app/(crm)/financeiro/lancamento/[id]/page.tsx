@@ -91,7 +91,7 @@ export default async function FinancialEntryPage({ params, searchParams }: { par
     <section className="card p-5">
       <h2 className="mb-3 font-semibold">Ações</h2>
       <div className="flex flex-wrap gap-2">
-        {open && canPay === true && <PaymentDialog backHref={self} canOverpay={pagar && !!e.supplier_id} supplierCredit={credit ? Number((credit as { balance: number }).balance) : 0} entryType={e.entry_type} entryId={e.id} openAmount={Number(e.open_amount)} interestAmount={Number(e.interest_amount)} discountAmount={Number(e.discount_amount)} installmentCount={e.installment_count} firstDueDate={e.first_installment_due_date} buttonClassName="button" />}
+        {open && canPay === true && <PaymentDialog backHref={self} canOverpay={pagar && !!e.supplier_id} supplierCredit={credit ? Number((credit as { balance: number }).balance) : 0} entryType={e.entry_type} entryId={e.id} openAmount={Number(e.open_amount)} interestAmount={Number(e.interest_amount)} discountAmount={Number(e.discount_amount)} installmentCount={e.installment_count} firstDueDate={e.first_installment_due_date ?? e.due_date} buttonClassName="button" />}
         {open && <RescheduleDialog entryId={e.id} currentDueDate={e.due_date} backHref={self} label="Mudar vencimento" />}
         {canClassify === true && <Link className="button-ghost border border-sand" href={`/financeiro/classificacoes?lancamento=${e.id}`}>Classificar</Link>}
         {canClassify === true && e.display_status !== "cancelado" && <Link className="button-ghost border border-sand" href={`/financeiro/rateios?conta=${e.id}`}>Ratear</Link>}

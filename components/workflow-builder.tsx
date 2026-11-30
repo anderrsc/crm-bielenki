@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Plus, Trash2, ChevronUp, ChevronDown, Save, Play, GripVertical } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, ChevronUp, ChevronDown, Save } from "lucide-react";
 import { saveWorkflow } from "@/app/(crm)/actions";
+import { AutomationNotice } from "@/components/automation-notice";
 
 type Step = {
   id: string; type: string; name: string;
@@ -103,7 +104,6 @@ export function WorkflowBuilder({ workflow, templates }: Props) {
   const [conditions, setConditions] = useState<Condition[]>(workflow?.conditions ?? []);
   const [steps, setSteps] = useState<Step[]>(workflow?.steps ?? []);
   const [saving, startSave] = useTransition();
-  const [activating, startActivate] = useTransition();
   const [error, setError] = useState("");
 
   const whatsappTemplates = templates.filter(t => t.channel === "whatsapp");
@@ -148,7 +148,7 @@ export function WorkflowBuilder({ workflow, templates }: Props) {
     setSteps(prev => prev.map(s => s.id === id ? { ...s, config: { ...s.config, [key]: val } } : s));
   }
 
-  function buildFormData(status: string) {
+  function buildFormData() {
     if (!name.trim()) { setError("Informe o nome do fluxo."); return null; }
     if (steps.length === 0) { setError("Adicione pelo menos um passo."); return null; }
     setError("");
@@ -156,15 +156,14 @@ export function WorkflowBuilder({ workflow, templates }: Props) {
     if (workflow?.id) fd.append("id", workflow.id);
     fd.append("name", name);
     fd.append("description", description);
-    fd.append("status", status);
     fd.append("trigger_type", triggerType);
     fd.append("conditions", JSON.stringify(conditions));
     fd.append("steps", JSON.stringify(steps));
     return fd;
   }
 
-  function handleSave(status: string) {
-    const fd = buildFormData(status);
+  function handleSave() {
+    const fd = buildFormData();
     if (!fd) return;
     startSave(async () => { await saveWorkflow(fd); });
   }
@@ -179,6 +178,7 @@ export function WorkflowBuilder({ workflow, templates }: Props) {
         <h1 className="mt-2 text-3xl font-semibold">{workflow?.id ? "Editar fluxo" : "Novo fluxo"}</h1>
       </div>
 
+      <AutomationNotice />
       {error && <p className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
       {/* Identidade */}
@@ -213,11 +213,6 @@ export function WorkflowBuilder({ workflow, templates }: Props) {
             </optgroup>
           ))}
         </select>
-        {triggerType === "scheduled" && (
-          <div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-700">
-            ⏰ Fluxos agendados requerem configuração do pg_cron no Supabase. Configure o dispatcher para executar este fluxo periodicamente.
-          </div>
-        )}
       </div>
 
       {/* Condições */}
@@ -317,16 +312,10 @@ export function WorkflowBuilder({ workflow, templates }: Props) {
       {/* Actions */}
       <div className="flex items-center justify-between">
         <Link href="/automacoes" className="button-ghost">Cancelar</Link>
-        <div className="flex gap-2">
-          <button onClick={() => handleSave("rascunho")} disabled={saving}
-            className="button-ghost flex items-center gap-2">
-            <Save className="h-4 w-4" />{saving ? "Salvando..." : "Salvar rascunho"}
-          </button>
-          <button onClick={() => handleSave("ativo")} disabled={saving || activating}
-            className="button-primary flex items-center gap-2">
-            <Play className="h-4 w-4" />{activating ? "Ativando..." : "Salvar e ativar"}
-          </button>
-        </div>
+        <button onClick={handleSave} disabled={saving}
+          className="button-primary flex items-center gap-2">
+          <Save className="h-4 w-4" />{saving ? "Salvando..." : "Salvar rascunho"}
+        </button>
       </div>
     </div>
   );

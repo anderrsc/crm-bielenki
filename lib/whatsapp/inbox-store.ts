@@ -50,15 +50,29 @@ export async function autoLinkClients(db: SupabaseClient, companyId: string): Pr
   return links.length;
 }
 
+/** O mesmo celular brasileiro com e sem o 9 depois do DDD (só números puros, não "@lid"). */
+export function brPhoneVariants(phone: string): string[] {
+  if (!/^\d+$/.test(phone)) return [phone];
+  const with9 = /^55(\d{2})9(\d{8})$/.exec(phone);
+  if (with9) return [phone, `55${with9[1]}${with9[2]}`];
+  const without9 = /^55(\d{2})([6-9]\d{7})$/.exec(phone);
+  if (without9) return [phone, `55${without9[1]}9${without9[2]}`];
+  return [phone];
+}
+
 export async function getOrCreateConversation(db: SupabaseClient, companyId: string, phone: string, contactName?: string | null, opts: { aiPaused?: boolean; retried?: boolean; channelId?: string | null } = {}): Promise<InboxConversation> {
   // Conversa = empresa + número da empresa (canal) + contato. Sem canal informado,
   // vale o canal padrão (o banco preenche); conversas antigas sem canal são adotadas.
+  // Celular com e sem o 9 é o mesmo contato (o WhatsApp costuma mandar sem o 9 no DDD 47).
+  const variants = brPhoneVariants(phone);
   let q = db.from("conversations")
-    .select("id,client_id,ai_paused,unread_count,contact_name,channel_id")
-    .eq("company_id", companyId).eq("channel", "whatsapp").eq("external_id", phone);
+    .select("id,client_id,ai_paused,unread_count,contact_name,channel_id,external_id")
+    .eq("company_id", companyId).eq("channel", "whatsapp");
+  q = variants.length > 1 ? q.in("external_id", variants) : q.eq("external_id", phone);
   if (opts.channelId) q = q.or(`channel_id.eq.${opts.channelId},channel_id.is.null`);
   const { data: rows } = await q.order("created_at", { ascending: false }).limit(5);
-  const list = (rows ?? []) as Array<{ id: string; client_id: string | null; ai_paused: boolean | null; unread_count: number | null; contact_name: string | null; channel_id: string | null }>;
+  const list = ((rows ?? []) as Array<{ id: string; client_id: string | null; ai_paused: boolean | null; unread_count: number | null; contact_name: string | null; channel_id: string | null; external_id?: string | null }>)
+    .sort((a, b) => Number(a.external_id !== phone) - Number(b.external_id !== phone));
   const found = opts.channelId ? (list.find((r) => r.channel_id === opts.channelId) ?? list.find((r) => !r.channel_id)) : list[0];
   if (found) {
     if (opts.channelId && !found.channel_id) {
