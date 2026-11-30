@@ -425,7 +425,8 @@ export async function updateInstallationChecklist(formData:FormData) {
 
 export async function updateInstallationStatus(formData:FormData) {
   const db=await createClient();const id=String(formData.get("installation_id"));const status=String(formData.get("status"));if(!["agendada","em_andamento","concluida","cancelada"].includes(status))redirect(`/instalacoes/${id}?erro=Status inválido`);
-  const {error}=await db.from("installations").update({status}).eq("id",id);if(error)redirect(`/instalacoes/${id}?erro=${encodeURIComponent(error.message)}`);
+  const {data:changed,error}=await db.from("installations").update({status,completed_at:status==="concluida"?new Date().toISOString():null}).eq("id",id).select("id");if(error)redirect(`/instalacoes/${id}?erro=${encodeURIComponent(friendlyError(error.message)??error.message)}`);
+  if(!changed?.length)redirect(`/instalacoes/${id}?erro=${encodeURIComponent("Sem permissão para alterar esta instalação")}`);
   let aviso="";
   if(status==="concluida"){const {data:inst}=await db.from("installations").select("order_id").eq("id",id).maybeSingle();if(inst?.order_id)aviso=await notifyInstalled(inst.order_id);}
   revalidatePath(`/instalacoes/${id}`);redirect(`/instalacoes/${id}${aviso?`?aviso=${aviso}`:""}`);
@@ -593,7 +594,12 @@ export async function saveEmployee(formData:FormData) {
   if(!(await actorIsAdmin(db))&&(await targetIsAdmin(id)))redirect(`/configuracoes/funcionarios?erro=${encodeURIComponent("Somente administrador pode alterar outro administrador")}`);
   const full_name=String(formData.get("full_name")||"").trim();if(!full_name)redirect("/configuracoes/funcionarios?erro=Informe o nome");
   const values={full_name,phone:String(formData.get("phone")||"").trim()||null,status:formData.get("status_ativo")==="on"?"ativo":"inativo",updated_at:new Date().toISOString()};
-  const {error}=await db.from("profiles").update(values).eq("id",id);if(error)redirect(`/configuracoes/funcionarios?erro=${encodeURIComponent(error.message)}`);
+  const {data:changed,error}=await db.from("profiles").update(values).eq("id",id).select("id");if(error)redirect(`/configuracoes/funcionarios?erro=${encodeURIComponent(error.message)}`);
+  if(!changed?.length)redirect("/configuracoes/funcionarios?erro=Funcionário não encontrado");
+  // Desativado não continua logado em outro aparelho: bloqueia o login (encerra as sessões); reativar libera.
+  {const {createClient:createAdmin}=await import("@supabase/supabase-js");
+   const {error:banError}=await createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!).auth.admin.updateUserById(id,{ban_duration:values.status==="inativo"?"876000h":"none"});
+   if(banError)console.error("Funcionário: bloqueio de acesso não aplicado:",banError.message);}
   // E-mail é o login: troca no Supabase Auth e no perfil.
   const email=String(formData.get("email")||"").trim().toLowerCase();
   if(email){
