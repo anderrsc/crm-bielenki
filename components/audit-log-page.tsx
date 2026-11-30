@@ -1,3 +1,4 @@
+import { accentPattern } from "@/lib/query";
 import { getRequestClient } from "@/lib/supabase/server";
 
 // Histórico do sistema: quem criou, alterou ou removeu cada registro, com dia, hora e o que mudou.
@@ -121,7 +122,7 @@ export async function AuditLogPage(props: HistoryFilters & { tableFilter?: strin
   if (f.de && /^\d{4}-\d{2}-\d{2}$/.test(f.de)) q = q.gte("created_at", `${f.de}T00:00:00-03:00`);
   if (f.ate && /^\d{4}-\d{2}-\d{2}$/.test(f.ate)) q = q.lte("created_at", `${f.ate}T23:59:59.999-03:00`);
   const busca = f.busca?.trim().replace(/[%,()]/g, " ");
-  if (busca) q = q.ilike("summary", `%${busca}%`);
+  if (busca) q = q.filter("summary", "imatch", accentPattern(busca));
 
   const [{ data, error }, { data: people }] = await Promise.all([
     q,

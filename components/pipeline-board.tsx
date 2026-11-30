@@ -1,5 +1,6 @@
 "use client";
 
+import { foldText } from "@/lib/query";
 import { moveLeadStage } from "@/app/(crm)/actions";
 import { money, shortDate } from "@/lib/utils";
 import { AlarmClock, CalendarClock, FileText, Flame, MessageCircle, Phone, Search, Target, Trophy, UserRound, Wallet } from "lucide-react";
@@ -35,8 +36,8 @@ export function PipelineBoard({initialStages,initialLeads,currentUserId,nowIso,t
   };
 
   const visible=leads.filter(l=>{
-    const q=query.trim().toLowerCase();
-    if(q&&!(`${l.name} ${l.phone??""} ${l.quote?.quote_number??""} ${l.client?.neighborhood??""} ${l.client?.city??""}`.toLowerCase().includes(q)))return false;
+    const q=foldText(query.trim());
+    if(q&&!foldText(`${l.name} ${l.phone??""} ${l.quote?.quote_number??""} ${l.client?.neighborhood??""} ${l.client?.city??""}`).includes(q))return false;
     if(filter==="meus")return l.owner_id===currentUserId;
     if(filter==="atrasados")return overdue(l);
     if(filter==="parados")return stale(l);

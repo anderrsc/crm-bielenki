@@ -1,5 +1,6 @@
 "use server";
 // Tela de Atendimento (estilo Octadesk): conversas do WhatsApp + ficha do cliente.
+import { accentPattern, searchFilter } from "@/lib/query";
 import { scheduleReceipt } from "@/lib/receipts/process";
 import { channelById, channelCredentials, type WhatsappChannel } from "@/lib/whatsapp/channels";
 import { channelAlert, latestIso } from "@/lib/whatsapp/watchdog";
@@ -460,7 +461,7 @@ export async function searchClientsForLink(term: string): Promise<Array<{ id: st
   const { db, companyId } = await context();
   const safe = q.replace(/[%,()]/g, " ");
   const { data } = await db.from("clients").select("id,name,phone").eq("company_id", companyId)
-    .or(`name.ilike.%${safe}%,phone.ilike.%${safe}%`).order("name").limit(8);
+    .or(searchFilter(["name", "phone"], safe)).order("name").limit(8);
   return data ?? [];
 }
 
@@ -735,7 +736,7 @@ export async function searchInboxHistory(term: string): Promise<{ results: Array
     const { db, companyId } = await context();
     const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const { data, error } = await db.from("messages").select("conversation_id,body,sent_at")
-      .eq("company_id", companyId).ilike("body", pattern).order("sent_at", { ascending: false }).limit(80);
+      .eq("company_id", companyId).filter("body", "imatch", accentPattern(q)).order("sent_at", { ascending: false }).limit(80);
     if (error) return { results: [], error: "Não foi possível buscar no histórico." };
     const seen = new Set<string>();
     const results: Array<{ conversationId: string; snippet: string; at: string }> = [];

@@ -1,3 +1,4 @@
+import { accentPattern } from "@/lib/query";
 import { LiveSearchForm } from "./live-search-form";
 import { Children, cloneElement, isValidElement } from "react";
 import { GutterCatalog } from "@/components/gutter-catalog";
@@ -115,19 +116,19 @@ export async function PricingCenter({
         ]);
       } else if (tab === "pintura") {
         let req = db.from("pricing_paints").select("*").eq("company_id", cid).order("color");
-        if (q) req = req.ilike("color", `%${q}%`);
+        if (q) req = req.filter("color", "imatch", accentPattern(q));
         paints = ((await req).data ?? []) as PaintRow[];
       } else if (tab === "pecas-especiais") {
         let req = db.from("pricing_special_parts").select("*").eq("company_id", cid).order("item_name");
-        if (q) req = req.ilike("item_name", `%${q}%`);
+        if (q) req = req.filter("item_name", "imatch", accentPattern(q));
         parts = ((await req).data ?? []) as PartRow[];
       } else if (tab === "servicos") {
         let req = db.from("pricing_services").select("*").eq("company_id", cid).order("service_name");
-        if (q) req = req.ilike("service_name", `%${q}%`);
+        if (q) req = req.filter("service_name", "imatch", accentPattern(q));
         services = ((await req).data ?? []) as ServiceRow[];
       } else if (tab === "tabelas-comerciais") {
         let req = db.from("pricing_commercial_tables").select("*").eq("company_id", cid).order("name");
-        if (q) req = req.ilike("name", `%${q}%`);
+        if (q) req = req.filter("name", "imatch", accentPattern(q));
         commercials = ((await req).data ?? []) as CommercialRow[];
       } else if (tab === "historico") {
         const req = db.from("pricing_change_log").select("id,table_name,operation,old_data,new_data,reason,created_at,user:profiles(full_name)").eq("company_id", cid).order("created_at", { ascending: false }).limit(200);

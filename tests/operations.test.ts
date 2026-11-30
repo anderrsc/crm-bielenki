@@ -254,6 +254,7 @@ describe('pending center, dashboard and agenda data',()=>{
   test('seller does not receive financial alerts via definer RPC',async()=>{await manualSale();await db.query('update financial_entries set due_date=current_date-10');await actAs(seller);expect((await rows('select * from pending_center()')).filter(x=>x.category.startsWith('financeiro'))).toEqual([]);});
   test('tenant isolation works under actual authenticated RLS',async()=>{await actAs(admin);await db.exec('set local role authenticated');expect((await rows('select id from clients')).map(x=>x.id)).toEqual([client]);});
   test('search rejects short input and finds literal customer names',async()=>{await db.exec('set local role authenticated');expect(await rows("select * from global_search('A')")).toEqual([]);expect((await rows("select * from global_search('Cliente A')")).some(x=>x.entity_id===client)).toBe(true);});
+  test('busca geral ignora acentos e maiusculas, e nao trata o digitado como expressao',async()=>{await db.query("update clients set name='João Ângela (Obra 2.5)' where id=$1",[client]);await db.exec('set local role authenticated');const achou=async(q:string)=>(await rows("select * from global_search('"+q+"')")).some(x=>x.entity_id===client);for(const q of ['joao','JOAO','João','angela','(obra 2.5)'])expect(await achou(q),q).toBe(true);for(const q of ['2x5','j.ao','%%'])expect(await achou(q),q).toBe(false);});
 });
 
 

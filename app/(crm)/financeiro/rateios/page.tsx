@@ -1,3 +1,4 @@
+import { searchFilter } from "@/lib/query";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -48,7 +49,7 @@ export default async function FinancialAllocationsPage({ searchParams }: { searc
 
   const term = (search.q ?? "").trim().slice(0, 80).replace(/[,()*%\\]/g, " ").trim();
   let entryQuery = db.from("v_financial_entries").select("id,description,entry_type,total_amount,due_date,status,client_name,supplier_name").neq("status", "cancelado").order("due_date", { ascending: false }).limit(40);
-  if (term) entryQuery = entryQuery.or(`description.ilike.*${term}*,client_name.ilike.*${term}*,supplier_name.ilike.*${term}*`);
+  if (term) entryQuery = entryQuery.or(searchFilter(["description", "client_name", "supplier_name"], term));
   const [entriesResult, allocatedResult, resultsResult] = await Promise.all([
     entryQuery,
     db.from("financial_entry_allocations").select("entry_id"),
