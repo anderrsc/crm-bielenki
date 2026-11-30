@@ -2,7 +2,8 @@
 // Enviado uma unica vez por pedido (orders.install_notified_at) e registrado no Atendimento.
 import { createClient as createAdmin } from "@supabase/supabase-js";
 import { getOrCreateConversation, recordOutbound } from "@/lib/whatsapp/inbox-store";
-import { sendWhatsAppText, whatsappCredentials } from "@/lib/whatsapp/send";
+import { sendWhatsAppText } from "@/lib/whatsapp/send";
+import { channelCredentials, defaultChannel } from "@/lib/whatsapp/channels";
 import { digitsOnly } from "@/lib/whatsapp/phone";
 
 export function installedMessage(firstName: string | null, company: string) {
@@ -28,14 +29,16 @@ export async function notifyInstalled(orderId: string): Promise<"sent" | "skippe
       db.from("ai_agent_config").select("*").eq("company_id", order.company_id).maybeSingle(),
       db.from("companies").select("name,trade_name,whatsapp_phone_number_id").eq("id", order.company_id).single(),
     ]);
-    const credentials = whatsappCredentials(cfg, { companyPhoneNumberId: company?.whatsapp_phone_number_id });
+    // Sai pelo número principal da empresa e fica na conversa desse número (não na de outro canal).
+    const channel = await defaultChannel(db, order.company_id).catch(() => null);
+    const credentials = channelCredentials(cfg, channel, { companyPhoneNumberId: company?.whatsapp_phone_number_id });
     const first = (order.client?.name ?? "").trim().split(/\s+/)[0] || null;
     const body = installedMessage(first && !/^contato$/i.test(first) ? first : null, company?.trade_name || company?.name || "nossa equipe");
     let externalId: string | null = null; let failure: string | null = null;
     try { externalId = await sendWhatsAppText(credentials, phone, body); }
     catch (error) { failure = error instanceof Error ? error.message : String(error); }
     try {
-      const conversation = await getOrCreateConversation(db, order.company_id, phone, order.client?.name ?? null, { aiPaused: true });
+      const conversation = await getOrCreateConversation(db, order.company_id, phone, order.client?.name ?? null, { aiPaused: true, channelId: channel?.id ?? null });
       await recordOutbound(db, { companyId: order.company_id, conversationId: conversation.id, body, author: "automacao", senderName: "Aviso automático", externalId, deliveryStatus: failure ? "falhou" : "enviada", error: failure });
     } catch (error) { console.error("Aviso de instalação: falha ao registrar no Atendimento:", error instanceof Error ? error.message : error); }
     if (failure) { await release(); return "failed"; }

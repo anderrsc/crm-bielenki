@@ -5,7 +5,7 @@ import path from "node:path";
 import QRCode from "qrcode";
 import { after } from "next/server";
 import { createClient as createAdmin, type SupabaseClient } from "@supabase/supabase-js";
-import { getBrowser } from "@/lib/generate-quote-pdf";
+import { getBrowser, acquirePdfSlot } from "@/lib/generate-quote-pdf";
 import { channelById, channelCredentials } from "@/lib/whatsapp/channels";
 import { getOrCreateConversation } from "@/lib/whatsapp/inbox-store";
 import { sendOutcomeUnknown, sendWhatsAppMedia } from "@/lib/whatsapp/send";
@@ -44,6 +44,8 @@ async function receiptAssets(bundle: ReceiptBundle): Promise<ReceiptAssets> {
 
 export async function renderReceiptPdf(bundle: ReceiptBundle): Promise<Buffer> {
   const html = renderReceiptHtml(bundle.data, await receiptAssets(bundle));
+  const releaseSlot = await acquirePdfSlot();
+  try {
   const browser = await getBrowser();
   const page = await browser.newPage();
   try {
@@ -60,6 +62,7 @@ export async function renderReceiptPdf(bundle: ReceiptBundle): Promise<Buffer> {
   } finally {
     await page.close();
   }
+  } finally { releaseSlot(); }
 }
 
 export function receiptFileName(bundle: ReceiptBundle) {

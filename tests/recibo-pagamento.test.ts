@@ -57,6 +57,15 @@ test("recibo: sem valor unitário, escapa texto, mostra quitado ou parcial", () 
   }
 });
 
+test("barra do recibo: quitado não mostra saldo e saldo pequeno não arredonda para 100%", () => {
+  const assets = { logoDataUri: "data:,", qrDataUri: null, fontFaces: "" };
+  const quitado = renderReceiptHtml(base, assets);
+  expect(quitado).toContain("<span>100% pago</span><span>Quitado</span>");
+  expect(quitado).not.toContain("0% a pagar");
+  const quase = renderReceiptHtml({ ...base, paidBefore: 2000, amount: 4880, balance: 20 }, assets);
+  expect(quase).toContain("<span>99% pago</span><span>1% a pagar</span>");
+});
+
 test("mensagem do WhatsApp com o recibo", async () => {
   const { receiptCaption, receiptFileName } = await import("@/lib/receipts/process");
   const bundle = { data: { ...base, client: { ...base.client, name: "Mariana Souza" } }, companyId: "c", clientName: "Mariana Souza", phone: "5547996980082", companyQrUrl: null, conversationId: null, noPhoneReason: "", reversed: false, whatsappPhoneNumberId: null };

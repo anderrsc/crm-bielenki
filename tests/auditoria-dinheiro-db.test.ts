@@ -21,3 +21,15 @@ test("conta cancelada não recebe pagamento; conta aberta recebe", async () => {
   await rows("select register_payment($1,800,current_date,'pix')", [open.id]);
   expect((await rows("select status from financial_entries where id=$1", [open.id]))[0].status).toBe("pago");
 });
+
+test("compra paga com desconto continua paga ao editar só a observação", async () => {
+  const [sup] = await rows("insert into suppliers(company_id,name) values($1,'Fornecedor X') returning id", [company]);
+  const [po] = await rows("insert into purchase_orders(company_id,order_number,supplier_id,total) values($1,'COM-T1',$2,1000) returning id", [company, sup.id]);
+  const [entry] = await rows("select id from financial_entries where purchase_order_id=$1", [po.id]);
+  await rows("select register_payment_with_adjustment($1,950,current_date,'pix',null,0,50)", [entry.id]);
+  expect((await rows("select status,total_amount from financial_entries where id=$1", [entry.id]))[0]).toMatchObject({ status: "pago", total_amount: "950.00" });
+  await rows("update purchase_orders set notes='obs', total=total where id=$1", [po.id]);
+  expect((await rows("select status,total_amount from financial_entries where id=$1", [entry.id]))[0]).toMatchObject({ status: "pago", total_amount: "950.00" });
+  await rows("update purchase_orders set total=1100 where id=$1", [po.id]);
+  expect((await rows("select status,total_amount from financial_entries where id=$1", [entry.id]))[0]).toMatchObject({ status: "parcialmente_pago", total_amount: "1050.00" });
+});

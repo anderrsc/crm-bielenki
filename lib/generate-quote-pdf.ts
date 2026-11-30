@@ -9,6 +9,18 @@ const CHROMIUM_PACK_URL = "https://github.com/Sparticuz/chromium/releases/downlo
 // subir o processo) e o maior custo de tempo na geracao do PDF.
 let browserPromise: Promise<import("puppeteer-core").Browser> | null = null;
 
+// No máximo 2 PDFs sendo gerados ao mesmo tempo: Node e Chromium dividem a memória do container,
+// e vários orçamentos + recibos juntos derrubavam o site inteiro.
+const MAX_PDF_PAGES = 2;
+let activePages = 0;
+const waiting: (() => void)[] = [];
+export async function acquirePdfSlot(): Promise<() => void> {
+  if (activePages >= MAX_PDF_PAGES) await new Promise<void>((resolve) => waiting.push(resolve));
+  activePages++;
+  let released = false;
+  return () => { if (released) return; released = true; activePages--; waiting.shift()?.(); };
+}
+
 export async function getBrowser() {
   if (browserPromise) {
     // Uma falha ao abrir o Chromium não pode ficar guardada: a próxima chamada tenta de novo.
@@ -59,6 +71,8 @@ export async function generateQuotePdfBuffer(params: {
   cookieHeader: string;
   host: string;
 }): Promise<Buffer> {
+  const releaseSlot = await acquirePdfSlot();
+  try {
   const browser = await getBrowser();
   const page = await browser.newPage();
   try {
@@ -94,4 +108,5 @@ export async function generateQuotePdfBuffer(params: {
   } finally {
     await page.close();
   }
+  } finally { releaseSlot(); }
 }
