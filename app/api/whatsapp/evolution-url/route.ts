@@ -1,6 +1,7 @@
 // O PC da empresa avisa aqui o endereço do túnel da Cloudflare (muda quando reinicia).
 // Autenticado pelo segredo do webhook gerado pelo CRM. Só aceita *.trycloudflare.com.
 import { NextRequest, NextResponse } from "next/server";
+import { publicOrigin } from "@/lib/public-origin";
 import { createClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
 import { decryptSecret } from "@/lib/encrypt";
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   let linked = false;
   if (key) {
     try {
-      await ensureEvolutionInstance(url, key, instance, `${req.nextUrl.origin}/api/whatsapp/webhook`, hook);
+      await ensureEvolutionInstance(url, key, instance, `${publicOrigin(req)}/api/whatsapp/webhook`, hook);
       linked = true;
     } catch (e) {
       console.error("Evolution (PC): instância não ligada ainda:", e instanceof Error ? e.message : e);

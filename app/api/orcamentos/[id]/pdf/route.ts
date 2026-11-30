@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { publicOrigin } from "@/lib/public-origin";
 import { createClient } from "@/lib/supabase/server";
 import { quoteContentDisposition, quoteFileName } from "@/lib/quote-file-name";
 import { generateAndCacheQuotePdf, isQuotePdfFresh, quotePdfPath } from "@/lib/quote-pdf-cache";
@@ -44,8 +45,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   try {
     const pdf = await generateAndCacheQuotePdf(db, id, quote.company_id, {
-      origin: request.nextUrl.origin,
-      host: request.nextUrl.hostname,
+      origin: publicOrigin(request),
+      host: new URL(publicOrigin(request)).hostname,
       cookieHeader: request.headers.get("cookie") ?? "",
     });
     return pdfResponse(new Uint8Array(pdf), fileName);

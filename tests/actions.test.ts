@@ -17,7 +17,7 @@ beforeEach(()=>{
   state.result={data:{id:'00000000-0000-4000-8000-000000000010',company_id:'company'},error:null};
   state.rpc.mockResolvedValue({data:'00000000-0000-4000-8000-000000000020',error:null});
   state.from.mockImplementation(()=>{
-    const q:any={then:(resolve:any)=>Promise.resolve(state.result).then(resolve),single:async()=>state.result};
+    const q:any={then:(resolve:any)=>Promise.resolve(state.result).then(resolve),single:async()=>state.result,maybeSingle:async()=>state.result};
     for(const method of ['select','eq','neq','order','limit'])q[method]=()=>q;
     q.or=(filter:string)=>{state.or(filter);return q};
     q.insert=(values:any)=>{state.insert(values);return q};q.upsert=(values:any)=>{state.insert(values);return q};q.update=(values:any)=>{state.update(values);return q};return q;
@@ -40,9 +40,10 @@ test.each([...agendaTypes])('agenda preserves selected type %s',async type=>{
   expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({event_type:type,starts_at:'2026-10-12T08:00:00-03:00',client_name:'Cliente avulso',responsible_name:'Instalador'}));
 });
 test('agenda rejects impossible date',async()=>{expect(await createAgendaEvent(form({title:'Evento',date:'2026-02-30',time:'08:00'}))).toEqual({error:'Data ou horário inválidos'});expect(state.insert).not.toHaveBeenCalled();});
-test('agenda update changes only the originating table',async()=>{await updateAgendaEventStatus('00000000-0000-4000-8000-000000000010','concluido','measurements');expect(state.from).toHaveBeenCalledTimes(1);expect(state.from).toHaveBeenCalledWith('measurements');expect(state.update).toHaveBeenCalledWith(expect.objectContaining({status:'medicao_concluida'}));});
-test('agenda denied update surfaces error',async()=>{state.result={data:null,error:{message:'Sem permissão'}};await expect(updateAgendaEventStatus('00000000-0000-4000-8000-000000000010','concluido','tasks')).rejects.toThrow('Sem permissão');expect(state.revalidate).not.toHaveBeenCalled();});
-test('agenda invalid origin never issues update',async()=>{await expect(updateAgendaEventStatus('00000000-0000-4000-8000-000000000010','concluido','companies' as any)).rejects.toThrow('Evento inválido');expect(state.from).not.toHaveBeenCalled();});
+test('agenda update changes only the originating table',async()=>{state.result={data:{id:'00000000-0000-4000-8000-000000000010',status:'agendada'},error:null};expect(await updateAgendaEventStatus('00000000-0000-4000-8000-000000000010','concluido','measurements')).toEqual({});expect(state.from.mock.calls.every((c:any[])=>c[0]==='measurements')).toBe(true);expect(state.update).toHaveBeenCalledWith(expect.objectContaining({status:'medicao_concluida'}));});
+test('agenda never reopens or cancels a finished event',async()=>{state.result={data:{id:'00000000-0000-4000-8000-000000000010',status:'concluida'},error:null};expect((await updateAgendaEventStatus('00000000-0000-4000-8000-000000000010','cancelado','installations')).error).toMatch(/já foi concluído ou cancelado/);expect(state.update).not.toHaveBeenCalled();});
+test('agenda denied update surfaces error',async()=>{state.result={data:null,error:{message:'Sem permissão'}};expect((await updateAgendaEventStatus('00000000-0000-4000-8000-000000000010','concluido','tasks')).error).toBeTruthy();expect(state.revalidate).not.toHaveBeenCalled();});
+test('agenda invalid origin never issues update',async()=>{expect(await updateAgendaEventStatus('00000000-0000-4000-8000-000000000010','concluido','companies' as any)).toEqual({error:'Evento inválido'});expect(state.from).not.toHaveBeenCalled();});
 
 test('client address saves optional neighborhood and an unformatted CEP', async () => {
   await expect(createClientRecord(form({ name: 'Cliente', address: ' Rua A, 20 ', neighborhood: ' Centro ', postal_code: '89251-000', state: 'sc' })))

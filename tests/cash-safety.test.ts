@@ -32,7 +32,8 @@ test("future settlements stay out of today's cash and remain in the projection w
 test("balance changes require finance permission at database level, including direct API writes",async()=>{
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[denied]);
   await db.exec('begin; set local role authenticated');
-  try {await expect(row('update receiving_accounts set opening_balance=9000 where id=$1',[account])).rejects.toThrow(/Sem permissao/);}
+  // Sem permissão do financeiro a conta nem pode ser alterada (RLS): nada muda.
+  try {await db.query('update receiving_accounts set opening_balance=9000 where id=$1',[account]);expect((await row('select opening_balance from receiving_accounts where id=$1',[account])).opening_balance).toBe('1000.00');}
   finally {await db.exec('rollback');}
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);
   await db.exec('begin; set local role authenticated');

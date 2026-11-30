@@ -11,11 +11,12 @@ let browserPromise: Promise<import("puppeteer-core").Browser> | null = null;
 
 export async function getBrowser() {
   if (browserPromise) {
-    const existing = await browserPromise;
-    if (existing.connected) return existing;
+    // Uma falha ao abrir o Chromium não pode ficar guardada: a próxima chamada tenta de novo.
+    const existing = await browserPromise.catch(() => null);
+    if (existing?.connected) return existing;
     browserPromise = null;
   }
-  browserPromise = (async () => {
+  const launching = (async () => {
     // Servidor comum (Railway/Docker): usa o Chromium instalado no sistema.
     // Vercel (lambda): baixa o pack do @sparticuz/chromium-min.
     const systemChromium = process.env.CHROMIUM_PATH;
@@ -33,7 +34,9 @@ export async function getBrowser() {
       headless: true,
     });
   })();
-  return browserPromise;
+  browserPromise = launching;
+  launching.catch(() => { if (browserPromise === launching) browserPromise = null; });
+  return launching;
 }
 
 export function parseCookieHeader(cookieHeader: string, origin: string) {

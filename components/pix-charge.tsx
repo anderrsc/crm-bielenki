@@ -1,6 +1,7 @@
 "use client";
 // Atendimento → "Cobrar via Pix": escolhe a conta, o que cobrar e 50%/100%; manda a mensagem e o copia e cola.
 // A cobrança fica registrada na conta escolhida (extrato da conta, "aguardando pagamento") até confirmarem o recebimento.
+import { parseBRNumber } from "@/lib/br-number";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check, QrCode, Send, X } from "lucide-react";
 import { sendInboxMessage } from "@/app/(crm)/atendimento-actions";
@@ -48,7 +49,7 @@ export function PixCharge({ conversationId, clientId, clientName, contas, orcame
 
   const base = bases.find((b) => b.key === baseKey);
   const account = accounts?.find((a) => a.id === accountId);
-  const num = (s: string) => Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s) || 0;
+  const num = (s: string) => parseBRNumber(s) ?? 0;
   const amount = percent ? Math.round(((base?.value ?? 0) * percent) / 100 * 100) / 100 : num(custom);
   const firstName = clientName.trim().split(/\s+/)[0] || null;
   const message = account && amount > 0 ? pixChargeMessage({ firstName, amount, percent, what: base?.what ?? "", key: account.pix_key!, holder: account.holder_name || account.name }) : "";

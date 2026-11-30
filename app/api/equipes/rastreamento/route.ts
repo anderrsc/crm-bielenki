@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {createClient,getAuthUser} from '@/lib/supabase/server';
 import {syncTracking} from '@/lib/trackceo-service';
 import {TrackingError} from '@/lib/trackceo';
+import {sameOrigin,seeOther} from '@/lib/public-origin';
 
 export const maxDuration=60;
 const actions={
@@ -12,13 +13,13 @@ const actions={
  link:z.object({device:z.uuid(),vehicle:z.union([z.uuid(),z.literal('')]),create:z.enum(['true','false']).default('false')}),
 };
 export async function POST(request:NextRequest){
- if(request.headers.get('origin')!==request.nextUrl.origin)return NextResponse.json({error:'Origem não autorizada'},{status:403});
+ if(!sameOrigin(request))return NextResponse.json({error:'Origem não autorizada'},{status:403});
  const db=await createClient(),user=await getAuthUser(db);
  if(!user)return NextResponse.json({error:'Entre novamente'},{status:401});
  const status=await db.rpc('trackceo_status');
  if(status.error||!status.data?.company_id)return NextResponse.json({error:'Sem permissão para o rastreamento'},{status:403});
  const back='/equipes/rastreamento';
- const bounce=(key:string,value:string)=>NextResponse.redirect(new URL(`${back}?${key}=${encodeURIComponent(value)}`,request.url),303);
+ const bounce=(key:string,value:string)=>seeOther(`${back}?${key}=${encodeURIComponent(value)}`);
  const form=await request.formData(),raw=Object.fromEntries(form.entries());const action=String(raw.action??'');
  const parsed=Object.hasOwn(actions,action)?actions[action as keyof typeof actions].safeParse(raw):undefined;
  if(!parsed?.success)return bounce('erro','Confira os campos da conexão.');

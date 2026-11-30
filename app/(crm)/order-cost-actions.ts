@@ -4,6 +4,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { selectOwnProfile } from "@/lib/own-profile";
 import { friendlyError } from "@/lib/friendly-error";
 import { q } from "@/lib/back-url";
 
@@ -29,7 +30,7 @@ export async function addOrderLabor(formData: FormData) {
  if (!Number.isFinite(costPerHour) || costPerHour <= 0 || costPerHour >= 10000) redirect(`${q(b)}erro=Custo/hora+inválido+(entre+0,01+e+9.999,99)`);
 
  const db = await createClient();
- const { data: profile } = await db.from("profiles").select("company_id").single();
+ const { data: profile } = await selectOwnProfile<{ company_id: string }>(db, "company_id");
  if (!profile?.company_id) redirect(`${q(b)}erro=Empresa+não+identificada`);
 
  const user = (await db.auth.getUser()).data.user;
@@ -82,7 +83,7 @@ export async function addOrderConsumable(formData: FormData) {
  if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost >= 100000) redirect(`${q(b)}erro=Custo+unitário+inválido`);
 
  const db = await createClient();
- const { data: profile } = await db.from("profiles").select("company_id").single();
+ const { data: profile } = await selectOwnProfile<{ company_id: string }>(db, "company_id");
  if (!profile?.company_id) redirect(`${q(b)}erro=Empresa+não+identificada`);
 
  const user = (await db.auth.getUser()).data.user;
