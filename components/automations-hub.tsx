@@ -1,20 +1,20 @@
 import Link from "next/link";
 import { getRequestClient } from "@/lib/supabase/server";
-import { Plus, Play, Pause, Trash2, Zap, Clock, CheckCircle2, XCircle, ArrowRight, MessageSquare, Webhook, BarChart3, UserPlus, UserCheck, FileText, Send, CheckSquare, Wrench, CalendarCheck, AlertTriangle, CircleDollarSign, Link2 } from "lucide-react";
+import { Plus, Play, Trash2, Zap, Clock, XCircle, ArrowRight, MessageSquare, Webhook, BarChart3, UserPlus, UserCheck, FileText, Send, CheckSquare, Wrench, CalendarCheck, AlertTriangle, CircleDollarSign, Link2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { toggleWorkflow, deleteWorkflow } from "@/app/(crm)/actions";
+import { deleteWorkflow } from "@/app/(crm)/actions";
+import { AutomationNotice } from "@/components/automation-notice";
 import { ConfirmButton } from "@/components/confirm-button";
 
 type Workflow = {
   id: string; name: string; description: string | null; status: string;
-  trigger_type: string; runs_count: number; success_count: number;
+  trigger_type: string; runs_count: number;
   last_run_at: string | null; created_at: string;
   steps: Array<{ id: string; type: string; name: string }>;
 };
 type Execution = {
   id: string; workflow_id: string; status: string; trigger_type: string;
-  started_at: string; completed_at: string | null; duration_ms: number | null;
-  trigger_data: Record<string, unknown>;
+  started_at: string; trigger_data: Record<string, unknown>;
 };
 type MessageTemplate = {
   id: string; name: string; category: string; channel: string; body: string;
@@ -58,12 +58,16 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 const STATUS_BADGE: Record<string, string> = {
-  ativo: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  ativo: "bg-amber-50 text-amber-700 border-amber-200",
   inativo: "bg-slate-100 text-slate-500 border-slate-200",
   rascunho: "bg-amber-50 text-amber-700 border-amber-200",
   arquivado: "bg-red-50 text-red-500 border-red-200",
 };
-const STATUS_LABELS: Record<string, string> = { ativo: "Ativo", inativo: "Inativo", rascunho: "Rascunho", arquivado: "Arquivado" };
+// "ativo" no banco não envia nada: a tela nunca mostra um fluxo como ativo.
+const STATUS_LABELS: Record<string, string> = { ativo: "Não envia", inativo: "Desativado", rascunho: "Rascunho", arquivado: "Arquivado" };
+
+// Nenhuma execução registrada foi enviada.
+const EXECUTION_LABELS: Record<string, string> = { pendente: "Não enviada", executando: "Não enviada", cancelado: "Cancelada, não enviada", falhou: "Falhou", concluido: "Concluída" };
 
 export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: string; saved?: boolean; error?: string }) {
   let workflows: Workflow[] = [];
@@ -74,8 +78,8 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
     const db = await getRequestClient();
     const [wfRes, exRes, tplRes] = await Promise.all([
-      db.from("workflows").select("id,name,description,status,trigger_type,runs_count,success_count,last_run_at,created_at,steps").is("deleted_at", null).order("created_at", { ascending: false }),
-      db.from("workflow_executions").select("id,workflow_id,status,trigger_type,started_at,completed_at,duration_ms,trigger_data").order("started_at", { ascending: false }).limit(50),
+      db.from("workflows").select("id,name,description,status,trigger_type,runs_count,last_run_at,created_at,steps").is("deleted_at", null).order("created_at", { ascending: false }),
+      db.from("workflow_executions").select("id,workflow_id,status,trigger_type,started_at,trigger_data").order("started_at", { ascending: false }).limit(50),
       db.from("message_templates").select("id,name,category,channel,body,usage_count,active").order("category").order("name"),
     ]);
     workflows = (wfRes.data as Workflow[]) ?? [];
@@ -83,11 +87,6 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
     templates = (tplRes.data as MessageTemplate[]) ?? [];
     loadError = wfRes.error?.message ?? exRes.error?.message ?? tplRes.error?.message ?? "";
   }
-
-  const activeCount = workflows.filter(w => w.status === "ativo").length;
-  const totalRuns30d = executions.filter(e => new Date(e.started_at) > new Date(Date.now() - 30 * 86400000)).length;
-  const successRuns = executions.filter(e => e.status === "concluido").length;
-  const successRate = executions.length ? Math.round((successRuns / executions.length) * 100) : 0;
 
   const tabs = [
     { key: "fluxos", label: "Fluxos", icon: <Zap className="h-4 w-4" /> },
@@ -102,7 +101,7 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
         <div>
           <p className="text-xs font-semibold text-forest">Automações</p>
           <h1 className="mt-2 text-3xl font-semibold">Central de automações</h1>
-          <p className="mt-1 text-sm text-ink/50">Crie fluxos inteligentes para automatizar seu processo de vendas.</p>
+          <p className="mt-1 text-sm text-ink/50">Rascunhos de fluxos, modelos de mensagem e histórico.</p>
         </div>
         <Link href="/automacoes/novo" className="button-primary flex items-center gap-2">
           <Plus className="h-4 w-4" /> Novo fluxo
@@ -112,11 +111,11 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
       {(error || loadError) && <p className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error || loadError}</p>}
       {saved && <p className="mb-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">Salvo com sucesso!</p>}
 
+      <AutomationNotice />
+
       {/* Stats */}
-      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard icon={Zap} label="Fluxos ativos" value={activeCount} total={workflows.length} color="text-emerald-600" />
-        <StatCard icon={Play} label="Execuções (30d)" value={totalRuns30d} color="text-blue-600" />
-        <StatCard icon={CheckCircle2} label="Taxa de sucesso" value={`${successRate}%`} color="text-violet-600" />
+      <div className="mb-6 grid grid-cols-2 gap-4">
+        <StatCard icon={Zap} label="Fluxos salvos" value={workflows.length} color="text-blue-600" />
         <StatCard icon={MessageSquare} label="Templates" value={templates.filter(t => t.active).length} color="text-amber-600" />
       </div>
 
@@ -137,7 +136,7 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
             <div className="card p-12 text-center">
               <Zap className="h-10 w-10 mx-auto mb-3 text-ink/20" />
               <p className="font-semibold text-ink/70">Nenhum fluxo criado ainda</p>
-              <p className="mt-1 text-sm text-ink/40">Crie seu primeiro fluxo de automação para começar.</p>
+              <p className="mt-1 text-sm text-ink/40">Você pode salvar o rascunho de um fluxo.</p>
               <Link href="/automacoes/novo" className="button-primary mt-4 inline-flex items-center gap-2">
                 <Plus className="h-4 w-4" /> Criar primeiro fluxo
               </Link>
@@ -184,7 +183,7 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
                       <div className="mt-3 flex items-center gap-3 text-xs text-ink/40">
                         <span>{tpl.usage_count} uso{tpl.usage_count !== 1 ? "s" : ""}</span>
                         <span>•</span>
-                        <span>{tpl.active ? "Ativo" : "Inativo"}</span>
+                        <span>{tpl.active ? "Disponível" : "Indisponível"}</span>
                       </div>
                     </div>
                   ))}
@@ -217,27 +216,21 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
           )}
           {executions.length > 0 && (
             <div>
-              <div className="grid grid-cols-[auto_1fr_1fr_auto_auto] gap-4 border-b px-4 py-2 text-xs font-semibold text-ink/40">
-                <span>Status</span><span>Fluxo / Gatilho</span><span>Dados</span><span>Duração</span><span>Hora</span>
+              <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-4 border-b px-4 py-2 text-xs font-semibold text-ink/40">
+                <span>Situação</span><span>Fluxo / Gatilho</span><span>Dados</span><span>Hora</span>
               </div>
               {executions.map(ex => {
                 const wf = workflows.find(w => w.id === ex.workflow_id);
-                const statusIcon = ex.status === "concluido" ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> :
-                  ex.status === "falhou" ? <XCircle className="h-4 w-4 text-red-500" /> :
-                  ex.status === "executando" ? <Play className="h-4 w-4 text-blue-500 animate-pulse" /> :
-                  <Clock className="h-4 w-4 text-amber-500" />;
-                const duration = ex.duration_ms ? `${(ex.duration_ms / 1000).toFixed(1)}s` : "—";
                 const triggerData = ex.trigger_data as Record<string, unknown>;
                 const dataPreview = Object.entries(triggerData).slice(0, 2).map(([k, v]) => `${k}: ${String(v).slice(0, 20)}`).join(" · ");
                 return (
-                  <div key={ex.id} className="grid grid-cols-[auto_1fr_1fr_auto_auto] items-center gap-4 border-b px-4 py-3 last:border-0 hover:bg-cream/[.02]">
-                    <div title={ex.status}>{statusIcon}</div>
-                    <div>
+                  <div key={ex.id} className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-4 border-b px-4 py-3 last:border-0 hover:bg-cream/[.02]">
+                    <span className="text-xs font-semibold text-ink/55">{EXECUTION_LABELS[ex.status] ?? ex.status}</span>
+                    <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{wf?.name ?? "Fluxo removido"}</p>
                       <p className="text-xs text-ink/40">{TRIGGER_LABELS[ex.trigger_type] ?? ex.trigger_type}</p>
                     </div>
                     <p className="text-xs text-ink/40 truncate">{dataPreview || "—"}</p>
-                    <span className="text-sm text-ink/50">{duration}</span>
                     <span className="text-xs text-ink/40 whitespace-nowrap">{new Date(ex.started_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                   </div>
                 );
@@ -252,7 +245,7 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
         <div className="card p-8 text-center">
           <Link2 className="h-10 w-10 mx-auto mb-3 text-ink/20" />
           <p className="font-semibold">Webhooks de entrada</p>
-          <p className="mt-1 text-sm text-ink/50 max-w-md mx-auto">Configure endpoints para disparar fluxos a partir de sistemas externos como formulários, e-commerce, CRMs e qualquer serviço que suporte webhooks.</p>
+          <p className="mt-1 text-sm text-ink/50 max-w-md mx-auto">Ainda não disponível: formulários e outros sistemas não conseguem disparar fluxos.</p>
           <button className="button-primary mt-4 mx-auto flex items-center gap-2 opacity-60 cursor-not-allowed" disabled>
             <Plus className="h-4 w-4" /> Criar webhook (em breve)
           </button>
@@ -262,11 +255,11 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
   );
 }
 
-function StatCard({ icon: Icon, label, value, total, color }: { icon: LucideIcon; label: string; value: string | number; total?: number; color: string }) {
+function StatCard({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: number; color: string }) {
   return (
     <div className="card p-4">
       <Icon className={`h-5 w-5 mb-2 ${color}`} />
-      <p className={`text-2xl font-semibold ${color}`}>{value}{total !== undefined ? <span className="text-sm font-normal text-ink/30 ml-1">/ {total}</span> : null}</p>
+      <p className={`text-2xl font-semibold ${color}`}>{value}</p>
       <p className="text-xs text-ink/50 mt-0.5">{label}</p>
     </div>
   );
@@ -274,7 +267,6 @@ function StatCard({ icon: Icon, label, value, total, color }: { icon: LucideIcon
 
 function WorkflowCard({ workflow: wf }: { workflow: Workflow }) {
   const steps = Array.isArray(wf.steps) ? wf.steps : [];
-  const rate = wf.runs_count > 0 ? Math.round((wf.success_count / wf.runs_count) * 100) : null;
   const TriggerIcon = TRIGGER_ICONS[wf.trigger_type] ?? Zap;
   return (
     <div className="card p-4 hover:shadow-md transition-shadow">
@@ -291,9 +283,8 @@ function WorkflowCard({ workflow: wf }: { workflow: Workflow }) {
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink/40">
             <span>{TRIGGER_LABELS[wf.trigger_type] ?? wf.trigger_type}</span>
             <span>• {steps.length} passo{steps.length !== 1 ? "s" : ""}</span>
-            {wf.runs_count > 0 && <span>• {wf.runs_count} execuções</span>}
-            {rate !== null && <span>• {rate}% sucesso</span>}
-            {wf.last_run_at && <span>• Última execução {new Date(wf.last_run_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>}
+            {wf.runs_count > 0 && <span>• {wf.runs_count} registro{wf.runs_count !== 1 ? "s" : ""} sem envio</span>}
+            {wf.last_run_at && <span>• Último em {new Date(wf.last_run_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>}
           </div>
           {steps.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -307,13 +298,6 @@ function WorkflowCard({ workflow: wf }: { workflow: Workflow }) {
           )}
         </div>
         <div className="flex shrink-0 gap-1">
-          <form action={toggleWorkflow}>
-            <input type="hidden" name="id" value={wf.id} />
-            <input type="hidden" name="current_status" value={wf.status} />
-            <button type="submit" className="button-ghost p-2" title={wf.status === "ativo" ? "Pausar" : "Ativar"}>
-              {wf.status === "ativo" ? <Pause className="h-4 w-4 text-amber-500" /> : <Play className="h-4 w-4 text-emerald-500" />}
-            </button>
-          </form>
           <Link href={`/automacoes/${wf.id}/editar`} className="button-ghost p-2" title="Editar">
             <ArrowRight className="h-4 w-4" />
           </Link>

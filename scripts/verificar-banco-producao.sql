@@ -430,7 +430,7 @@ with expected_columns(table_name, column_name) as (
   ('public', 'trackceo_link', 'p_device uuid, p_vehicle uuid, p_create boolean', 'fa6d9ff8021e1a77ac9c3c5639fb2d4b'),
   ('public', 'trackceo_server', 'p_company uuid, p_action text, p_payload jsonb', '7c47cd7218cf3a6b245cfc513601d10e'),
   ('public', 'trackceo_status', '', 'a95683b71e8db5ae7b92cbc4a1d8cdec'),
-  ('public', 'trigger_workflow_event', 'p_company_id uuid, p_trigger_type text, p_trigger_data jsonb', 'e22f17210f520a8c3302cd547c309638'),
+  ('public', 'trigger_workflow_event', 'p_company_id uuid, p_trigger_type text, p_trigger_data jsonb', 'b4c0deac0105d7c32fee03b1b7402dae'),
   ('public', 'undo_stock_receipt', 'p_movement_id uuid, p_reason text', '8cfa790869bc680e1d3c48914b8c3cc5'),
   ('public', 'undo_stock_receipts', 'p_movement_ids uuid[], p_reason text', '568141977f3f4788e5db61ffb2e110db'),
   ('public', 'update_financial_entry', 'p_id uuid, p_description text, p_total numeric, p_due_date date, p_notes text, p_party uuid', 'a0ed50b296e8b1c0368223963082ca63'),
