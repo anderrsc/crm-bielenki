@@ -5,10 +5,10 @@ import { OsQueue, type OsRow } from '@/components/os-queue';
 import { ServiceOrderBatch } from '@/components/service-order-sheet';
 import { OS_CSS, OsCard } from '@/components/os-card';
 import { loadServiceCalls } from '@/lib/service-order';
-import { setOsPrint } from '@/app/(crm)/service-order-actions';
+import { setOsPrint, setOsRemoved } from '@/app/(crm)/service-order-actions';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
-vi.mock('@/app/(crm)/service-order-actions', () => ({ setOsPrint: vi.fn(), setOrderInstaller: vi.fn() }));
+vi.mock('@/app/(crm)/service-order-actions', () => ({ setOsPrint: vi.fn(), setOsRemoved: vi.fn(), setOrderInstaller: vi.fn() }));
 afterEach(cleanup);
 
 const base = { place: '', installer: null, closedAt: '2026-11-20', deadline: null, printedAt: null, unconfirmed: false, queued: false };
@@ -98,4 +98,24 @@ test('folhas de OS ficam visíveis na impressão, mesmo com o globals.css escond
   expect(print).toContain('.os-page,.os-page *{visibility:visible}');
   // O que não coube continua oculto, inclusive os filhos, com seletor mais forte que a linha acima.
   expect(OS_CSS).toContain('.os-card .os-off,.os-card .os-off *{visibility:hidden}');
+});
+
+test('apagar pede confirmação com o nome e só então apaga', async () => {
+  vi.mocked(setOsRemoved).mockResolvedValue({ error: null, count: 1 });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  render(<OsQueue rows={[service, order]} filtro="fila" />);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apagar SRV-1' })); });
+  expect(confirm.mock.calls[0][0]).toContain('Francisco (SRV-1)');
+  expect(setOsRemoved).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apagar SRV-1' })); });
+  expect(setOsRemoved).toHaveBeenCalledWith([], ['s1'], true);
+});
+
+test('aba Apagadas recupera sem perguntar e não oferece impressão', async () => {
+  vi.mocked(setOsRemoved).mockReset().mockResolvedValue({ error: null, count: 1 });
+  render(<OsQueue rows={[order]} filtro="apagadas" />);
+  expect(screen.queryByRole('link', { name: /Imprimir/ })).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Recuperar PED-1' })); });
+  expect(setOsRemoved).toHaveBeenCalledWith(['o1'], [], false);
 });

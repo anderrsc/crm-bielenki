@@ -82,3 +82,19 @@ test("fila de impressao da manutencao: enviada, confirmada, volta; outra empresa
   expect(await print("impressa", [foreign])).toBe(0);
   await expect(print("outra")).rejects.toThrow(/Etapa invalida/);
 });
+test("apagar da lista de OS nao mexe no pedido nem no servico, pode recuperar e respeita a empresa", async () => {
+  const s = await service({ kind: "reparo" });
+  await row("select set_services_os_print($1,'enviada')", [[s.id]]);
+  const remove = async (orders: string[], services: string[], removed: boolean) => (await row("select set_os_removed($1,$2,$3) n", [orders, services, removed])).n;
+  expect(await remove([order], [s.id], true)).toBe(2);
+  expect(await remove([order], [s.id], true)).toBe(0); // clique repetido
+  const state = () => row("select status,os_removed_at,os_print_sent_at from service_orders where id=$1", [s.id]);
+  expect(await state()).toMatchObject({ status: "solicitacao_recebida", os_print_sent_at: null });
+  expect((await state()).os_removed_at).toBeTruthy();
+  expect((await row("select count(*)::int n from orders where id=$1 and os_removed_at is not null", [order])).n).toBe(1);
+  expect(await remove([order], [s.id], false)).toBe(2);
+  expect((await state()).os_removed_at).toBeNull();
+  const foreignClient = (await row("insert into clients(company_id,name,phone) values($1,'Alheio 3','47999990666') returning id", [other])).id;
+  const foreign = (await row("insert into service_orders(company_id,client_id,kind,description) values($1,$2,'reparo','x') returning id", [other, foreignClient])).id;
+  expect(await remove([], [foreign], true)).toBe(0);
+});

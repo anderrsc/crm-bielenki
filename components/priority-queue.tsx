@@ -25,10 +25,10 @@ export async function PriorityQueue() {
     db.from("measurements").select("id", { count: "exact", head: true }).is("completed_at", null).not("status", "in", "(concluida,cancelada)").gte("scheduled_at", dayStart).lte("scheduled_at", dayEnd),
     db.from("installations").select("id", { count: "exact", head: true }).is("completed_at", null).not("status", "in", "(concluida,cancelada)").gte("scheduled_at", dayStart).lte("scheduled_at", dayEnd),
     db.from("production_orders").select("id", { count: "exact", head: true }).eq("status", "aguardando_material"),
-    db.from("orders").select("id", { count: "exact", head: true }).not("os_queued_at", "is", null).is("os_printed_at", null).is("os_print_sent_at", null),
-    db.from("orders").select("id", { count: "exact", head: true }).not("os_print_sent_at", "is", null).is("os_printed_at", null),
-    db.from("service_orders").select("id", { count: "exact", head: true }).not("status", "in", "(concluido,cancelado)").is("os_printed_at", null).is("os_print_sent_at", null),
-    db.from("service_orders").select("id", { count: "exact", head: true }).not("status", "in", "(concluido,cancelado)").not("os_print_sent_at", "is", null).is("os_printed_at", null),
+    db.from("orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("os_queued_at", "is", null).is("os_printed_at", null).is("os_print_sent_at", null),
+    db.from("orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("os_print_sent_at", "is", null).is("os_printed_at", null),
+    db.from("service_orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("status", "in", "(concluido,cancelado)").is("os_printed_at", null).is("os_print_sent_at", null),
+    db.from("service_orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("status", "in", "(concluido,cancelado)").not("os_print_sent_at", "is", null).is("os_printed_at", null),
   ]);
   // Pedidos e manutenções somam na mesma fila de impressão; sem acesso a um deles, conta só o outro.
   const sum = (...results: { error: unknown; count: number | null }[]) => results.reduce((n, r) => n + (r.error ? 0 : r.count ?? 0), 0);

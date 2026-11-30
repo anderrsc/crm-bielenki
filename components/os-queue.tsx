@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { AlertTriangle, CheckCircle2, Printer, RotateCcw } from "lucide-react";
-import { setOsPrint } from "@/app/(crm)/service-order-actions";
+import { AlertTriangle, CheckCircle2, Printer, RotateCcw, Trash2 } from "lucide-react";
+import { setOsPrint, setOsRemoved } from "@/app/(crm)/service-order-actions";
+import { confirmAction } from "@/components/ui-feedback/confirm";
 
 export type OsRow = { orderId: string; saleId: string; number: string; client: string; place: string; service: string; installer: string | null; closedAt: string; deadline: string | null; printedAt: string | null; unconfirmed: boolean; queued: boolean;
   /** Preenchido nas manutenções e serviços avulsos (aí `orderId` e `saleId` ficam vazios). */
@@ -39,8 +40,25 @@ export function OsQueue({ rows, filtro }: { rows: OsRow[]; filtro: string }) {
   // Só volta para a fila o que já tinha saído dela.
   const backToQueue = () => step(ordered.filter(o => o.printedAt), "fila", n => `${n} ordem(ns) voltaram para a fila.`);
   const unconfirmed = rows.filter(r => r.unconfirmed);
+  const trash = filtro === "apagadas";
 
-  if (!rows.length) return <div className="card p-8 text-center text-sm text-ink/60">{filtro === "fila" ? "Nenhuma ordem de serviço na fila. Quando um pedido for fechado ou um serviço for aberto, ele aparece aqui." : "Nenhuma ordem de serviço encontrada."}</div>;
+  async function remove(list: OsRow[], removed: boolean) {
+    // A fila já vem com 4 marcadas: os nomes na pergunta evitam apagar sem perceber.
+    const names = list.slice(0, 5).map(r => `${r.client} (${r.number})`).join(", ") + (list.length > 5 ? ` e mais ${list.length - 5}` : "");
+    if (removed && !(await confirmAction({
+      title: "Apagar ordem de serviço", confirmLabel: "Apagar",
+      message: `Apagar da lista ${list.length === 1 ? "a ordem de serviço de" : `${list.length} ordens de serviço:`} ${names}? O pedido, a venda e o serviço continuam no CRM, e dá para recuperar na aba Apagadas.`,
+    }))) return;
+    start(async () => {
+      const r = await setOsRemoved(list.flatMap(o => o.orderId || []), list.flatMap(o => o.serviceId ?? []), removed);
+      setMsg(r.error ?? (removed ? `${r.count} ordem(ns) apagada(s) da lista.` : `${r.count} ordem(ns) recuperada(s).`));
+      if (!r.error) setSel(s => s.filter(id => !list.some(o => keyOf(o) === id)));
+      router.refresh();
+    });
+  }
+  const notice = msg && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>;
+
+  if (!rows.length) return <section className="space-y-3">{notice}<div className="card p-8 text-center text-sm text-ink/60">{trash ? "Nenhuma ordem de serviço apagada." : filtro === "fila" ? "Nenhuma ordem de serviço na fila. Quando um pedido for fechado ou um serviço for aberto, ele aparece aqui." : "Nenhuma ordem de serviço encontrada."}</div></section>;
 
   return <section className="space-y-3">
     {unconfirmed.length > 0 && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">
@@ -52,17 +70,20 @@ export function OsQueue({ rows, filtro }: { rows: OsRow[]; filtro: string }) {
       </div>
     </div>}
     <div className="card sticky top-2 z-10 flex flex-wrap items-center gap-2 p-3">
-      <span className="text-sm font-semibold">{sel.length} selecionada(s){sel.length ? ` · ${sheets} folha(s) A4` : ""}</span>
+      <span className="text-sm font-semibold">{sel.length} selecionada(s){sel.length && !trash ? ` · ${sheets} folha(s) A4` : ""}</span>
       <button type="button" className="button-ghost" onClick={() => setSel(firstFour)}>Marcar as 4 primeiras{orders.length && orders.length < rows.length ? " de pedidos" : ""}</button>
       {sel.length > 0 && <button type="button" className="button-ghost" onClick={() => setSel([])}>Limpar</button>}
       <span className="ml-auto flex flex-wrap gap-2">
-        {ordered.some(o => o.printedAt) && <button type="button" className="button-ghost" disabled={pending} onClick={backToQueue}><RotateCcw size={16} /> Voltar para a fila</button>}
-        {sel.length > 0
-          ? <Link className="button" href={printHref(ordered)}><Printer size={16} /> Imprimir selecionadas</Link>
-          : <span className="button pointer-events-none opacity-50"><Printer size={16} /> Imprimir selecionadas</span>}
+        {trash ? <button type="button" className="button" disabled={pending || !ordered.length} onClick={() => remove(ordered, false)}><RotateCcw size={16} /> Recuperar selecionadas</button> : <>
+          {ordered.length > 0 && <button type="button" className="button-ghost text-red-700" disabled={pending} onClick={() => remove(ordered, true)}><Trash2 size={16} /> Apagar selecionadas</button>}
+          {ordered.some(o => o.printedAt) && <button type="button" className="button-ghost" disabled={pending} onClick={backToQueue}><RotateCcw size={16} /> Voltar para a fila</button>}
+          {sel.length > 0
+            ? <Link className="button" href={printHref(ordered)}><Printer size={16} /> Imprimir selecionadas</Link>
+            : <span className="button pointer-events-none opacity-50"><Printer size={16} /> Imprimir selecionadas</span>}
+        </>}
       </span>
     </div>
-    {msg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
+    {notice}
     <ul className="card divide-y">
       {rows.map(r => <li key={keyOf(r)} className={`flex items-start gap-3 p-4${r.unconfirmed ? " bg-red-50/60" : ""}`}>
         <input type="checkbox" className="mt-1 h-5 w-5" checked={sel.includes(keyOf(r))} onChange={() => toggle(keyOf(r))} aria-label={`Selecionar ${r.number}`} />
@@ -75,7 +96,12 @@ export function OsQueue({ rows, filtro }: { rows: OsRow[]; filtro: string }) {
             ? <>Aberto {br(r.closedAt)} · {r.deadline ? `${r.scheduled ? "Visita" : "Previsto"} ${br(r.deadline)}` : "Sem data"} · Responsável: {r.installer || "não definido"}</>
             : <>Fechado {br(r.closedAt)} · Prazo {br(r.deadline) || "a combinar"} · Instalador: {r.installer || "não definido"}</>}</p>
         </div>
-        <Link href={r.serviceId ? printHref([r]) : `/vendas/${r.saleId}/os`} className="button-ghost shrink-0">Ver OS</Link>
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          {trash ? <button type="button" className="button-ghost" disabled={pending} aria-label={`Recuperar ${r.number}`} onClick={() => remove([r], false)}><RotateCcw size={16} /> Recuperar</button> : <>
+            <Link href={r.serviceId ? printHref([r]) : `/vendas/${r.saleId}/os`} className="button-ghost">Ver OS</Link>
+            <button type="button" className="button-ghost text-red-700" disabled={pending} aria-label={`Apagar ${r.number}`} onClick={() => remove([r], true)}><Trash2 size={16} /> Apagar</button>
+          </>}
+        </div>
       </li>)}
     </ul>
   </section>;
