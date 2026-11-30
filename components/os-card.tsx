@@ -1,15 +1,48 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ServiceCallSheet as ServiceCall, ServiceOrderSheet as Data } from "@/lib/service-order";
 
 const br = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
 const qty = (n: number) => (Number.isInteger(n) ? String(n) : n.toLocaleString("pt-BR", { maximumFractionDigits: 3 }));
-const MAX_ITEMS = 7;
+
+/** Itens do pedido: saem os que couberem inteiros no quadro e o aviso conta os que ficaram de fora. */
+function OsItems({ items }: { items: Data["items"] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const note = useRef<HTMLParagraphElement>(null);
+  const [fit, setFit] = useState(items.length);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const { top, height } = el.getBoundingClientRect();
+      const rows = Array.from(el.querySelectorAll("li"), li => li.getBoundingClientRect().bottom - top);
+      const count = (room: number) => rows.filter(bottom => bottom <= room + .5).length;
+      const all = count(height);
+      setFit(all === rows.length ? all : count(height - (note.current?.getBoundingClientRect().height ?? 0)));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    // O espaço do quadro muda quando nome, endereço ou instalador passam a ocupar mais linhas.
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [items]);
+  const extra = Math.max(items.length - fit, 0);
+  return <div className="os-fit" ref={box}>
+    <ul className="os-items">
+      {items.map((i, k) => <li key={k} className={k < fit ? undefined : "os-off"}><span className="os-q">{qty(i.quantity)} {i.unit}</span><span className="os-p">{i.product}{i.description ? ` — ${i.description}` : ""}</span></li>)}
+      {!items.length && <li className="os-more">Itens conforme pedido</li>}
+    </ul>
+    {/* Fica fora da lista (que corta o excesso) para nunca sumir. Sem excesso, só serve de medida. */}
+    <p className={extra ? "os-more" : "os-more os-off"} ref={note}>+ {extra} {extra === 1 ? "item" : "itens"} — ver pedido</p>
+  </div>;
+}
 
 /** Uma ordem de serviço em 1/4 de A4 (105 × 148,5 mm). */
 export function OsCard({ data, via }: { data: Data; via?: number }) {
   const c = data.client;
   const place = [c.neighborhood, [c.city, c.state].filter(Boolean).join("/")].filter(Boolean).join(" · ");
-  const shown = data.items.slice(0, MAX_ITEMS);
-  const extra = data.items.length - shown.length;
   return <article className="os-card">
     <header className="os-head">
       <img src="/brand/marquinhos-logo.svg" alt={data.companyName} className="os-logo" />
@@ -25,13 +58,9 @@ export function OsCard({ data, via }: { data: Data; via?: number }) {
       <p>{c.address || "______________________________________"}</p>
       <p>{place}{c.postal_code ? ` · CEP ${c.postal_code}` : ""}</p>
     </section>
-    <section className="os-block os-grow">
+    <section className="os-block os-grow os-services">
       <p className="os-label">Serviço · {data.serviceType}</p>
-      <ul className="os-items">
-        {shown.map((i, k) => <li key={k}><span className="os-q">{qty(i.quantity)} {i.unit}</span><span className="os-p">{i.product}{i.description ? ` — ${i.description}` : ""}</span></li>)}
-        {extra > 0 && <li className="os-more">+ {extra} {extra === 1 ? "item" : "itens"} — ver pedido</li>}
-        {!shown.length && <li className="os-more">Itens conforme pedido</li>}
-      </ul>
+      <OsItems items={data.items} />
     </section>
     <section className="os-grid">
       <div><p className="os-label">Medido por</p><p className="os-strong">{data.measurer || "________________"}</p></div>
@@ -116,11 +145,16 @@ export const OS_CSS = `
 .os-strong{font-weight:700;font-size:9pt}
 .os-block{border-bottom:.2mm solid #ccc;padding-bottom:1.4mm}
 .os-grow{flex:1;min-height:0;overflow:hidden}
-.os-items{list-style:none;margin:.8mm 0 0;padding:0}
+.os-services{display:flex;flex-direction:column;min-height:11mm;padding-bottom:.3mm}
+.os-fit{flex:1 1 0;min-height:0;display:flex;flex-direction:column;position:relative}
+.os-items{flex:1 1 0;min-height:0;overflow:hidden;list-style:none;margin:.8mm 0 0;padding:0}
 .os-items li{display:flex;gap:2mm;padding:.35mm 0;border-bottom:.1mm dotted #ddd}
 .os-q{flex:0 0 13mm;font-weight:700;white-space:nowrap}
 .os-p{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .os-more{color:#555;font-style:italic}
+/* Alcança os filhos: a regra de impressão põe visibility:visible em cada elemento da folha. */
+.os-card .os-off,.os-card .os-off *{visibility:hidden}
+.os-fit>.os-off{position:absolute}
 .os-card .os-desc{margin-top:.8mm;white-space:pre-line;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical}
 .os-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.4mm 3mm;border-bottom:.2mm solid #ccc;padding-bottom:1.4mm}
 .os-deadline{background:#f1f1f1;border-radius:1mm;padding:.8mm 1.4mm;margin:-.8mm -1.4mm}
