@@ -130,6 +130,9 @@ export const OS_CSS = `
 .os-sign small{font-size:6.6pt;color:#444}
 @media print{
   html,body{background:#fff!important;margin:0!important;padding:0!important;width:auto!important;min-height:0!important}
+  /* O globals.css esconde tudo na impressão (body *): sem esta linha as folhas saem em branco. */
+  .os-page,.os-page *{visibility:visible}
+  /* .no-print continua escondido: a regra global dele usa !important. */
   .no-print{display:none!important}
   .os-page{padding:0;background:#fff;min-height:0}
   .os-a4{box-shadow:none;margin:0}
