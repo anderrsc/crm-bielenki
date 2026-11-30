@@ -12,6 +12,7 @@ export async function saveRecurrence(form:FormData){
  const raw=Object.fromEntries(form),amount=parseBRNumber(String(raw.amount??''));
  const p=z.object({id:z.uuid().or(z.literal('')).default(''),description:z.string().trim().min(3).max(180),entry_type:z.enum(['pagar','receber']),kind:z.enum(['normal','payroll']),starts_on:date,ends_on:date,day_of_month:z.coerce.number().int().min(1).max(31),interval_months:z.coerce.number().refine(n=>[1,3,6,12].includes(n)),category_id:z.uuid().or(z.literal('')).default(''),cost_center_id:z.uuid().or(z.literal('')).default(''),reason:z.string().trim().min(3).max(1000)}).safeParse(raw);
  if(!p.success||amount===null||!Number.isFinite(amount)||amount<=0||amount>999999999999.99)redirect(`${base}?erro=Revise+os+campos+da+recorrência`);
+ if(p.data.entry_type==='pagar'&&!p.data.category_id)redirect(`${base}?${new URLSearchParams({erro:'Escolha a categoria da despesa.',...(p.data.id?{editar:p.data.id}:{})})}`);
  const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect('/login');
  const {id,reason,...data}=p.data;
  const {error}=await db.rpc('save_financial_recurrence',{p_id:id||null,p_data:{...data,amount:amount.toFixed(2),active:form.get('active')==='on'},p_reason:reason});

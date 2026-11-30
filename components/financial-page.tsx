@@ -3,7 +3,7 @@ import { PaymentReversals } from "@/components/payment-reversals";
 import { SupplierCredits } from "@/components/supplier-credits";
 import { getRequestClient } from "@/lib/supabase/server";
 import { money, shortDate } from "@/lib/utils";
-import { AlertCircle, AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
+import { AlertCircle, AlertTriangle,CheckCircle2, ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
 import Link from "next/link";
 import { PaymentDialog } from "@/components/payment-dialog";
 import { RescheduleDialog } from "@/components/reschedule-dialog";
@@ -69,32 +69,36 @@ export async function FinancialPage({ filter, error, received, created, notice, 
   if (situacao === "vencido") q = q.eq("display_status", "vencido");
   if (situacao === "hoje") q = q.eq("display_status", "vence_hoje");
   if (situacao === "pago") q = q.eq("display_status", "pago");
-  const [{ data, error: entriesError }, { data: canCreate }, { data: totalsData, error: totalsError }, { data: saleTypes, error: saleTypesError }, { data: canClassify }, { data: canReconcile }, { data: canRecur }, { data: canExport }] = await Promise.all([
+  // Totais de todos os lancamentos do filtro (antes somava so a pagina).
+  const totalsOf = (type: string | null) => db.rpc("financial_control_totals", { p_type: type, p_q: safeTerm || null, p_from: isDate(filters.de) ? filters.de : null, p_to: isDate(filters.ate) ? filters.ate : null, p_status: situacao ?? null, p_sale_type: servico ?? null });
+  // A receber e a pagar nunca somam juntos: cada um tem os proprios cartoes.
+  const kinds = filter === "receber" || filter === "pagar" ? [filter] : ["receber", "pagar"];
+  const [{ data, error: entriesError }, { data: canCreate }, { data: totalsData, error: totalsError }, { data: saleTypes, error: saleTypesError }, { data: canClassify }, { data: canReconcile }, { data: canRecur }, { data: canExport }, ...kindResults] = await Promise.all([
     q,
     db.rpc("has_table_access", { resource: "financial_entries", action: "insert" }),
-    // Totais de todos os lancamentos do filtro (antes somava so a pagina).
-    db.rpc("financial_control_totals", { p_type: filter ?? null, p_q: safeTerm || null, p_from: isDate(filters.de) ? filters.de : null, p_to: isDate(filters.ate) ? filters.ate : null, p_status: situacao ?? null, p_sale_type: servico ?? null }),
+    totalsOf(filter ?? null),
     db.from("sale_types").select("id,name").eq("active", true).order("name"),
     db.rpc("has_table_access", { resource: "financial_entries", action: "update" }),
     db.rpc("has_table_access", { resource: "bank_reconciliation", action: "select" }),
     db.rpc("has_table_access", { resource: "financial_recurrences", action: "select" }),
     db.rpc("has_table_access", { resource: "financial_exports", action: "select" }),
+    // Na tela de um tipo so, o total geral ja e o do tipo.
+    ...(kinds.length > 1 ? kinds.map(totalsOf) : []),
   ]);
   const creditSuppliers = [...new Set((data ?? []).map((e: { supplier_id?: string | null }) => e.supplier_id).filter(Boolean))] as string[];
   const { data: credits } = creditSuppliers.length ? await db.from("v_supplier_credit_balance").select("supplier_id,balance").in("supplier_id", creditSuppliers) : { data: [] };
   const creditOf = new Map(((credits ?? []) as { supplier_id: string; balance: number }[]).map(c => [c.supplier_id, Number(c.balance)]));
   const entries = (data ?? []) as Entry[];
   const hasNext = entries.length === PAGE_SIZE;
-  const t = !totalsError && totalsData ? totalsData as {
+  type Totals = {
     pending_total: number; pending_count: number; overdue_total: number; overdue_count: number;
     today_count: number; done_count: number; receivable_total: number; payable_total: number;
     undated_count: number; projection: { days: number; receivable: number; payable: number }[];
-  } : null;
-  const overdueCount = t?.overdue_count ?? 0;
+  };
+  const kindFailed = kindResults.some(r => r.error || !r.data);
+  const t = !totalsError && totalsData && !kindFailed ? totalsData as Totals : null;
+  const byKind = t ? kinds.map((kind, i) => ({ kind, label: kind === "receber" ? "A receber" : "A pagar", totals: (kinds.length > 1 ? kindResults[i].data : t) as Totals })) : [];
   const todayCount = t?.today_count ?? 0;
-  const totalPending = t?.pending_total ?? 0;
-  const pendingCount = t?.pending_count ?? 0;
-  const totalOverdue = t?.overdue_total ?? 0;
   const doneCount = t?.done_count ?? 0;
   const base = filter ? `/financeiro/${filter}` : "/financeiro";
   const keep = new URLSearchParams(Object.entries({ q: term, de: isDate(filters.de) ? filters.de! : "", ate: isDate(filters.ate) ? filters.ate! : "", situacao: situacao ?? "", servico: servico ?? "" }).filter(([, v]) => v));
@@ -148,16 +152,17 @@ export async function FinancialPage({ filter, error, received, created, notice, 
       </form>
       </MobileCollapse>
 
-      {(overdueCount > 0 || todayCount > 0) && (
+      {todayCount > 0 && (
         <div className="mb-5 flex flex-wrap gap-3">
-          {overdueCount > 0 && <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700"><AlertCircle className="h-4 w-4" />{overdueCount} vencido(s) &middot; {money(totalOverdue)} em aberto</div>}
-          {todayCount > 0 && <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700"><AlertTriangle className="h-4 w-4" />{todayCount} vence(m) hoje</div>}
+          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700"><AlertTriangle className="h-4 w-4" />{todayCount} vence(m) hoje</div>
         </div>
       )}
 
-      {t && <div className="mobile-financial-summary mb-6 grid gap-4 sm:grid-cols-3">
-        <div className="card p-5"><p className="text-xs font-semibold text-ink/45">Em aberto</p><p className="mt-2 text-2xl font-semibold">{money(totalPending)}</p><p className="text-xs text-ink/45">{pendingCount} lançamento(s)</p></div>
-        <div className="card border-red-200 p-5"><p className="text-xs font-semibold text-red-600">Vencidos</p><p className="mt-2 text-2xl font-semibold text-red-700">{money(totalOverdue)}</p><p className="text-xs text-red-500">{overdueCount} lançamento(s)</p></div>
+      {t && <div className={`mobile-financial-summary mb-6 grid gap-4 ${byKind.length > 1 ? "sm:grid-cols-2 xl:grid-cols-5" : "sm:grid-cols-3"}`}>
+        {byKind.flatMap(({ kind, label, totals }) => [
+          <div key={`${kind}-aberto`} className="card p-5"><p className="text-xs font-semibold text-ink/45">{label} em aberto</p><p className="mt-2 text-2xl font-semibold">{money(totals.pending_total)}</p><p className="text-xs text-ink/45">{totals.pending_count} lançamento(s), com os vencidos</p></div>,
+          <div key={`${kind}-vencido`} className="card border-red-200 p-5"><p className="text-xs font-semibold text-red-600">{label} vencido</p><p className="mt-2 text-2xl font-semibold text-red-700">{money(totals.overdue_total)}</p><p className="text-xs text-red-500">{totals.overdue_count} lançamento(s)</p></div>,
+        ])}
         <div className="card border-emerald-200 p-5"><p className="text-xs font-semibold text-emerald-600">Quitados</p><p className="mt-2 text-2xl font-semibold text-emerald-700">{doneCount}</p><p className="text-xs text-emerald-500">lançamentos concluídos</p></div>
       </div>}
       {t && <details className="card mb-6 p-4">

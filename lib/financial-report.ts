@@ -24,7 +24,7 @@ export function buildFinancialReport(f:ReportFilters,data:any,generatedAt=new Da
  const report:FinancialReport={title:REPORTS[f.kind],criteria:`Período: ${f.from} a ${f.to}. Tipo de venda: ${saleTypeName}.`,generatedAt,warnings:[],columns:[],rows:[]};
  if(f.kind==='dre'||f.kind==='mensal'){
   const months=monthsBetween(f.from,f.to),rows=buildDre(data as DreLine[],months);
-  report.criteria+=' Regime de competência; contas canceladas excluídas.';
+  report.criteria+=' Regime de competência (o que foi vendido ou comprado no mês, pago ou não); contas canceladas e transferências entre contas excluídas.';
   report.warnings.push('DRE gerencial: não substitui demonstração contábil. Contas sem categoria podem alterar a classificação do resultado.');
   if(f.kind==='mensal'){
    report.columns=[col('month','Competência'),moneyCol('revenue','Receita bruta'),moneyCol('cost','Custos'),moneyCol('operating','Operacional'),moneyCol('result','Resultado')];
@@ -42,9 +42,14 @@ export function buildFinancialReport(f:ReportFilters,data:any,generatedAt=new Da
   report.warnings.push(`Saldo atual: ${formatMoney(currentBalance(cash))}. Saldo final projetado: ${formatMoney(scenario.final)}. Projeções são estimativas, não pagamentos.`);
   if(cash.forecast_sources&&(!cash.forecast_sources.recurrences||!cash.forecast_sources.payroll||!cash.forecast_sources.purchases))report.warnings.push('Projeção parcial: fontes sem permissão não são incluídas.');
  }else if(f.kind==='executivo'){
-  report.criteria+=' Critério de vencimento igual ao painel financeiro.';
-  report.columns=[col('metric','Indicador'),moneyCol('value','Valor')];
-  report.rows=[['A receber','receivable_total'],['A pagar','payable_total'],['Em aberto','pending_total'],['Vencido','overdue_total']].map(([metric,key])=>({metric,value:num(data[key])}));
+  // Posicao de hoje, nao um recorte do periodo: assim bate com os cartoes da tela Financeiro.
+  report.criteria=`Posição na data de geração: tudo o que está em aberto (vencido, de hoje, a vencer e sem data), sem contas canceladas. Os campos De/Até não se aplicam a este resumo. Tipo de venda: ${saleTypeName}. Mesmos valores dos cartões da tela Financeiro sem filtro de busca ou vencimento.`;
+  report.columns=[col('metric','Indicador'),moneyCol('overdue','Vencido'),moneyCol('upcoming','A vencer ou sem data'),moneyCol('total','Em aberto total')];
+  const side=(key:'receber'|'pagar')=>{if(!data?.[key])throw new Error('Resumo executivo indisponível.');const total=Math.round(num(data[key].pending_total)*100),overdue=Math.round(num(data[key].overdue_total)*100);return {overdue,upcoming:total-overdue,total};};
+  const receber=side('receber'),pagar=side('pagar');
+  const line=(metric:string,pick:(k:'overdue'|'upcoming'|'total')=>number)=>({metric,overdue:pick('overdue')/100,upcoming:pick('upcoming')/100,total:pick('total')/100});
+  report.rows=[line('A receber',k=>receber[k]),line('A pagar',k=>pagar[k]),line('Saldo previsto (receber menos pagar)',k=>receber[k]-pagar[k])];
+  if(f.saleType)report.warnings.push('Com tipo de venda selecionado entram só contas ligadas a vendas desse tipo; despesas gerais ficam de fora.');
  }else if(f.kind==='vencidos'){
   report.criteria+=' Vencimento no período, anterior à geração; saldo em aberto, sem cancelados.';
   report.columns=[col('description','Descrição'),col('pessoa','Cliente / fornecedor'),col('tipo','Tipo'),col('due_date','Vencimento','date'),moneyCol('total','Total'),moneyCol('pago','Pago'),moneyCol('aberto','Em aberto')];report.rows=data;
