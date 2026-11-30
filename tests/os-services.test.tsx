@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { OsQueue, type OsRow } from '@/components/os-queue';
 import { ServiceOrderBatch } from '@/components/service-order-sheet';
-import { OS_CSS } from '@/components/os-card';
+import { OS_CSS, OsCard } from '@/components/os-card';
 import { loadServiceCalls } from '@/lib/service-order';
 import { setOsPrint } from '@/app/(crm)/service-order-actions';
 
@@ -66,7 +66,36 @@ test('imprimir manutenção marca como enviada e pede confirmação', async () =
   expect(print).toHaveBeenCalled();
   expect(screen.getByRole('dialog', { name: /A impressão saiu/ })).toBeTruthy();
 });
+const sale = (count: number) => ({
+  saleId: 'v1', orderId: 'o1', number: 'PED-1', saleNumber: 'V-1', companyName: 'Empresa', serviceType: 'Calhas',
+  client: { name: 'Maria', phone: null, address: null, neighborhood: null, city: null, state: null, postal_code: null },
+  items: Array.from({ length: count }, (_, i) => ({ product: `Peça ${i + 1}`, description: null, quantity: 1, unit: 'un' })),
+  measurer: null, installerId: null, installerName: null, installer: null, closedAt: '2026-11-20', deadlineText: null, deadlineDate: null,
+  notes: null, people: [], canEdit: false, installerColumn: true, queuedAt: null, printedAt: null, printSentAt: null,
+});
+/** O jsdom não calcula layout: quadro de 100 px, itens de 20 px e aviso de 15 px. */
+function fakeLayout() {
+  return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.tagName === 'LI') return { top: 0, bottom: 20 * ([...this.parentElement!.children].indexOf(this) + 1), height: 20 } as DOMRect;
+    return { top: 0, bottom: 0, height: this.classList.contains('os-fit') ? 100 : 15 } as DOMRect;
+  });
+}
+const printed = (name: string) => !screen.getByText(name).closest('li')!.classList.contains('os-off');
+
+test.each([[1, 1, 0], [5, 5, 0], [6, 4, 2], [7, 4, 3], [12, 4, 8], [60, 4, 56]])('pedido com %i itens mostra %i e avisa quantos ficaram de fora (%i)', (count, shown, extra) => {
+  const layout = fakeLayout();
+  const { container } = render(<OsCard data={sale(count)} />);
+  expect(Array.from({ length: count }, (_, i) => printed(`Peça ${i + 1}`)).filter(Boolean)).toHaveLength(shown);
+  const note = container.querySelector<HTMLElement>('.os-fit > p')!;
+  expect(note.classList.contains('os-off')).toBe(!extra);
+  if (extra) expect(note.textContent).toBe(`+ ${extra} itens — ver pedido`);
+  expect(note.closest('ul')).toBeNull();
+  layout.mockRestore();
+});
+
 test('folhas de OS ficam visíveis na impressão, mesmo com o globals.css escondendo o body', () => {
   const print = OS_CSS.slice(OS_CSS.indexOf('@media print'), OS_CSS.indexOf('@media screen'));
   expect(print).toContain('.os-page,.os-page *{visibility:visible}');
+  // O que não coube continua oculto, inclusive os filhos, com seletor mais forte que a linha acima.
+  expect(OS_CSS).toContain('.os-card .os-off,.os-card .os-off *{visibility:hidden}');
 });
