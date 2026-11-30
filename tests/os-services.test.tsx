@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { OsQueue, type OsRow } from '@/components/os-queue';
 import { ServiceOrderBatch } from '@/components/service-order-sheet';
+import { OS_CSS } from '@/components/os-card';
 import { loadServiceCalls } from '@/lib/service-order';
 import { setOsPrint } from '@/app/(crm)/service-order-actions';
 
@@ -64,4 +65,8 @@ test('imprimir manutenção marca como enviada e pede confirmação', async () =
   expect(setOsPrint).toHaveBeenCalledWith([], 'enviada', ['s1']);
   expect(print).toHaveBeenCalled();
   expect(screen.getByRole('dialog', { name: /A impressão saiu/ })).toBeTruthy();
+});
+test('folhas de OS ficam visíveis na impressão, mesmo com o globals.css escondendo o body', () => {
+  const print = OS_CSS.slice(OS_CSS.indexOf('@media print'), OS_CSS.indexOf('@media screen'));
+  expect(print).toContain('.os-page,.os-page *{visibility:visible}');
 });
