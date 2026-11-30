@@ -6,6 +6,7 @@ import type { AgendaEvent } from "@/components/agenda-page";
 
 import { agendaTypes, agendaStatus, agendaTimestamp, AGENDA_FINAL_STATUSES, type AgendaSource } from "@/lib/agenda";
 import { friendlyError } from "@/lib/friendly-error";
+import { notifyInstalled } from "@/lib/whatsapp/notify-installed";
 import { DEFAULT_VISIT_TIME, canMoveEvent, movedStart, type PendingService } from "@/lib/service-board";
 import { SERVICE_KINDS, serviceOpen } from "@/lib/service-orders";
 import { revalidatePath } from "next/cache";
@@ -86,6 +87,8 @@ async function agendaCrews(db: Awaited<ReturnType<typeof createClient>>) {
     .from("work_day_jobs")
     .select("event_id,measurement_id,installation_id,day:work_days(team_name,vehicle_name,members:work_day_members(profile_name,released_at))")
     .eq("active", true)
+    // Serviço que mudou de dia fica "a revisar" na escala: não mostra a equipe do dia antigo.
+    .eq("needs_review", false)
     .gte("scheduled_at", new Date(Date.now() - 90 * 86_400_000).toISOString())
     .order("scheduled_at", { ascending: false })
     .limit(1000);
@@ -186,6 +189,11 @@ export async function updateAgendaEventStatus(id: string, status: string, source
   if (source === "installations") values.completed_at = status === "concluido" ? new Date().toISOString() : null;
   const { data, error } = await db.from(source).update(values).eq("id", id).select("id").single();
   if (error || !data) return { error: friendlyError(error?.message) ?? error?.message ?? "Evento não encontrado ou sem permissão" };
+  // Instalação concluída pela Agenda avisa o cliente, igual à tela da instalação (uma vez por pedido).
+  if (source === "installations" && status === "concluido") {
+    const { data: inst } = await db.from("installations").select("order_id").eq("id", id).maybeSingle();
+    if (inst?.order_id) await notifyInstalled(inst.order_id).catch(() => "failed");
+  }
   revalidatePath("/agenda");
   revalidatePath("/pendencias");
   return {};

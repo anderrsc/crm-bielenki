@@ -14,6 +14,12 @@ if ! grep -q 'crm-bielenki:3000' "$CADDY"; then
   cp "$CADDY" "$CADDY.antes-crm.$(date +%Y%m%d%H%M%S)"
   printf '\ncrm.{$HOST} {\n  encode gzip\n  reverse_proxy crm-bielenki:3000\n}\n' >> "$CADDY"
 fi
+# Domínio próprio (registro.br: crm A -> IP da VPS)
+if ! grep -q '^crm.bielenki.com.br' "$CADDY"; then
+  printf '\ncrm.bielenki.com.br {\n  encode gzip\n  reverse_proxy crm-bielenki:3000\n}\n' >> "$CADDY"
+fi
+# As chaves (service role) só para o root
+touch "$BASE/.env"; chmod 600 "$BASE/.env"
 # Recarrega o Caddy (confere a configuração antes; se houver erro, a anterior continua valendo)
 docker exec evolution-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 # Atualização automática a cada 2 minutos
@@ -34,4 +40,5 @@ OnUnitActiveSec=2min
 WantedBy=timers.target
 UNIT
 systemctl daemon-reload
+systemctl enable --now crm-atualizar.timer
 echo "Instalado. Próximo: preencher $BASE/.env e rodar $BASE/atualizar.sh --forcar"

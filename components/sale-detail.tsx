@@ -25,12 +25,15 @@ export function SaleWorkspace({ data, error, received, notice, operation }: { da
   const { sale, order, quote, entries, checklist, measurements, access, warnings } = data;
   const back = `/vendas/${sale.id}`;
   const pendingEntries = entries.filter(entry => Number(entry.open_amount) > 0 && entry.status !== "cancelado");
+  // Em aberto = o que falta nas contas da venda (desconto dado na baixa não fica "devendo").
+  const liveEntries = entries.filter(entry => entry.status !== "cancelado");
+  const openAmount = liveEntries.length ? liveEntries.reduce((sum, entry) => sum + Number(entry.open_amount || 0), 0) : Number(sale.open_amount);
   const canPay = access["financial_entries:select"] && access["financial_entries:update"] && access["payments:insert"];
   const measurementStep = checklist.find(item => /medidas?\s+conferid[ao]s?/i.test(item.title));
   const hasMeasurements = Boolean(measurementStep || measurements.length);
   const payment = (entry: SaleEntry, primary = false) => <PaymentDialog entryId={entry.id} openAmount={Number(entry.open_amount)}
     interestAmount={Number(entry.interest_amount ?? 0)} discountAmount={Number(entry.discount_amount ?? 0)}
-    installmentCount={Number(entry.installment_count ?? 1)} firstDueDate={entry.first_installment_due_date}
+    installmentCount={Number(entry.installment_count ?? 1)} firstDueDate={entry.first_installment_due_date ?? entry.due_date}
     backHref={back} label="Registrar pagamento" buttonClassName={primary ? "button" : "button-ghost"} />;
 
   return <div className="mx-auto max-w-6xl space-y-5" data-testid="sale-workspace">
@@ -40,7 +43,7 @@ export function SaleWorkspace({ data, error, received, notice, operation }: { da
     {warnings.map(warning => <p role="alert" key={warning} className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{warning} Atualize a página para tentar novamente.</p>)}
     <section id="topo-venda" className="mh-hero sale-hero scroll-mt-28">
       <div className="sale-hero-top"><div className="min-w-0"><p className="detail-kind">Venda</p><h1 className="mh-greeting">{sale.sale_number}</h1><p className="sale-hero-client">{sale.client?.name ?? "Cliente"}</p></div>{access["financial_entries:select"] && <StatusBadge value={sale.financial_status} />}</div>
-      <div className="sale-hero-money">{[["Total da venda", sale.total], ["Recebido", sale.paid_amount], ["Em aberto", sale.open_amount]].filter((_, index) => index === 0 || access["financial_entries:select"]).map(([title, amount], index) => <div className={`sale-money${index === 0 ? " is-total" : ""}`} key={String(title)}><p>{title}</p><p className="num">{money(Number(amount))}</p></div>)}</div>
+      <div className="sale-hero-money">{[["Total da venda", sale.total], ["Recebido", sale.paid_amount], ["Em aberto", openAmount]].filter((_, index) => index === 0 || access["financial_entries:select"]).map(([title, amount], index) => <div className={`sale-money${index === 0 ? " is-total" : ""}`} key={String(title)}><p>{title}</p><p className="num">{money(Number(amount))}</p></div>)}</div>
       <nav aria-label="Ações da venda" className="sale-hero-actions">
         {canPay && pendingEntries.length === 1 && payment(pendingEntries[0], true)}
         {canPay && pendingEntries.length > 1 && <a className="button" href="#contas-da-venda">Registrar pagamento</a>}

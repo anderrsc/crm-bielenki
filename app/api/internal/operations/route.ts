@@ -11,6 +11,8 @@ function safeEqual(a: string, b: string): boolean {
   } catch { return false; }
 }
 
+let running = false;
+
 async function handle(req: NextRequest) {
   const db = operationsDb();
   const { data: cfg } = await db.from('crm_operations_config').select('*').eq('id', true).single();
@@ -23,6 +25,10 @@ async function handle(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   if (!cfg) return NextResponse.json({ error: 'Config não encontrada' }, { status: 500 });
+  // Agendador do banco (1 min) e do GitHub (5 min) caem no mesmo servidor: uma rodada por vez,
+  // senão as duas decidem reiniciar o mesmo WhatsApp e reconciliam em dobro.
+  if (running) return NextResponse.json({ skipped: 'rodada anterior ainda em andamento' });
+  running = true;
   try {
     const result = await runOperations(db, cfg);
     // Recibos que ficaram na fila (reserva do envio automático), no mesmo agendador de 1 minuto.
@@ -35,6 +41,7 @@ async function handle(req: NextRequest) {
     console.error('Operations:', detail);
     return NextResponse.json({ error: 'Falha nas operações' }, { status: 500 });
   }
+  finally { running = false; }
 }
 
 // POST: chamado manualmente ou por agendador externo com o segredo do banco.

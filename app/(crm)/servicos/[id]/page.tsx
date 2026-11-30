@@ -138,7 +138,7 @@ export default async function ServiceDetailPage({ params, searchParams }: { para
     </details>}
 
     {history.length > 0 && <details className="card p-5"><summary className="cursor-pointer text-sm font-semibold">Histórico ({history.length})</summary>
-      <ul className="mt-3 space-y-2 text-sm">{history.map((h, i) => <li key={i}><strong>{h.action === "AGENDADO" ? "Visita agendada" : h.action === "CONCLUIDO" ? "Serviço concluído" : `Situação: ${SERVICE_STATUS[String(h.new_data?.status)] ?? "atualizada"}`}</strong>{h.new_data?.observacoes ? `: ${String(h.new_data.observacoes)}` : ""}<span className="text-ink/55"> · {h.profile?.full_name ?? "Usuário"} · {when(h.created_at)}</span></li>)}</ul>
+      <ul className="mt-3 space-y-2 text-sm">{history.map((h, i) => <li key={i}><strong>{h.action === "AGENDADO" ? "Visita agendada" : h.action === "REAGENDADO" ? "Visita reagendada" : h.action === "CONCLUIDO" ? "Serviço concluído" : `Situação: ${SERVICE_STATUS[String(h.new_data?.status)] ?? "atualizada"}`}</strong>{h.new_data?.observacoes ? `: ${String(h.new_data.observacoes)}` : ""}<span className="text-ink/55"> · {h.profile?.full_name ?? "Usuário"} · {when(h.created_at)}</span></li>)}</ul>
     </details>}
   </div>;
 }

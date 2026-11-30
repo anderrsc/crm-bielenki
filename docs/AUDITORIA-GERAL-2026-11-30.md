@@ -13,25 +13,26 @@ Cada achado foi conferido no código antes de ser corrigido. Status: ✅ corrigi
 | S4 | Matriz de permissões é única para todas as empresas | ⏳ só importa se houver mais de uma empresa no sistema |
 | S5 | `link_whatsapp_lid` liberada a qualquer usuário (desvio de conversas) | ✅ só gerência pela tela |
 | S6 | `record_whatsapp_connection_event` gravava em qualquer empresa | ✅ só o servidor |
-| S7 | Funcionário desativado mantinha o cargo em funções do banco | ✅ `has_role` confere status ativo · ⏳ encerrar sessão ao desativar |
+| S7 | Funcionário desativado mantinha o cargo e a sessão | ✅ `has_role` confere status ativo e o login é bloqueado ao desativar |
 | S8 | `lia_status_center` ignora isolamento por número | ⏳ usada pelo JARVIS; restringir junto com ele |
-| S9 | Login sem limite de tentativas próprio | ⏳ |
+| S9 | Login sem limite de tentativas próprio | ✅ 5 senhas erradas por e-mail / 30 por IP em 15 min |
 | S10 | PDF guardado do orçamento legível por qualquer cargo | ✅ só quem vê orçamentos |
 
 ## Dinheiro
 | # | Achado | Status |
 |---|---|---|
 | M1 | "Desfazer baixa" da Lia interna deixava a conta "paga" sem pagamento | ✅ usa `reverse_payment`; compra paga não é cancelada |
-| M2 | Editar compra/venda manual apaga juros/desconto da conta | ⏳ |
+| M2 | Editar compra/venda manual apaga juros/desconto da conta | ✅ |
 | M3 | Material recebido em compra cancelada entrava no estoque e reativava a compra | ✅ recusado |
 | M4 | Conta cancelada aceitava baixa | ✅ recusado |
-| M5 | Venda quitada com desconto fica "parcialmente pago" | ⏳ |
+| M5 | Venda quitada com desconto fica "parcialmente pago" | ✅ situação segue as contas; "Em aberto" da venda vem das contas |
 | M6 | Estorno de baixa com crédito (pago a mais) deixa saída no caixa | ⏳ |
 | M7 | Devolução de compra paga conta o custo duas vezes no DRE/obra | ⏳ |
-| M8 | Diálogo de baixa usa "hoje" como vencimento das parcelas | ⏳ |
+| M8 | Diálogo de baixa usa "hoje" como vencimento das parcelas | ✅ usa o vencimento da conta |
 | M9 | `/baixa` da Lia zerava juros/desconto e refazia o parcelamento | ✅ mantém os da conta |
 | M10 | Atendimento e Pix liam "1.500" como R$ 1,50 | ✅ `parseBRNumber` |
-| M11–14 | Arredondamento na devolução parcial, item negativo via API, saldo de estoque concorrente, baixa + conta em duas chamadas | ⏳ baixo risco |
+| M12 | Item de compra negativo pela API | ✅ trava no banco |
+| M11, M13, M14 | Arredondamento na devolução parcial, saldo de estoque concorrente, baixa + conta em duas chamadas | ⏳ baixo risco |
 
 ## WhatsApp e Lia
 | # | Achado | Status |
@@ -42,11 +43,11 @@ Cada achado foi conferido no código antes de ser corrigido. Status: ✅ corrigi
 | W4 | = M1 | ✅ |
 | W5 | Sincronização automática criava conversa nova já pausada (a Lia nunca atendia o lead) | ✅ |
 | W6 | Número estrangeiro (+47) passava como DDD 47 nos comandos financeiros | ✅ só números do Brasil |
-| W7 | Respostas de `/saldo`, `/extrato` ficam visíveis no Atendimento | ⏳ |
-| W8 | Recibo e aviso de instalação podem cair em conversa duplicada (com/sem 9) | ⏳ |
+| W7 | Respostas de `/saldo`, `/extrato` ficam visíveis no Atendimento | ✅ grava só um aviso; registro dos comandos só para o financeiro |
+| W8 | Recibo e aviso de instalação podem cair em conversa duplicada (com/sem 9) | ✅ conversa achada com e sem o 9; aviso sai pelo número principal |
 | W9 | Lia fazia triagem no dono/financeiro ("bom dia") | ✅ |
-| W10 | Vídeo-recado, vários contatos, enquete e localização ao vivo somem | ⏳ |
-| W11 | Sem limite de respostas por conversa (robô x robô) | ⏳ |
+| W10 | Vídeo-recado, vários contatos, enquete e localização ao vivo somem | ✅ aparecem com rótulo; tipo desconhecido vira "mensagem não suportada" |
+| W11 | Sem limite de respostas por conversa (robô x robô) | ✅ 15 por contato por dia, depois passa para a equipe |
 | W12 | "Não tenho interesse" não parava a triagem | ✅ |
 | W13 | Gravação da mensagem e contador não atômicos | ⏳ raro |
 
@@ -55,13 +56,13 @@ Cada achado foi conferido no código antes de ser corrigido. Status: ✅ corrigi
 |---|---|---|
 | O1 | Pós-venda e custos do pedido falhavam com mais de um funcionário ("Empresa não identificada") | ✅ |
 | O2 | Agenda (computador) cancelava o que já estava concluído, sem confirmação | ✅ trava no servidor + confirmação |
-| O3 | Instalação cancelada pela Agenda ficava `cancelado` (o resto usa `cancelada`) | ✅ código · ⏳ corrigir registros antigos |
+| O3 | Instalação cancelada pela Agenda ficava `cancelado` (o resto usa `cancelada`) | ✅ código e registros antigos |
 | O4 | Concluir/cancelar a visita de um Serviço pela Agenda sumia com o serviço do quadro | ✅ manda para a tela do Serviço |
-| O5 | Arrastar serviço no quadro volta o status para "visita agendada" | ⏳ |
+| O5 | Arrastar serviço no quadro volta o status para "visita agendada" | ✅ reagendar mantém o status |
 | O6 | Reverter aprovação com serviço/saída de equipe mostrava erro técnico | ✅ mensagem clara |
 | O7 | Erros da Agenda apareciam genéricos | ✅ |
-| O8 | Concluir instalação pela Agenda não avisa o cliente / pela tela não grava a hora | ⏳ |
-| O9 | Cartão movido mostra equipe do dia antigo | ⏳ |
+| O8 | Concluir instalação pela Agenda não avisa o cliente / pela tela não grava a hora | ✅ |
+| O9 | Cartão movido mostra equipe do dia antigo | ✅ |
 
 ## Servidor (VPS)
 | # | Achado | Status |
@@ -72,12 +73,14 @@ Cada achado foi conferido no código antes de ser corrigido. Status: ✅ corrigi
 | I4 | Build que falha não é tentado de novo | ✅ no `atualizar.sh` do repositório (copiar para a VPS) |
 | I5 | Smoke test sempre vermelho (senha do usuário de teste) | ⏳ trocar os secrets `SMOKE_TEST_*` |
 | I6 | Agendador do banco chamava o endereço sslip.io | ✅ passa para crm.bielenki.com.br |
-| I7 | Chromium sem limite de abas simultâneas | ⏳ (`init: true` já no compose) |
-| I8 | Agendador pode rodar duas vezes ao mesmo tempo | ⏳ |
+| I7 | Chromium sem limite de abas simultâneas | ✅ no máximo 2 PDFs ao mesmo tempo; `init: true` no compose |
+| I8 | Agendador pode rodar duas vezes ao mesmo tempo | ✅ uma rodada por vez |
 | I9 | Logs do Docker sem limite | ✅ no compose do repositório (copiar para a VPS) |
 | I10 | Publicação cortava respostas da Lia em andamento | ✅ `stop_grace_period: 60s` (copiar para a VPS) |
 | I11 | Endereço da Vercel no push | ✅ |
-| I12–14 | `instalar.sh` incompleto, imagem grande/root, páginas de erro globais | ⏳ |
+| I12 | `instalar.sh` incompleto | ✅ domínio próprio, `chmod 600 .env`, timer ligado |
+| I13 | Imagem grande e rodando como root | ⏳ |
+| I14 | Sem páginas de erro globais | ✅ |
 
 ### Para aplicar na VPS (manual)
 `deploy/vps/docker-compose.yml` e `deploy/vps/atualizar.sh` ficam em `/opt/crm-bielenki` como cópia:

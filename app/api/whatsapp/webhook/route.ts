@@ -25,6 +25,9 @@ import { evaluatePolicy, classifyMessage } from "@/lib/ai/lia-policy";
 import { commandSender, handleLiaCommand } from "@/lib/lia-comandos/handler";
 
 // A IA pode levar alguns segundos: sem isso a Vercel corta a funcao antes da resposta.
+/** Respostas da Lia por contato por dia antes de passar para a equipe. */
+const LIA_MAX_REPLIES_PER_CONTACT_DAY = 15;
+
 export const maxDuration = 60;
 
 const GRAPH_VERSION = process.env.WHATSAPP_API_VERSION || "v23.0";
@@ -556,7 +559,9 @@ async function handleWebhook(req: NextRequest, body: string, payload: any, trust
         let externalId: string | null = null; let failure: string | null = null;
         try { externalId = await sendWhatsAppText(cmdCredentials, to, text); }
         catch (error) { failure = error instanceof Error ? error.message : String(error); console.error("Lia comandos: falha ao enviar:", failure); }
-        if (record) await recordOutbound(supabase, { companyId: company.id, conversationId: cmdConversation.id, body: text, author: "ana", senderName: "Lia", externalId,
+        // Saldos e extratos não ficam legíveis no Atendimento: grava só um aviso (o id do WhatsApp
+        // continua registrado, para o eco não virar mensagem da equipe).
+        if (record) await recordOutbound(supabase, { companyId: company.id, conversationId: cmdConversation.id, body: "🔒 Resposta da Lia a um comando financeiro (conteúdo só no celular de quem pediu).", author: "ana", senderName: "Lia", externalId,
           deliveryStatus: failure ? "falhou" : "enviada", error: failure }).catch(() => undefined);
         if (failure) throw new Error(failure);
       };
@@ -880,6 +885,15 @@ async function handleWebhook(req: NextRequest, body: string, payload: any, trust
     if (!await canReply()) {
       await logDecision("ignorou", "Equipe assumiu a conversa ou a Lia foi pausada enquanto gerava a resposta");
       return NextResponse.json({ status: "reply_cancelled" });
+    }
+    // Teto por contato: muitas respostas no mesmo dia costuma ser outro robô respondendo a Lia.
+    // Passa para a equipe em vez de gastar o limite do dia inteiro com um contato.
+    const { count: repliesHere } = await supabase.from("ai_decisions").select("id", { count: "exact", head: true })
+      .eq("company_id", company.id).eq("conversation_id", conversation!.id).eq("decisao", "respondeu").gte("created_at", startOfBrasiliaDay(new Date()));
+    if ((repliesHere ?? 0) >= LIA_MAX_REPLIES_PER_CONTACT_DAY) {
+      await supabase.from("conversations").update({ ai_paused: true }).eq("id", conversation!.id).eq("company_id", company.id).then(() => undefined, () => undefined);
+      await logDecision("encaminhou", `Mais de ${LIA_MAX_REPLIES_PER_CONTACT_DAY} respostas para este contato hoje (possível robô): passei para a equipe`);
+      return NextResponse.json({ status: "contact_limit" });
     }
     const { count: repliesToday } = await supabase.from("ai_decisions").select("id", { count: "exact", head: true })
       .eq("company_id", company.id).eq("decisao", "respondeu").gte("created_at", startOfBrasiliaDay(new Date()));
