@@ -17,6 +17,22 @@ export async function setOrderInstaller(input: { saleId: string; orderId: string
   return { error: null };
 }
 
+/** Apaga ordens da tela de OS (ou recupera). Pedido, venda e serviço não são alterados. */
+export async function setOsRemoved(orderIds: string[], serviceIds: string[], removed: boolean) {
+  const clean = (list: string[]) => [...new Set(list)].filter(id => z.string().uuid().safeParse(id).success).slice(0, 200);
+  const ids = clean(orderIds), services = clean(serviceIds);
+  if (!ids.length && !services.length) return { error: "Nenhuma ordem selecionada", count: 0 };
+  const db = await createClient();
+  const { data, error } = await db.rpc("set_os_removed", { p_order_ids: ids, p_service_ids: services, p_removed: removed });
+  if (error) return {
+    error: error.code === "42501" ? "Seu acesso não permite apagar ou recuperar ordens de serviço."
+      : /set_os_removed|function/.test(error.message) ? "Falta aplicar a atualização do banco 20261130160000_os_apagar_da_fila.sql." : error.message,
+    count: 0,
+  };
+  revalidatePath("/ordens-servico"); revalidatePath("/dashboard");
+  return { error: null, count: Number(data ?? 0) };
+}
+
 /** Etapa da impressão: "enviada" (mandou imprimir, falta confirmar), "impressa" (confirmou) ou "fila" (volta para a fila). */
 export async function setOsPrint(orderIds: string[], step: "enviada" | "impressa" | "fila", serviceIds: string[] = []) {
   const clean = (list: string[]) => [...new Set(list)].filter(id => z.string().uuid().safeParse(id).success).slice(0, 200);

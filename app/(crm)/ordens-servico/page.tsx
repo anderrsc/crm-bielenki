@@ -4,7 +4,7 @@ import { deadlineFrom, spDate } from "@/lib/service-order";
 import { OsQueue, type OsRow } from "@/components/os-queue";
 import { SERVICE_KINDS } from "@/lib/service-orders";
 
-const FILTERS: Record<string, string> = { fila: "Na fila", impressas: "Impressas", todas: "Todas" };
+const FILTERS: Record<string, string> = { fila: "Na fila", impressas: "Impressas", todas: "Todas", apagadas: "Apagadas" };
 
 export const metadata = { title: "Ordens de serviço — Marquinhos" };
 
@@ -17,7 +17,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   let query = db.from("orders")
     .select("id,order_number,sale_id,created_at,os_queued_at,os_printed_at,os_print_sent_at,installer_name,installer:profiles!orders_installer_id_fkey(full_name),client:clients(name,neighborhood,city),sale_type:sale_types(name),sale:sales!inner(sale_number,operational_status)")
     .neq("sale.operational_status", "cancelado").limit(80);
-  if (filtro === "fila") query = query.not("os_queued_at", "is", null).is("os_printed_at", null).order("os_queued_at", { ascending: true });
+  // Apagadas só aparecem na própria aba.
+  query = filtro === "apagadas" ? query.not("os_removed_at", "is", null) : query.is("os_removed_at", null);
+  if (filtro === "apagadas") query = query.order("os_removed_at", { ascending: false });
+  else if (filtro === "fila") query = query.not("os_queued_at", "is", null).is("os_printed_at", null).order("os_queued_at", { ascending: true });
   else if (filtro === "impressas") query = query.not("os_printed_at", "is", null).order("os_printed_at", { ascending: false });
   else query = query.order("created_at", { ascending: false });
   if (term) {
@@ -25,7 +28,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
     query = query.in("client_id", (found ?? []).map(c => c.id).concat("00000000-0000-0000-0000-000000000000"));
   }
   const { data, error } = await query;
-  const missing = error && /os_queued_at|os_printed_at|os_print_sent_at|installer/.test(error.message);
+  const missing = error && /os_queued_at|os_printed_at|os_print_sent_at|os_removed_at|installer/.test(error.message)
+    ? /os_removed_at/.test(error.message) ? "20261130160000_os_apagar_da_fila.sql" : "20261127120000_fila_ordens_servico.sql"
+    : "";
 
   // Prazo máximo: precisa do orçamento (data de aprovação + prazo escrito).
   const saleIds = (data ?? []).map(r => String(r.sale_id));
@@ -48,7 +53,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   let serviceQuery = db.from("service_orders")
     .select("id,service_number,kind,description,opened_at,scheduled_at,expected_date,os_printed_at,os_print_sent_at,client:clients(name,neighborhood,city),responsible:profiles!service_orders_responsible_id_fkey(full_name)")
     .limit(80);
-  if (filtro === "fila") serviceQuery = serviceQuery.not("status", "in", "(concluido,cancelado)").is("os_printed_at", null).order("created_at", { ascending: true });
+  serviceQuery = filtro === "apagadas" ? serviceQuery.not("os_removed_at", "is", null) : serviceQuery.is("os_removed_at", null);
+  if (filtro === "apagadas") serviceQuery = serviceQuery.order("os_removed_at", { ascending: false });
+  else if (filtro === "fila") serviceQuery = serviceQuery.not("status", "in", "(concluido,cancelado)").is("os_printed_at", null).order("created_at", { ascending: true });
   else if (filtro === "impressas") serviceQuery = serviceQuery.neq("status", "cancelado").not("os_printed_at", "is", null).order("os_printed_at", { ascending: false });
   else serviceQuery = serviceQuery.neq("status", "cancelado").order("created_at", { ascending: false });
   if (term) {
@@ -57,7 +64,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   }
   const serviceResult = await serviceQuery;
   const servicesError = serviceResult.error
-    ? /os_print/.test(serviceResult.error.message) ? "Falta aplicar a atualização do banco 20261127130000_fila_os_servicos.sql para as manutenções aparecerem." : "Não foi possível carregar as manutenções. Atualize a página."
+    ? /os_removed_at/.test(serviceResult.error.message) ? "Falta aplicar a atualização do banco 20261130160000_os_apagar_da_fila.sql para as manutenções aparecerem."
+      : /os_print/.test(serviceResult.error.message) ? "Falta aplicar a atualização do banco 20261127130000_fila_os_servicos.sql para as manutenções aparecerem." :"Não foi possível carregar as manutenções. Atualize a página."
     : "";
   const services: OsRow[] = (serviceResult.data ?? []).map(r => {
     const x = r as unknown as { id: string; service_number: string; kind: string; description: string; opened_at: string; scheduled_at: string | null; expected_date: string | null; os_printed_at: string | null; os_print_sent_at: string | null; client: { name: string; neighborhood: string | null; city: string | null } | null; responsible: { full_name: string | null } | null };
@@ -84,8 +92,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
     </nav>
     {search.ok && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{search.ok.slice(0, 200)}</p>}
     {servicesError && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{servicesError}</p>}
-    {missing ?<p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Falta aplicar a atualização do banco 20261127120000_fila_ordens_servico.sql para a fila funcionar.</p>
+    {missing ? <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Falta aplicar a atualização do banco {missing} para a fila funcionar.</p>
       : error ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">Não foi possível carregar as ordens de serviço.</p>
-      : <OsQueue rows={rows} filtro={filtro} />}
+      : <OsQueue key={filtro} rows={rows} filtro={filtro} />}
   </div>;
 }
