@@ -4,7 +4,8 @@ import { selectOwnProfile } from "@/lib/own-profile";
 import { createClient } from "@/lib/supabase/server";
 import type { AgendaEvent } from "@/components/agenda-page";
 
-import { agendaTypes, agendaStatus, agendaTimestamp, type AgendaSource } from "@/lib/agenda";
+import { agendaTypes, agendaStatus, agendaTimestamp, AGENDA_FINAL_STATUSES, type AgendaSource } from "@/lib/agenda";
+import { friendlyError } from "@/lib/friendly-error";
 import { DEFAULT_VISIT_TIME, canMoveEvent, movedStart, type PendingService } from "@/lib/service-board";
 import { SERVICE_KINDS, serviceOpen } from "@/lib/service-orders";
 import { revalidatePath } from "next/cache";
@@ -166,17 +167,28 @@ export async function createAgendaEvent(
   revalidatePath("/agenda");
 }
 
-export async function updateAgendaEventStatus(id: string, status: string, source: AgendaSource): Promise<void> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) throw new Error("Supabase não configurado");
-  if (!z.string().uuid().safeParse(id).success || !["operational_events","measurements","installations","tasks"].includes(source)) throw new Error("Evento inválido");
+export async function updateAgendaEventStatus(id: string, status: string, source: AgendaSource): Promise<{ error?: string }> {
+  // Devolve o erro em vez de lançar: em produção o Next esconde a mensagem de erros lançados por server actions.
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return { error: "Supabase não configurado" };
+  if (!z.string().uuid().safeParse(id).success || !["operational_events","measurements","installations","tasks"].includes(source)) return { error: "Evento inválido" };
+  let next: string;
+  try { next = agendaStatus(source, status); } catch { return { error: "Status inválido" }; }
   const db = await createClient();
-  const values: Record<string, unknown> = { status: agendaStatus(source, status) };
+  const { data: current } = await db.from(source).select("status").eq("id", id).maybeSingle();
+  if (!current) return { error: "Evento não encontrado ou sem permissão" };
+  if (AGENDA_FINAL_STATUSES.includes(String(current.status))) return { error: "Este compromisso já foi concluído ou cancelado e não pode mudar pela Agenda." };
+  if (source === "operational_events") {
+    const { data: service } = await db.from("service_orders").select("id").eq("agenda_event_id", id).limit(1).maybeSingle();
+    if (service && (status === "concluido" || status === "cancelado")) return { error: "Esta visita é de um serviço: conclua ou cancele pela tela do Serviço." };
+  }
+  const values: Record<string, unknown> = { status: next };
   if (source === "measurements") values.completed_at = status === "concluido" ? new Date().toISOString() : null;
   if (source === "installations") values.completed_at = status === "concluido" ? new Date().toISOString() : null;
   const { data, error } = await db.from(source).update(values).eq("id", id).select("id").single();
-  if (error || !data) throw new Error(error?.message ?? "Evento não encontrado ou sem permissão");
+  if (error || !data) return { error: friendlyError(error?.message) ?? error?.message ?? "Evento não encontrado ou sem permissão" };
   revalidatePath("/agenda");
   revalidatePath("/pendencias");
+  return {};
 }
 
 const MOVE_COLUMNS = {

@@ -41,7 +41,7 @@ export async function syncRecentEvolutionMessages(db: SupabaseClient, companyId:
     if (n < 1 || n > totalPages) break;
     const page = n === 1 ? firstFetch : await fetchEvolutionMessages(base, key, instance, n);
     const records = page.messages?.records ?? [];
-    const r = await importHistoryPage(db, companyId, records, channelId);
+    const r = await importHistoryPage(db, companyId, records, channelId, { pauseNew: false });
     inserted += r.inserted; conversations += r.conversations; pages++;
     if (!newestFirst && n <= 1) break;
   }
@@ -65,7 +65,10 @@ export function evolutionErrorMessage(e: unknown): string {
 }
 
 /** Grava uma página de mensagens. Devolve quantas eram novas e quantas conversas tocou. */
-export async function importHistoryPage(db: SupabaseClient, companyId: string, records: EvoRecord[], channelId?: string | null) {
+/** `pauseNew`: conversa criada aqui nasce com a Lia pausada (importação do histórico antigo, que é
+ * da equipe). A sincronização dos últimos minutos passa `false`: o lead novo que chegou enquanto o
+ * webhook estava fora continua sendo da Lia, a não ser que a equipe já tenha escrito para ele. */
+export async function importHistoryPage(db: SupabaseClient, companyId: string, records: EvoRecord[], channelId?: string | null, opts: { pauseNew?: boolean } = {}) {
   channelId=await resolveMessageChannel(db,companyId,channelId);
   type Row = { phone: string; external_id: string; direction: "inbound" | "outbound"; author: string; sender_name: string | null; body: string; sent_at: string; contact: string | null; quoted_external_id: string | null; quoted_preview: string | null };
   const rows: Row[] = [];
@@ -145,11 +148,12 @@ export async function importHistoryPage(db: SupabaseClient, companyId: string, r
   const fresh = rows.filter((r) => !known.has(r.external_id));
   if (!fresh.length && !corrected.size) return { inserted: 0, conversations: 0 };
 
-  // Uma conversa por telefone; as que já existiam no WhatsApp são da equipe (a Ana não entra).
+  // Uma conversa por telefone; as do histórico antigo são da equipe (a Ana não entra).
   const convByPhone = new Map<string, string>(corrected);
   for (const phone of new Set(fresh.map((r) => r.phone))) {
     const contact = fresh.find((r) => r.phone === phone && r.contact)?.contact ?? null;
-    const conv = await getOrCreateConversation(db, companyId, phone, contact, { aiPaused: true, channelId });
+    const teamWrote = fresh.some((r) => r.phone === phone && r.direction === "outbound");
+    const conv = await getOrCreateConversation(db, companyId, phone, contact, { aiPaused: opts.pauseNew !== false || teamWrote, channelId });
     convByPhone.set(phone, conv.id);
   }
 

@@ -539,7 +539,8 @@ async function handleWebhook(req: NextRequest, body: string, payload: any, trust
       throw error;
     }
     // Cliente pediu para parar (ou desistiu): nenhuma automação escreve para ele depois disso.
-    if (timing.live && conversation && wantsNoMessages(clientText)) {
+    const optedOut = Boolean(timing.live && conversation && wantsNoMessages(clientText));
+    if (optedOut && conversation) {
       await supabase.from("conversations").update({ ai_opt_out: true }).eq("id", conversation.id).eq("company_id", company.id).then(() => undefined, () => undefined);
     }
     if (!timing.live || !eventId) return NextResponse.json({ status: "history_only" });
@@ -588,6 +589,11 @@ async function handleWebhook(req: NextRequest, body: string, payload: any, trust
       }, sender).catch((error) => { console.error("Lia comandos:", error); return true; });
       if (handled) return NextResponse.json({ status: "lia_command" });
     }
+    // Número da equipe liberado para comandos ("bom dia" do dono): não é lead, a Lia não faz triagem.
+    if (sender) return NextResponse.json({ status: "command_phone" });
+    // Cliente pediu para não receber mensagens automáticas.
+    // (Quem já tinha pedido antes é barrado na conferência antes de responder: canReply.)
+    if (optedOut) return NextResponse.json({ status: "opted_out" });
     // Alguém da equipe assumiu a conversa: a Ana fica quieta.
     if (conversation?.ai_paused) return NextResponse.json({ status: "human_handling" });
     // A Ana só atende contato novo: quem já é cliente fala com a equipe.
@@ -629,10 +635,10 @@ async function handleWebhook(req: NextRequest, body: string, payload: any, trust
       if (!conversation?.generation) return false;
       const [config, current] = await Promise.all([
         supabase.from("ai_agent_config").select("active").eq("company_id", company.id).single(),
-        supabase.from("conversations").select("ai_paused,client_id,ai_generation_id").eq("id", conversation.id).eq("company_id", company.id).single(),
+        supabase.from("conversations").select("ai_paused,ai_opt_out,client_id,ai_generation_id").eq("id", conversation.id).eq("company_id", company.id).single(),
       ]);
       return !config.error && !current.error && config.data?.active === true
-        && !current.data?.ai_paused && !current.data?.client_id
+        && !current.data?.ai_paused && !current.data?.ai_opt_out && !current.data?.client_id
         && current.data?.ai_generation_id === conversation.generation;
     };
     const liaMode = parseLiaMode(agentConfig.lia_mode);

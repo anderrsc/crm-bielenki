@@ -12,6 +12,12 @@ services:
     image: crm-bielenki:latest
     container_name: crm-bielenki
     restart: always
+    # PID 1 que recolhe processos do Chromium; tempo para respostas da Lia terminarem ao publicar; logs com limite.
+    init: true
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
     env_file: .env
     environment:
       PORT: "3000"

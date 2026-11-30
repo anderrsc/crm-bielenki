@@ -163,7 +163,7 @@ export async function runOperations(db: ReturnType<typeof operationsDb>, cfg: { 
     await Promise.all((subscriptions ?? []).map(async s => {
       try {
         await webpush.sendNotification(s.subscription, JSON.stringify({ title: n.title, body: n.body, url: n.link, tag: n.id }), {
-          vapidDetails: { subject: 'https://crm-bielenki.vercel.app', publicKey: cfg.vapid_public, privateKey: cfg.vapid_private },
+          vapidDetails: { subject: process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.bielenki.com.br', publicKey: cfg.vapid_public, privateKey: cfg.vapid_private },
           TTL: 3600, timeout: 5000,
         });
         pushed++;

@@ -3,6 +3,7 @@
 // A confirmação é feita pelo endpoint /api/lia-interna/confirm.
 
 import { createClient } from "@/lib/supabase/server";
+import { selectOwnProfile } from "@/lib/own-profile";
 import { sendWhatsAppText, whatsappCredentials } from "@/lib/whatsapp/send";
 import { extractSignature } from "@/lib/whatsapp/message-text";
 import { todayISO } from "@/lib/utils";
@@ -498,7 +499,7 @@ export async function executeConfirmedAction(
 
   switch (tool) {
     case "registrar_compra": {
-      const { data: profile } = await db.from("profiles").select("company_id").single();
+      const { data: profile } = await selectOwnProfile<{ company_id: string }>(db, "company_id");
       if (profile?.company_id !== context.companyId) return { ok: false, error: "Empresa não identificada." };
       const { data: supplier } = await db.from("suppliers").select("id").eq("id", String(params.supplier_id)).eq("company_id", context.companyId).maybeSingle();
       if (!supplier) return { ok: false, error: "Fornecedor não encontrado nesta empresa." };
@@ -659,22 +660,27 @@ export async function executeConfirmedAction(
 
     case "desfazer_ultima_acao": {
       const action_id = String(params.action_id ?? "");
-      const original_tool = String(params.original_tool ?? "");
       const original_params = params.original_params as Record<string, unknown>;
       const { data: action } = await db.from("lia_actions").select("id,tool,params,result,reversed_at")
         .eq("id", action_id).eq("company_id", context.companyId).maybeSingle();
       if (!action || action.reversed_at) return { ok: false, error: "Ação não encontrada ou já desfeita." };
+      // O que desfazer vem do registro gravado, não do que o navegador mandou.
+      const original_tool = String(action.tool ?? "");
 
       let undoMessage = "";
       if (original_tool === "dar_baixa") {
         const result = action.result as { payment_id?: string } | null;
         if (!result?.payment_id) return { ok: false, error: "ID do pagamento não encontrado." };
-        const { error } = await db.from("payments").update({ reversed_at: new Date().toISOString() }).eq("id", result.payment_id).eq("company_id", context.companyId);
+        // reverse_payment recalcula a conta, as parcelas e a venda (só marcar o pagamento deixava a conta "paga").
+        const { error } = await db.rpc("reverse_payment", { p_payment_id: result.payment_id, p_notes: "Desfeito pela Lia" });
         if (error) return { ok: false, error: error.message };
         undoMessage = "Baixa desfeita.";
       } else if (original_tool === "registrar_compra") {
         const result = action.result as { entry_id?: string } | null;
         if (!result?.entry_id) return { ok: false, error: "ID da conta não encontrado." };
+        const { data: entry } = await db.from("financial_entries").select("paid_amount,status").eq("id", result.entry_id).eq("company_id", context.companyId).maybeSingle();
+        if (!entry) return { ok: false, error: "Conta não encontrada." };
+        if (Number(entry.paid_amount) > 0) return { ok: false, error: "Essa conta já tem pagamento. Estorne o pagamento no Financeiro antes de desfazer." };
         const { error } = await db.from("financial_entries").update({ status: "cancelado" } as Record<string, unknown>).eq("id", result.entry_id).eq("company_id", context.companyId);
         if (error) return { ok: false, error: error.message };
         undoMessage = "Compra cancelada no financeiro.";

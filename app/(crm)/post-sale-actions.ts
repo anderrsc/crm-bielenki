@@ -4,6 +4,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { selectOwnProfile } from "@/lib/own-profile";
 import { friendlyError } from "@/lib/friendly-error";
 import { q } from "@/lib/back-url";
 
@@ -28,7 +29,7 @@ export async function createPostSale(formData: FormData) {
  if (rating !== null && (rating < 1 || rating > 5)) redirect(`${q(b)}erro=Avaliação+deve+ser+entre+1+e+5`);
 
  const db = await createClient();
- const { data: profile } = await db.from("profiles").select("company_id").single();
+ const { data: profile } = await selectOwnProfile<{ company_id: string }>(db, "company_id");
  if (!profile?.company_id) redirect(`${q(b)}erro=Empresa+não+identificada`);
 
  const { error } = await db.from("post_sales").insert({
@@ -87,7 +88,7 @@ export async function updatePostSaleStatus(formData: FormData) {
  // Registra mudança no histórico
  const user = (await db.auth.getUser()).data.user;
  await db.from("post_sale_history").insert({
- company_id: (await db.from("profiles").select("company_id").single()).data?.company_id,
+ company_id: (await selectOwnProfile<{ company_id: string }>(db, "company_id")).data?.company_id,
  post_sale_id: postSaleId, action: "STATUS_ALTERADO", new_value: status, created_by: user?.id ?? null,
  }).then(() => undefined, () => undefined);
 

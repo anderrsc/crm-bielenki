@@ -1,6 +1,7 @@
 "use client";
 // Atendimento estilo Octadesk: conversas do WhatsApp, nome de quem respondeu em cima
 // de cada mensagem e, ao lado, a ficha do cliente com orçamentos e financeiro.
+import { parseBRNumber } from "@/lib/br-number";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { InboxAttachments } from "@/components/inbox-attachments";
@@ -961,10 +962,7 @@ function ReceberForm({ aberto, pending, onSubmit, onCancel }: { aberto: number; 
   const [forma, setForma] = useState("pix");
   const [data, setData] = useState(hojeISO());
   // Aceita "1.234,56", "1234,56" e "1234.56".
-  const num = (s: string) => {
-    const t = s.trim();
-    return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t) || 0;
-  };
+  const num = (s: string) => parseBRNumber(s) ?? 0;
   const saldo = Math.max(aberto - num(desconto), 0);
   return (
     <div className="mt-2 space-y-2 rounded-lg bg-cream/60 p-2 text-xs">

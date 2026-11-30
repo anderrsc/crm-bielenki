@@ -12,7 +12,7 @@ beforeEach(()=>{rpc.mockReset();rpc.mockResolvedValue({data:{company_id:company}
 test('conexão autenticada envia credenciais apenas ao serviço; retorno 303 não contém senha',async()=>{
  const response=await POST(request({action:'connect',account:'frota-teste',password:'senha-ficticia'}));
  expect(sync).toHaveBeenCalledWith({companyId:company,actorId:actor,credentials:{account:'frota-teste',password:'senha-ficticia'}});
- expect(response.status).toBe(303);expect(response.headers.get('location')).toBe('http://localhost:3000/equipes/rastreamento?salvo=1');
+ expect(response.status).toBe(303);expect(response.headers.get('location')).toBe('/equipes/rastreamento?salvo=1');
  expect(revalidate).toHaveBeenCalledWith('/equipes/rastreamento');
 });
 test('origem externa, sessão ausente e usuário sem gerência não chegam ao fornecedor',async()=>{
@@ -36,6 +36,6 @@ test('erro do provedor volta com mensagem segura e desconectar usa a sessão do 
 test('retorno da conexão mantém código e etapa seguros para diagnosticar a recusa',async()=>{
  sync.mockRejectedValue(new TrackingError('permission',false,{providerCode:10007,stage:'authorization'}));
  const r=await POST(request({action:'connect',account:'conta-privada',password:'senha-privada'}));
- const url=new URL(r.headers.get('location')!);expect(url.searchParams.get('erro')).toContain('TrackCEO 10007 · autenticação');
+ const url=new URL(r.headers.get('location')!,'http://localhost');expect(url.searchParams.get('erro')).toContain('TrackCEO 10007 · autenticação');
  expect(url.href).not.toMatch(/conta-privada|senha-privada/);expect(r.status).toBe(303);
 });

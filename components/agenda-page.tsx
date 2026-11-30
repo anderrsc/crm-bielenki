@@ -2,7 +2,7 @@
 import { useMobile } from "@/lib/use-mobile";
 import { MobileAgenda, MobileEventSheet } from "@/components/mobile-agenda";
 import { localISODate } from "@/lib/utils";
-import type { AgendaSource } from "@/lib/agenda";
+import { AGENDA_FINAL_STATUSES, type AgendaSource } from "@/lib/agenda";
 
 import { useEffect, useState, useCallback, useTransition, useRef } from "react";
 import { ChevronLeft, ChevronRight, Plus, X, Calendar, Clock, User, Tag, CheckCircle2, XCircle, RefreshCw, MapPin, Navigation, Phone, MessageCircle } from "lucide-react";
@@ -279,13 +279,14 @@ export function AgendaPage({ initialEvents, initialPending = [], initialError = 
 
       </>}
       {/* ── Modais ── */}
-      {selected && mobile && <MobileEventSheet event={selected} people={responsibles} onMove={change=>{setSelected(null);void move(selected,change)}} onClose={()=>setSelected(null)} onStatusChange={async(id,status)=>{await updateAgendaEventStatus(id,status,selected.source);reload();setSelected(null)}}/>}
+      {selected && mobile && <MobileEventSheet event={selected} people={responsibles} onMove={change=>{setSelected(null);void move(selected,change)}} onClose={()=>setSelected(null)} onStatusChange={async(id,status)=>{const r=await updateAgendaEventStatus(id,status,selected.source);if(r?.error)throw new Error(r.error);reload();setSelected(null)}}/>}
       {selected && !mobile && (
         <EventModal event={selected} people={responsibles} onClose={() => setSelected(null)}
           onMove={change => { setSelected(null); void move(selected, change); }}
           onStatusChange={async (id, status) => {
             try {
-              await updateAgendaEventStatus(id, status, selected.source);
+              const r = await updateAgendaEventStatus(id, status, selected.source);
+              if (r?.error) throw new Error(r.error);
               reload();
               setSelected(null);
             } catch (error) { setLoadError(error instanceof Error ? error.message : "Falha ao atualizar evento"); }
@@ -526,14 +527,14 @@ function EventModal({ event, people, onClose, onMove, onStatusChange }:
         </div>
         {/* Ações rápidas */}
         <div className="flex flex-wrap gap-2 border-t px-6 py-4">
-          {!["concluido","concluida","medicao_concluida"].includes(event.status) && (
+          {!AGENDA_FINAL_STATUSES.includes(event.status) && (
             <button onClick={() => onStatusChange(event.id, "concluido")}
               className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
               <CheckCircle2 className="h-4 w-4" /> Concluir
             </button>
           )}
-          {event.status !== "cancelado" && (
-            <button onClick={() => onStatusChange(event.id, "cancelado")}
+          {!AGENDA_FINAL_STATUSES.includes(event.status) && (
+            <button onClick={async () => { if (await confirmAction({ message: "Cancelar este compromisso?", confirmLabel: "Cancelar compromisso" })) onStatusChange(event.id, "cancelado"); }}
               className="flex items-center gap-1.5 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">
               <XCircle className="h-4 w-4" /> Cancelar
             </button>

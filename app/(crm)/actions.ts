@@ -357,7 +357,12 @@ export async function revertQuoteApproval(formData: FormData) {
   const db = await createClient();
   const quoteId = String(formData.get("quote_id"));
   const { error } = await db.rpc("revert_quote_approval", { p_quote_id: quoteId });
-  if (error) redirect(`/orcamentos/${quoteId}?erro=${encodeURIComponent(error.message)}`);
+  if (error) {
+    const msg = /foreign key|23503/i.test(error.message)
+      ? "O pedido já tem serviço, saída de equipe ou rateio ligado a ele. Remova esses vínculos antes de reverter a aprovação."
+      : friendlyError(error.message) ?? error.message;
+    redirect(`/orcamentos/${quoteId}?erro=${encodeURIComponent(msg)}`);
+  }
   revalidatePath("/orcamentos"); revalidatePath("/vendas"); revalidatePath("/pedidos"); revalidatePath("/financeiro");
   redirect(`/orcamentos/${quoteId}`);
 }

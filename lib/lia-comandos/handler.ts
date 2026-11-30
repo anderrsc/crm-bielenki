@@ -4,7 +4,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiChat, type AiProvider } from "@/lib/ai/chat";
 import { scheduleReceipt } from "@/lib/receipts/process";
-import { phoneKey } from "@/lib/whatsapp/phone";
 import { todayISO, addDaysISO } from "@/lib/utils";
 import {
   HELP_TEXT, METHOD_LABEL, bestMatch, brDate, brl, fold, isNo, isYes, optionsText,
@@ -37,12 +36,23 @@ export type CommandContext = {
   ai: { provider: AiProvider; apiKey: string | null; model?: string | null } | null;
 };
 
-/** Número liberado para comandos? (compara DDD + 8 últimos dígitos, com ou sem o 9). */
+/** Chave DDD + 8 últimos dígitos de um número brasileiro. `fromWhatsApp`: o número que chega do
+ * WhatsApp sempre tem o código do país, então só vale se começar com 55 (um número da Noruega, +47,
+ * não pode se passar pelo DDD 47). */
+export function brCommandKey(raw: string, fromWhatsApp: boolean): string | null {
+  const d = String(raw ?? "").replace(/\D/g, "");
+  let national: string | null = null;
+  if (/^55\d{10,11}$/.test(d)) national = d.slice(2);
+  else if (!fromWhatsApp && /^\d{10,11}$/.test(d)) national = d;
+  return national ? national.slice(0, 2) + national.slice(-8) : null;
+}
+
+/** Número liberado para comandos? (DDD + 8 últimos dígitos, com ou sem o 9, só números do Brasil). */
 export async function commandSender(db: SupabaseClient, companyId: string, phone: string): Promise<CommandSender | null> {
-  const key = phoneKey(phone);
-  if (key.length < 10) return null;
+  const key = brCommandKey(phone, true);
+  if (!key) return null;
   const { data } = await db.from("lia_command_phones").select("phone,label,profile_id").eq("company_id", companyId).eq("active", true);
-  const hit = (data ?? []).find((r: { phone: string }) => phoneKey(r.phone) === key) as { label: string; profile_id: string } | undefined;
+  const hit = (data ?? []).find((r: { phone: string }) => brCommandKey(r.phone, false) === key) as { label: string; profile_id: string } | undefined;
   return hit ? { profileId: hit.profile_id, label: hit.label } : null;
 }
 
@@ -298,8 +308,12 @@ async function prepare(ctx: CommandContext, sender: CommandSender, log: LogRow |
     } else summary = confirmText(op === "baixa" ? "Confirma a baixa?" : "Confirma o lançamento?", lines);
   }
   const row = { op, fields: r.fields, choose: r.choose, summary, status: "pendente" };
-  if (log) await setStatus(ctx, log.id, row);
-  else await ctx.db.from("lia_command_log").insert({ ...row, company_id: ctx.companyId, phone: ctx.phone, profile_id: sender.profileId, command_text: text.slice(0, 1000), target_id: extra.target?.id ?? null });
+  if (log) {
+    // Só corrige pedido ainda pendente: um "sim" que chegou enquanto a correção era montada já executou o pedido.
+    const { data: still } = await ctx.db.from("lia_command_log").update({ ...row, updated_at: new Date().toISOString() })
+      .eq("id", log.id).eq("company_id", ctx.companyId).eq("status", "pendente").select("id");
+    if (!still?.length) { await ctx.reply("Esse pedido já foi confirmado ou cancelado. Para mudar o que foi lançado, mande /editar último."); return; }
+  } else await ctx.db.from("lia_command_log").insert({ ...row, company_id: ctx.companyId, phone: ctx.phone, profile_id: sender.profileId, command_text: text.slice(0, 1000), target_id: extra.target?.id ?? null });
   await ctx.reply(r.missing ?? summary!);
 }
 
@@ -320,27 +334,30 @@ async function confirm(ctx: CommandContext, sender: CommandSender, log: LogRow) 
   const { data: claimed } = await ctx.db.from("lia_command_log").update({ status: "confirmado", updated_at: new Date().toISOString() })
     .eq("id", log.id).eq("status", "pendente").select("id");
   if (!claimed?.length) return;
+  let applied = false;
+  const markDone = async (patch: Record<string, unknown>) => { applied = true; await setStatus(ctx, log.id, patch); };
   try {
     const f = log.fields;
     if (log.op === "desfazer") {
       const target = log.target_id ? await logById(ctx, log.target_id) : null;
       if (!target?.result) throw new Error("Lançamento original não encontrado.");
       await execute(ctx, sender, { op: "estornar", payment_ids: target.result.payment_ids ?? [], entry_ids: target.result.entry_ids ?? [], motivo: "Desfeito pela Lia (comando WhatsApp)" });
+      applied = true;
       await setStatus(ctx, target.id, { status: "desfeito" });
-      await setStatus(ctx, log.id, { result: { ok: true } });
+      await markDone({ result: { ok: true } });
       await ctx.reply("✅ Desfeito. O lançamento foi estornado no Financeiro.");
       return;
     }
     if (log.op === "recibo") {
       const res = await execute(ctx, sender, { op: "reenviar_recibo", payment_id: f.payment_id });
-      await setStatus(ctx, log.id, { result: res });
+      await markDone({ result: res });
       await scheduleReceipt(String(f.payment_id));
       await ctx.reply(`✅ Recibo reenviado para ${f.cliente}.`);
       return;
     }
     if (log.op === "relatorio") {
       await ctx.sendTo(String(f.destino_phone), String(f.report));
-      await setStatus(ctx, log.id, { result: { sent_to: f.destino_phone } });
+      await markDone({ result: { sent_to: f.destino_phone } });
       await ctx.reply("✅ Relatório enviado ao financeiro.");
       return;
     }
@@ -353,7 +370,7 @@ async function confirm(ctx: CommandContext, sender: CommandSender, log: LogRow) 
       op: log.op, valor: f.valor, data: f.data, metodo: f.metodo, descricao: f.descricao, conta_id: f.conta_id, conta_destino_id: f.conta_destino_id,
       client_id: f.client_id, supplier_id: f.supplier_id, categoria_id: f.categoria_id, vencimento: f.vencimento, entry_id: f.entry_id,
     });
-    await setStatus(ctx, log.id, { result: res });
+    await markDone({ result: res });
     if (target) await setStatus(ctx, target.id, { status: "desfeito" });
     if (log.op === "baixa" && res.payment_ids?.[0]) await scheduleReceipt(res.payment_ids[0]);
     const done: Record<string, string> = {
@@ -366,6 +383,13 @@ async function confirm(ctx: CommandContext, sender: CommandSender, log: LogRow) 
     await ctx.reply(`${done[log.op] ?? "✅ Feito."}${target ? " O lançamento anterior foi estornado." : ""}\nPara desfazer: /desfazer`);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
+    if (applied) {
+      // O lançamento foi feito; só a resposta (ou o recibo) falhou. Não pode dizer "nada foi alterado".
+      console.error("lia-comandos: lançamento feito, mas a resposta falhou:", msg);
+      await setStatus(ctx, log.id, { error: `resposta: ${msg}`.slice(0, 500) }).catch(() => undefined);
+      await ctx.reply("✅ Lançamento feito, mas tive um problema para confirmar por aqui. Confira no Financeiro antes de mandar de novo.").catch(() => undefined);
+      return;
+    }
     await setStatus(ctx, log.id, { status: "falhou", error: msg.slice(0, 500) });
     await ctx.reply(`❌ Não consegui concluir: ${msg}\nNada foi alterado. Confira e mande o comando de novo.`);
   }
