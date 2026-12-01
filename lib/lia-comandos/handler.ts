@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiChat, type AiProvider } from "@/lib/ai/chat";
 import { scheduleReceipt } from "@/lib/receipts/process";
+import { confirmAfterYes, prepareConfirmed, prepareNotice, sendAfterYes } from "./pos-instalacao";
 import { todayISO, addDaysISO } from "@/lib/utils";
 import {
   HELP_TEXT, METHOD_LABEL, bestMatch, brDate, brl, fold, isNo, isYes, optionsText,
@@ -364,6 +365,18 @@ async function confirm(ctx: CommandContext, sender: CommandSender, log: LogRow) 
       await ctx.reply(`✅ Recibo reenviado para ${f.cliente}.`);
       return;
     }
+    if (log.op === "avisar") {
+      const text = await sendAfterYes(ctx.db, ctx.companyId, sender.profileId, f.message_ids as string[]);
+      await markDone({ result: { message_ids: f.message_ids } });
+      await ctx.reply(text);
+      return;
+    }
+    if (log.op === "confirmou") {
+      const text = await confirmAfterYes(ctx.db, ctx.companyId, sender.profileId, String(f.closing_id), String(f.cliente));
+      await markDone({ result: { closing_id: f.closing_id } });
+      await ctx.reply(text);
+      return;
+    }
     if (log.op === "relatorio") {
       await ctx.sendTo(String(f.destino_phone), String(f.report));
       await markDone({ result: { sent_to: f.destino_phone } });
@@ -621,6 +634,16 @@ export async function handleLiaCommand(ctxIn: CommandContext, sender: CommandSen
         await cancelPending(ctx);
         const summary = `${report}\n\n———\nEnviar este relatório para o WhatsApp do financeiro? Responda *sim* ou *não*.`;
         await ctx.db.from("lia_command_log").insert({ company_id: ctx.companyId, phone: ctx.phone, profile_id: sender.profileId, op: "relatorio", command_text: text, fields: { report, destino_phone: to }, summary });
+        await ctx.reply(summary);
+        return true;
+      }
+      case "avisar":
+      case "confirmou": {
+        const plan = await (op === "avisar" ? prepareNotice : prepareConfirmed)(ctx.db, ctx.companyId, rest);
+        if (!plan.fields) { await ctx.reply(plan.text); return true; }
+        await cancelPending(ctx);
+        const summary = confirmText(op === "avisar" ? "Enviar ao cliente?" : "Registrar a confirmação do cliente?", [plan.text]);
+        await ctx.db.from("lia_command_log").insert({ company_id: ctx.companyId, phone: ctx.phone, profile_id: sender.profileId, op, command_text: text, fields: plan.fields, summary });
         await ctx.reply(summary);
         return true;
       }

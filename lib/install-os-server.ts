@@ -23,5 +23,6 @@ export async function alertInstall(state: InstallState & { company_id: string },
     info.done && info.final === false && state.phases.length > 1 ? "Falta instalar a outra fase." : "",
     info.waitingOffice ? "Falta o escritório informar o valor e concluir o serviço." : "",
     info.media ? `Fotos/vídeos: ${info.media}` : "",
+    !info.done || info.final !== false ? "A mensagem ao cliente aguarda aprovação em Pós-instalação (ou mande a Lia: /avisar)." : "",
   ], state.order_id ? `/ordens-servico/fabrica/${state.order_id}` : `/servicos/${state.service_id}`);
 }
