@@ -304,7 +304,7 @@ with expected_columns(table_name, column_name) as (
   ('public', 'clients_normalize_contact', '', '659f44847eefeba16fdd014164101926'),
   ('public', 'collect_quote_followups', '', '3b857a6082ed85d693d5cb857af53ca9'),
   ('public', 'collect_unanswered_conversations', 'p_now timestamp with time zone', '8d96911877d62751f904e8d0fb551784'),
-  ('public', 'complete_installation', '', '42f6a1139fa2efee68af6ff31028f708'),
+  ('public', 'complete_installation', '', '83f39c093c9ebb2b2680c46c3422be0a'),
   ('public', 'configure_automation_cron', 'p_dispatcher_url text, p_automation_secret text', '161786b96cba0bb6c714fcafaaca2da9'),
   ('public', 'confirm_pix_charge', 'p_charge uuid, p_paid_at date', '363d0461e78f3123e3f8f1e305dfd702'),
   ('public', 'conversation_add_note', 'p_conversation uuid, p_body text', '6f91dc417caa68015d29d5c70caa855a'),
