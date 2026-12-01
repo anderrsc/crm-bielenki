@@ -110,8 +110,11 @@ test("recorrências: planejar não paga, criar competência não duplica a previ
  for(const name of ['starts_on','ends_on'])await page.$eval(`input[name="${name}"]`,(el,v)=>{el.value=v;},today);
  await page.$eval('input[name="day_of_month"]',(el,v)=>{el.value=v;},today.slice(-2));
  await page.type('input[name="reason"]','Contrato e previsão conferidos');
+ // Despesa exige categoria.
+ const expense=(await db.query("select id from financial_categories where company_id=$1 and entry_type='pagar' and active order by name limit 1",[profile.company_id])).rows[0];
+ await page.select('select[name="category_id"]',expense.id);
  await clickAndWait(page,'Salvar programação');await noProblem('salvar programação');
- const plan=(await db.query('select id from financial_recurrences where company_id=$1 and description=$2',[profile.company_id,description])).rows[0];assert.ok(plan);
+ const plan=(await db.query('select id,category_id from financial_recurrences where company_id=$1 and description=$2',[profile.company_id,description])).rows[0];assert.ok(plan);assert.equal(plan.category_id,expense.id);
  assert.equal(Number((await db.query('select count(*) n from financial_recurrence_occurrences where recurrence_id=$1',[plan.id])).rows[0].n),0);
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[profile.id]);
  let before;try{before=(await db.query('select cash_overview(30) d')).rows[0].d;}finally{await db.query("select set_config('request.jwt.claim.sub','',false)");}

@@ -57,7 +57,7 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
     </div>
 
     {tipo && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Visão por tipo de venda: entram as receitas das vendas desse tipo e os custos ligados à venda ou rateados para as obras. Despesas gerais sem obra ficam de fora; veja em “Todos”.</p>}
-    {uncategorized > 0 && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{money(uncategorized)} em contas sem categoria. <Link className="font-semibold underline" href="/financeiro/classificacoes">Classifique as contas</Link> para a DRE ficar correta.</p>}
+    {uncategorized > 0 && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{money(uncategorized)} em contas sem categoria. <Link className="font-semibold underline" href="/financeiro/classificacoes/pendentes">Conferir e classificar as contas</Link> para a DRE ficar correta.</p>}
 
     <div className="card overflow-x-auto">
       <table className="w-full min-w-[720px] text-sm">
@@ -76,7 +76,7 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
         </tbody>)}
       </table>
     </div>
-    <p className="text-xs text-ink/55">Contas canceladas não entram. Juros e descontos das baixas aparecem no resultado financeiro e nas deduções. A linha de cada categoria é definida em <Link className="underline" href="/financeiro/classificacoes">Categorias e centros de custos</Link>.</p>
+    <p className="text-xs text-ink/55">Contas canceladas e transferências entre contas não entram. A DRE conta o que foi vendido ou comprado no período, pago ou não; o que falta receber e pagar está na tela Financeiro. Juros e descontos das baixas aparecem no resultado financeiro e nas deduções. A linha de cada categoria é definida em <Link className="underline" href="/financeiro/classificacoes">Categorias e centros de custos</Link>.</p>
   </div>;
 }
 

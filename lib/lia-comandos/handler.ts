@@ -101,6 +101,8 @@ async function extractFields(ctx: CommandContext, op: WriteOp, text: string, cur
     if (v) out.valor = v;
     const acc = refs.accounts.find((a) => fold(text).includes(fold(a.name)));
     if (acc) out.conta = acc.name;
+    const cat = refs.categories.find((c) => fold(text).includes(fold(c.name)));
+    if (cat) out.categoria = cat.name;
     if (!current.descricao && op !== "baixa") out.descricao = text.slice(0, 120);
     if (op === "baixa" && !current.cliente) out.cliente = text.replace(/[\d.,]+|r\$|pix|or[cç]amento/gi, " ").trim().split(/\s+/).slice(0, 3).join(" ");
     return out;
@@ -189,6 +191,12 @@ async function resolve(ctx: CommandContext, op: WriteOp, input: Fields, refs: { 
     const hit = bestMatch(String(f.categoria), refs.categories.filter((c) => c.entry_type === type));
     if (hit) { f.categoria_id = hit.id; f.categoria = hit.name; }
   };
+  // Despesa não entra sem categoria. Sem nenhuma cadastrada não há o que perguntar.
+  const askExpenseCategory = (): Resolved | null => {
+    const options = refs.categories.filter((c) => c.entry_type === "pagar").map((c) => ({ id: c.id, label: c.name }));
+    if (f.categoria_id || !options.length) return null;
+    return { fields: f, missing: `Qual a categoria da despesa?\n${optionsText(options)}\n\nResponda com o número.`, choose: { field: "categoria_id", options } };
+  };
   const pickParty = async (kind: "cliente" | "fornecedor"): Promise<Resolved | null> => {
     const idKey = kind === "cliente" ? "client_id" : "supplier_id";
     if (f[idKey] || !f[kind]) return null;
@@ -205,7 +213,8 @@ async function resolve(ctx: CommandContext, op: WriteOp, input: Fields, refs: { 
     if (party && !party.choose) { f[op === "entrada" ? "client_id" : "supplier_id"] = null; }
     pickCategory(op === "entrada" ? "receber" : "pagar");
     if (!f.valor) return { fields: f, missing: "Qual o valor?", choose: null };
-    return askAccount(pickAccount("conta", "conta_id"), op === "entrada" ? "Em qual conta caiu?" : "De qual conta saiu?") ?? { fields: f, missing: null, choose: null };
+    return askAccount(pickAccount("conta", "conta_id"), op === "entrada" ? "Em qual conta caiu?" : "De qual conta saiu?")
+      ?? (op === "saida" ? askExpenseCategory() : null) ?? { fields: f, missing: null, choose: null };
   }
 
   if (op === "transferir") {
@@ -222,7 +231,7 @@ async function resolve(ctx: CommandContext, op: WriteOp, input: Fields, refs: { 
     pickCategory("pagar");
     if (!f.valor) return { fields: f, missing: "Qual o valor da compra?", choose: null };
     if (typeof f.vencimento !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(f.vencimento)) f.vencimento = f.data;
-    return { fields: f, missing: null, choose: null };
+    return askExpenseCategory() ?? { fields: f, missing: null, choose: null };
   }
 
   // baixa
@@ -255,7 +264,7 @@ function summaryLines(op: string, f: Fields): string[] {
   const v = f.valor ? brl(Number(f.valor)) : "—";
   const method = METHOD_LABEL[String(f.metodo ?? "")] ?? "—";
   switch (op) {
-    case "entrada": return ["Tipo: Entrada", `Valor: ${v}`, `Conta: ${f.conta ?? "—"}`, `Categoria: ${f.categoria_id ? f.categoria : "sem categoria"}`, `Descrição: ${f.descricao ?? "—"}`, ...(f.client_id ? [`Cliente: ${f.cliente} (recibo vai para o WhatsApp dele)`] : []), `Forma: ${method}`, `Data: ${brDate(String(f.data))}`];
+    case "entrada": return ["Tipo: Entrada", `Valor: ${v}`, `Conta: ${f.conta ?? "—"}`, `Categoria: ${f.categoria_id ? f.categoria : "automática"}`, `Descrição: ${f.descricao ?? "—"}`, ...(f.client_id ? [`Cliente: ${f.cliente} (recibo vai para o WhatsApp dele)`] : []), `Forma: ${method}`, `Data: ${brDate(String(f.data))}`];
     case "saida": return ["Tipo: Saída", `Valor: ${v}`, `Conta: ${f.conta ?? "—"}`, `Categoria: ${f.categoria_id ? f.categoria : "sem categoria"}`, `Descrição: ${f.descricao ?? "—"}`, ...(f.supplier_id ? [`Fornecedor: ${f.fornecedor}`] : []), `Forma: ${method}`, `Data: ${brDate(String(f.data))}`];
     case "transferir": return ["Tipo: Transferência", `Valor: ${v}`, `De: ${f.conta ?? "—"}`, `Para: ${f.conta_destino ?? "—"}`, `Data: ${brDate(String(f.data))}`];
     case "baixa": return ["Tipo: Baixa de pagamento", `Cliente: ${f.cliente}`, `Conta a receber: ${f.entry_label ?? "—"}`, `Valor: ${v}`, `Caiu em: ${f.conta ?? "—"}`, `Forma: ${method}`, `Data: ${brDate(String(f.data))}`, "O recibo vai automático para o WhatsApp do cliente."];

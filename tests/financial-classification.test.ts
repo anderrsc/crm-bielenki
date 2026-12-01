@@ -22,10 +22,10 @@ test("suggestions are idempotent and tenant-scoped; changes have an attributed a
   try {
     await row("select seed_financial_classifications()");
     await row("select seed_financial_classifications()");
-    expect((await row("select count(*)::int n from financial_categories")).n).toBe(27);
+    expect((await row("select count(*)::int n from financial_categories")).n).toBe(29);
     expect((await row("select count(*)::int n from financial_cost_centers")).n).toBe(10);
     expect((await row("select count(*)::int n from financial_categories where company_id<>$1", [company])).n).toBe(0);
-    expect((await row("select count(*)::int n from audit_logs where table_name='financial_categories' and profile_id=$1", [user])).n).toBe(27);
+    expect((await row("select count(*)::int n from audit_logs where table_name='financial_categories' and profile_id=$1", [user])).n).toBe(29);
     const category = await row("select id from financial_categories where name='Combustível'");
     const center = await row("select id from financial_cost_centers where name='Veículos e transporte'");
     const entry = await row("insert into financial_entries(company_id,entry_type,origin,description,total_amount,paid_amount,status) values($1,'pagar','manual','Combustível da obra',100,20,'parcialmente_pago') returning id", [company]);

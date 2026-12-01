@@ -48,7 +48,8 @@ export async function FinancialEntryForm({ type, error }: { type: "pagar" | "rec
             {parties?.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}
           </select> : <ClientSelect items={parties ?? []} name="party_id" required={false} />}
         </label>
-        <FinancialClassificationFields {...definitions} type={type} />
+        <FinancialClassificationFields {...definitions} type={type} isNew />
+        {payable && !definitions.categories.some(c => c.entry_type === "pagar" && c.active) && <p role="alert" className="text-sm text-red-700">Nenhuma categoria de despesa ativa. <Link className="underline" href="/financeiro/classificacoes">Cadastre as categorias</Link> antes de lançar a conta.</p>}
         <label className="block">
           <span className="label">Observações (opcional)</span>
           <textarea className="field" name="notes" rows={3} maxLength={2000} />

@@ -52,12 +52,41 @@ export async function seedFinancialDefinitions() {
   redirect(`${base}?salvo=1`);
 }
 
+export async function saveSaleTypeCategory(form: FormData) {
+  const parsed = z.object({ sale_type_id: idSchema, category_id: idSchema.or(z.literal("")) }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) redirect(`${base}?erro=Escolha+uma+categoria+de+receita`);
+  const { db } = await context();
+  const { error } = await db.rpc("set_sale_type_revenue_category", { p_sale_type: parsed.data.sale_type_id, p_category: parsed.data.category_id || null });
+  if (error) redirect(`${base}?erro=${encodeURIComponent(error.code === "P0001" ? error.message : "Não foi possível salvar a categoria do tipo de venda.")}`);
+  refresh();
+  redirect(`${base}?salvo=1`);
+}
+
+/** Grava só o que a pessoa marcou na tela de contas sem categoria. */
+export async function applySuggestedCategories(form: FormData) {
+  const pending = `${base}/pendentes`;
+  if (form.get("confirmed") !== "on") redirect(`${pending}?erro=Marque+que+conferiu+as+categorias`);
+  const items = [...form.entries()].flatMap(([key, value]) => key.startsWith("categoria_") && value ? [{ id: key.slice("categoria_".length), category_id: String(value) }] : []);
+  const parsed = z.array(z.object({ id: idSchema, category_id: idSchema })).min(1).max(500).safeParse(items);
+  if (!parsed.success) redirect(`${pending}?erro=Escolha+a+categoria+de+ao+menos+uma+conta`);
+  const { db } = await context();
+  const { data, error } = await db.rpc("apply_financial_categories", { p_items: parsed.data });
+  if (error) redirect(`${pending}?erro=${encodeURIComponent(error.code === "P0001" ? error.message : "Nada foi alterado. Confira as categorias escolhidas e tente novamente.")}`);
+  refresh();
+  revalidatePath(pending);
+  redirect(`${pending}?salvas=${Number(data) || 0}`);
+}
+
 export async function classifyFinancialEntry(form: FormData) {
   const parsed = z.object({ id: idSchema, category_id: idSchema.or(z.literal("")), cost_center_id: idSchema.or(z.literal("")), competence_date: z.string().default("") }).safeParse(Object.fromEntries(form));
   if (!parsed.success) redirect(`${base}?erro=Classificação+inválida`);
   const { db, companyId } = await context();
   const { id, category_id, cost_center_id, competence_date } = parsed.data;
   if (competence_date && !validIsoDate(competence_date)) redirect(`${base}?lancamento=${id}&erro=Data+de+competência+inválida`);
+  if (!category_id) {
+    const { data: current } = await db.from("financial_entries").select("entry_type").eq("id", id).eq("company_id", companyId).maybeSingle();
+    if (current?.entry_type !== "receber") redirect(`${base}?lancamento=${id}&erro=Escolha+a+categoria+da+despesa`);
+  }
   const { data, error } = await db.from("financial_entries").update({ category_id: category_id || null, cost_center_id: cost_center_id || null, competence_date: competence_date || null }).eq("id", id).eq("company_id", companyId).select("id").single();
   if (error || !data) redirect(`${base}?lancamento=${id}&erro=Não+foi+possível+classificar.+Selecione+cadastros+ativos+e+compatíveis+com+o+tipo+da+conta.`);
   refresh();
