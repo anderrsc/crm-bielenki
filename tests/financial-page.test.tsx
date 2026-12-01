@@ -1,25 +1,25 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const state = vi.hoisted(() => ({ fail: false, calls: [] as unknown[][], entries: [] as Record<string, unknown>[], payments: [] as unknown[] }));
+const state = vi.hoisted(() => ({ fail: false, calls: [] as unknown[][], entries: [] as Record<string, unknown>[], payments: [] as unknown[], byType: {} as Record<string, object> }));
 vi.mock("@/components/receiving-accounts-manager", () => ({ ReceivingAccountsManager: () => null }));
 vi.mock("@/components/payment-dialog", () => ({ PaymentDialog: (props: unknown) => { state.payments.push(props); return null; } }));
 vi.mock("@/components/reschedule-dialog", () => ({ RescheduleDialog: () => null }));
 vi.mock("@/lib/supabase/server", () => ({ getRequestClient: async () => ({
   from: (table: string) => {
     const q: any = {};
-    for (const method of ["select", "order", "range", "eq", "or", "gte", "lte", "gt", "neq"]) q[method] = (...args: unknown[]) => { state.calls.push([table, method, ...args]); return q; };
+    for (const method of ["select", "order", "range", "eq", "or", "gte", "lte", "gt", "neq", "in", "is", "limit"]) q[method] = (...args: unknown[]) => { state.calls.push([table, method, ...args]); return q; };
     q.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: table === "v_financial_entries" ? state.entries : [], error: state.fail ? { message: "denied" } : null }).then(resolve);
     return q;
   },
   rpc: async (name: string, args: unknown) => {
     state.calls.push([name, args]);
     if (name === "has_table_access") return { data: false };
-    return state.fail ? { data: null, error: { message: "unavailable" } } : { data: { pending_total: 12345, pending_count: 100, overdue_total: 0, overdue_count: 0, today_count: 0, done_count: 2, receivable_total: 12345, payable_total: 0, undated_count: 1, projection: [{ days: 7, receivable: 12345, payable: 0 }] } };
+    return state.fail ? { data: null, error: { message: "unavailable" } } : { data: { pending_total: 12345, pending_count: 100, overdue_total: 0, overdue_count: 0, today_count: 0, done_count: 2, receivable_total: 12345, payable_total: 0, undated_count: 1, projection: [{ days: 7, receivable: 12345, payable: 0 }], ...state.byType[(args as { p_type?: string }).p_type ?? ""] } };
   },
 }) }));
 import { FinancialPage } from "@/components/financial-page";
-beforeEach(() => { state.fail = false; state.calls = []; state.entries = []; state.payments = []; });
+beforeEach(() => { state.fail = false; state.calls = []; state.entries = []; state.payments = []; state.byType = {}; });
 
 test("query failures show alerts without presenting empty rows or partial totals as truth", async () => {
   state.fail = true;
@@ -41,6 +41,18 @@ test("paid filter excludes cancellation, invalid dates are ignored and paginatio
   expect(html).toContain("100 lançamento(s)");
   expect(html).toContain("Previsão de recebimentos");
   expect(html).toContain("sem vencimento");
+});
+
+test("open and overdue cards never add receivables to payables", async () => {
+  state.byType = { receber: { pending_total: 1000, overdue_total: 300 }, pagar: { pending_total: 400, overdue_total: 70 } };
+  const html = renderToStaticMarkup(await FinancialPage({})).replace(/ /g, " ");
+  for (const [label, value] of [["A receber em aberto", "R$ 1.000,00"], ["A receber vencido", "R$ 300,00"], ["A pagar em aberto", "R$ 400,00"], ["A pagar vencido", "R$ 70,00"]]) expect(html).toMatch(new RegExp(`${label}</p><p[^>]*>${value.replace("$", "\\$")}<`));
+  expect(html).not.toContain("R$ 1.400,00");
+  expect(html).not.toContain("R$ 370,00");
+  state.calls = [];
+  const only = renderToStaticMarkup(await FinancialPage({ filter: "pagar" }));
+  expect(only).not.toContain("A receber em aberto");
+  expect(state.calls.filter(x => x[0] === "financial_control_totals")).toHaveLength(1);
 });
 
 test("subsequent payment preserves the existing adjustments and installment schedule", async () => {

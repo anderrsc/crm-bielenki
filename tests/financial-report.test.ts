@@ -16,6 +16,17 @@ test('CSV protects text formulas without turning negative financial amounts into
  const report:FinancialReport={title:'Teste',criteria:'Critério',generatedAt:'2026-11-13T12:00:00Z',warnings:[],columns:[{key:'name',label:'Nome'},{key:'value',label:'Valor',format:'money'}],rows:[{name:'\0=HYPERLINK("bad")',value:-12.34},{name:' +SUM(1;2)',value:1}]};
  const csv=financialReportCsv(report);expect(csv).toContain('"\'=HYPERLINK(""bad"")";-12,34');expect(csv).toContain('"\' +SUM(1;2)";1,00');expect(csv.startsWith('\uFEFF')).toBe(true);
 });
+test('executive summary separates receivable from payable and says the period does not apply',()=>{
+ const f=parseReportFilters(new URLSearchParams('relatorio=executivo&de=2026-01-01&ate=2026-11-30'),'2026-11-30');
+ const report=buildFinancialReport(f,{receber:{pending_total:1000.1,overdue_total:300.03},pagar:{pending_total:400.2,overdue_total:100}});
+ expect(report.rows).toEqual([
+  {metric:'A receber',overdue:300.03,upcoming:700.07,total:1000.1},
+  {metric:'A pagar',overdue:100,upcoming:300.2,total:400.2},
+  {metric:'Saldo previsto (receber menos pagar)',overdue:200.03,upcoming:399.87,total:599.9},
+ ]);
+ expect(report.criteria).toMatch(/De\/Até não se aplicam/);expect(report.criteria).not.toMatch(/Período:/);
+ expect(()=>buildFinancialReport(f,{receivable_total:1})).toThrow(/indisponível/);
+});
 test('sector totals include extra receipts and clearly indicate incomplete work costs',()=>{
  const f=parseReportFilters(new URLSearchParams('relatorio=setores'),'2026-11-13');
  const report=buildFinancialReport(f,[{setor:'Calhas',contracted:1000,extra_revenue:100,received:50,received_total:75,cost_total:300,margin:800}]);

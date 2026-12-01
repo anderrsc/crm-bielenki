@@ -6,7 +6,7 @@ import { loadFinancialClassifications } from "@/lib/financial-classification";
 import { money, shortDate } from "@/lib/utils";
 import { DRE_GROUP_LABEL, DRE_GROUPS_BY_TYPE } from "@/lib/financial-dre";
 import { FinancialClassificationFields } from "@/components/financial-classification-fields";
-import { classifyFinancialEntry, saveFinancialDefinition, seedFinancialDefinitions } from "@/app/(crm)/financial-classification-actions";
+import { classifyFinancialEntry, saveFinancialDefinition, saveSaleTypeCategory, seedFinancialDefinitions } from "@/app/(crm)/financial-classification-actions";
 
 export default async function FinancialClassificationPage({ searchParams }: { searchParams: Promise<{ lancamento?: string; erro?: string; salvo?: string }> }) {
   const search = await searchParams;
@@ -25,6 +25,8 @@ export default async function FinancialClassificationPage({ searchParams }: { se
     if (!result.data) notFound();
     entry = result.data;
   }
+  const saleTypes = entry ? null : await db.from("sale_types").select("id,name,revenue_category_id").eq("active", true).order("name");
+  const revenue = categories.filter(c => c.entry_type === "receber" && c.active);
   return <div className="mx-auto max-w-5xl space-y-5">
     <Link href="/financeiro" className="text-sm font-semibold text-forest underline">Voltar ao financeiro</Link>
     <h1 className="text-3xl font-semibold">{entry ? "Classificar conta" : "Categorias e centros de custos"}</h1>
@@ -36,6 +38,18 @@ export default async function FinancialClassificationPage({ searchParams }: { se
       <Link href="/financeiro/classificacoes" className="inline-block text-sm font-semibold text-forest underline">Gerenciar categorias e centros de custos</Link>
     </section> : <>
       <p className="text-sm text-ink/65">Desative os cadastros que deixarem de ser usados. Contas já classificadas mantêm o vínculo e o histórico.</p>
+      <Link href="/financeiro/classificacoes/pendentes" className="pill-link inline-block">Conferir contas sem categoria</Link>
+      {saleTypes && <section className="card space-y-3 p-5">
+        <h2 className="text-xl font-semibold">Categoria automática por tipo de venda</h2>
+        <p className="text-sm text-ink/65">Usada quando a venda gera a conta a receber. Sem escolha, entra em “Outras receitas”; cobrança de serviço entra em “Serviços”. Compras recebem a categoria de despesa pelos itens (perfis, bobinas, acessórios, vidros, pintura, combustível ou materiais diversos). Despesas lançadas à mão exigem a categoria.</p>
+        {saleTypes.error ? <p role="alert" className="text-sm text-red-700">Não foi possível carregar os tipos de venda.</p> : (saleTypes.data ?? []).map((t: { id: string; name: string; revenue_category_id: string | null }) => allowed === true
+          ? <form key={t.id} action={saveSaleTypeCategory} className="grid items-end gap-3 rounded-xl border border-sand p-3 sm:grid-cols-[2fr_2fr_auto]">
+              <input type="hidden" name="sale_type_id" value={t.id} /><span className="self-center text-sm font-semibold">{t.name}</span>
+              <label><span className="sr-only">Categoria de receita para {t.name}</span><select name="category_id" className="field" defaultValue={t.revenue_category_id ?? ""}><option value="">Outras receitas (padrão)</option>{revenue.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+              <button className="button">Salvar</button>
+            </form>
+          : <p key={t.id} className="text-sm">{t.name} · {categories.find(c => c.id === t.revenue_category_id)?.name ?? "Outras receitas (padrão)"}</p>)}
+      </section>}
       {allowed === true && <form action={seedFinancialDefinitions}><button className="button-ghost">Cadastrar sugestões iniciais</button><p className="mt-2 text-xs text-ink/60">Adiciona categorias de receitas/despesas e centros de custos. Cadastros existentes são preservados.</p></form>}
       {(["category", "center"] as const).map(kind => <section key={kind} className="card space-y-4 p-5">
         <h2 className="text-xl font-semibold">{kind === "category" ? "Categorias financeiras" : "Centros de custos"}</h2>
