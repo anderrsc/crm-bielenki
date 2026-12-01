@@ -89,7 +89,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="detail-kind">Operação</p><h1 className="text-2xl font-semibold">Ordens de serviço</h1>
         <p className="mt-1 text-sm text-ink/60">Todo pedido fechado sai com duas ordens (fábrica e instalação); manutenção sai com uma. Cabem 4 por folha A4.</p></div>
-      <Link href="/ordens-servico/fabrica" className="button-ghost">Painel da fábrica</Link>
+      <div className="flex flex-wrap gap-2"><Link href="/ordens-servico/fabrica" className="button-ghost">Painel da fábrica</Link><Link href="/ordens-servico/pos-instalacao" className="button-ghost">Pós-instalação</Link></div>
     </header>
     <nav className="flex flex-wrap gap-2" aria-label="Filtro">
       {Object.entries(FILTERS).map(([k, label]) => <Link key={k} href={`/ordens-servico?filtro=${k}${term ? `&q=${encodeURIComponent(term)}` : ""}`} className={k === filtro ? "button" : "button-ghost"}>{label}</Link>)}

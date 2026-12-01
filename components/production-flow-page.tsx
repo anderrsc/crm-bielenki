@@ -128,8 +128,8 @@ export async function ProductionFlowPage({
           <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>
         )}
         {aviso && (
-          <div role="status" className={`mb-4 rounded-xl p-3 text-sm ${aviso === "sent" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
-            {aviso === "sent" ? "Cliente avisado pelo WhatsApp de que a instalação foi concluída." : "Etapa concluída, mas o aviso ao cliente não foi enviado (já avisado, sem telefone ou WhatsApp indisponível)."}
+          <div role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
+            {aviso === "queued" ? "Instalação concluída. A mensagem ao cliente está aguardando aprovação em Ordens de serviço → Pós-instalação." : "Etapa concluída."}
           </div>
         )}
 
@@ -341,9 +341,7 @@ export async function ProductionFlowPage({
     const query = new URLSearchParams(Object.entries({ tipo, q: term, funcionario: person ?? "", de: from ?? "", ate: to ?? "", atrasados: onlyLate ? "1" : "" }).filter(([, v]) => v)).toString();
     return query ? `/producao?${query}` : "/producao";
   };
-  const notice = aviso === "sent" ? "Cliente avisado pelo WhatsApp de que a instalação foi concluída."
-    : aviso === "failed" ? "Etapa concluída, mas o aviso ao cliente não foi enviado. Confira o WhatsApp no Atendimento."
-    : aviso === "skipped" ? "Etapa concluída. O aviso ao cliente não foi enviado (já avisado, sem telefone ou WhatsApp não configurado)." : "";
+  const notice = aviso === "queued" ? "Instalação concluída. A mensagem ao cliente está aguardando aprovação em Ordens de serviço → Pós-instalação." : aviso === "skipped" ? "Etapa concluída." : "";
 
   return (
     <div className="mx-auto w-full">
@@ -364,7 +362,7 @@ export async function ProductionFlowPage({
       </div>
 
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {notice && <p role="status" className={`mb-4 rounded-xl p-3 text-sm ${aviso === "sent" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{notice}</p>}
+      {notice && <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="card p-4"><p className="text-xs font-semibold text-ink/45">Em aberto</p><p className="mt-1 text-2xl font-semibold">{open.length}</p></div>
@@ -462,7 +460,7 @@ function ProductionCard({ order, people, overdue, waiting }: { order: Order; peo
         <Link href={`/producao/${order.id}`} className="text-xs font-semibold text-forest underline">Detalhes</Link>
         {order.order?.sale_id && <Link href={`/vendas/${order.order.sale_id}`} className="text-xs font-semibold text-forest underline">Venda</Link>}
       </div>
-      {installing && <p className="mt-2 text-xs text-ink/55">Ao marcar como instalado, o cliente recebe um aviso pelo WhatsApp.</p>}
+      {installing && <p className="mt-2 text-xs text-ink/55">Ao marcar como instalado, a mensagem ao cliente fica aguardando aprovação em Pós-instalação.</p>}
     </article>
   );
 }
