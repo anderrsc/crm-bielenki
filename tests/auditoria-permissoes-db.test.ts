@@ -44,3 +44,16 @@ test("histórico não se apaga; preços só com permissão", async () => {
   await as(installer, () => rows("insert into pricing_paints(company_id,color) values($1,'Golpe')", [company]).catch(() => null));
   expect((await rows("select count(*)::int n from pricing_paints where color='Golpe'"))[0].n).toBe(0);
 });
+
+test("permissão mudada por uma empresa não muda a de outra", async () => {
+  const otherAdmin = "00000000-0000-4000-8000-000000000304", otherSeller = "00000000-0000-4000-8000-000000000305", seller = "00000000-0000-4000-8000-000000000306";
+  await db.query("insert into auth.users(id,email) values($1,'oa@test.invalid'),($2,'os@test.invalid'),($3,'s@test.invalid')", [otherAdmin, otherSeller, seller]);
+  const other = (await rows("select bootstrap_company('Outra',null,$1) id", [otherAdmin]))[0].id;
+  await db.query("insert into profiles(id,company_id,full_name) values($1,$2,'Vendedor B'),($3,$4,'Vendedor A')", [otherSeller, other, seller, company]);
+  await db.query("insert into user_roles(company_id,profile_id,role) values($1,$2,'vendedor'),($3,$4,'vendedor')", [other, otherSeller, company, seller]);
+  await db.exec("grant select, insert, update on public.company_permissions, public.permissions to authenticated");
+  await expect(as(otherAdmin, () => rows("update permissions set can_view=true where role='vendedor' and resource='financial_entries' returning id"))).resolves.toEqual([]);
+  await as(otherAdmin, () => rows("insert into company_permissions(company_id,role,resource,can_view) values($1,'vendedor','financial_entries',true)", [other]));
+  expect((await as(otherSeller, () => rows("select has_table_access('financial_entries','select') ok")))[0].ok).toBe(true);
+  expect((await as(seller, () => rows("select has_table_access('financial_entries','select') ok")))[0].ok).toBe(false);
+});
