@@ -87,7 +87,7 @@ export async function installIssue(form: FormData): Promise<Result> {
   const { data, error } = await db.rpc("install_qr_issue", { p_token: p.token, p_worker: p.worker, p_kind: p.kind, p_description: p.description, p_photos: paths, p_client_key: p.key });
   if (error) return { error: qrErrorText(error.message), retry: error.code !== "P0001" };
   if (data) after(() => sendOsAlert(state.company_id, issueLines("na instalação", state.number, state.client.name, { worker: p.worker, kind: p.kind, description: p.description, photos: paths.length }),
-    state.order_id ? `/ordens-servico/fabrica/${state.order_id}` : `/servicos/${state.service_id}`).catch(e => console.error("Aviso de problema:", e)));
+    state.order_id ? `/ordens-servico/fabrica/${state.order_id}` : `/servicos/${state.service_id}`, "problema").catch(e => console.error("Aviso de problema:", e)));
   revalidatePath(`/q/i/${p.token}`);
   return { error: null };
 }

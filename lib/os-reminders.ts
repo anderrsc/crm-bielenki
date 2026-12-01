@@ -11,6 +11,6 @@ export async function runOsReminders(db: SupabaseClient) {
       `⏳ Sem confirmação há 2 dias — ${r.reference}`,
       `Cliente: ${r.client_name}`,
       r.message_sent ? "A mensagem foi enviada e o cliente ainda não confirmou." : "A mensagem ao cliente ainda não foi enviada.",
-    ], "/ordens-servico/pos-instalacao");
+    ], "/ordens-servico/pos-instalacao", "sem-resposta");
   }
 }

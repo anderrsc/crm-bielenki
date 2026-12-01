@@ -24,7 +24,7 @@ const jakarta = localFont({
   adjustFontFallback: "Arial",
 });
 
-export const metadata: Metadata = { title: { default: "Marquinhos Calhas e Esquadrias", template: "%s · Marquinhos" }, description: "Gestão, orçamentos e operação da Marquinhos Calhas e Esquadrias — by Anderson Bielenki", applicationName: "Marquinhos Gestão", icons: { icon: "/icon.svg?v=marquinhos-oficial", apple: "/apple-touch-icon.png" } };
+export const metadata: Metadata = { metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://crm.bielenki.com.br"), openGraph: { type: "website", locale: "pt_BR", siteName: "Marquinhos Calhas e Esquadrias", images: [{ url: "/previa-link.png", width: 1200, height: 630, alt: "Marquinhos Calhas e Esquadrias" }] }, title: { default: "Marquinhos Calhas e Esquadrias", template: "%s · Marquinhos" }, description: "Gestão, orçamentos e operação da Marquinhos Calhas e Esquadrias — by Anderson Bielenki", applicationName: "Marquinhos Gestão", icons: { icon: "/icon.svg?v=marquinhos-oficial", apple: "/apple-touch-icon.png" } };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="pt-BR" data-theme="light" className={jakarta.variable} suppressHydrationWarning><head><meta name="color-scheme" content="light" /></head><body className="min-h-screen antialiased"><StaleBuildReload />{children}</body></html>;
