@@ -51,8 +51,19 @@ jobs:
             *) echo "Ação desconhecida"; exit 1;;
           esac
           if [ -n "$SSH_KEY" ]; then
-            install -m 600 /dev/null ~/vps_key && printf '%s\n' "$SSH_KEY" > ~/vps_key
-            ssh -i ~/vps_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 root@178.92.204.54 "$CMD"
+            # Conserta o formato da chave colada (quebra de linha do Windows, traços a mais/menos,
+            # linhas juntadas ao copiar do terminal): refaz o cabeçalho e as linhas de 70 caracteres.
+            install -m 600 /dev/null ~/vps_key
+            python3 - <<'PY'
+          import os, re, textwrap
+          raw = os.environ["SSH_KEY"].replace("\r", "")
+          body = re.sub(r"-+\s*(BEGIN|END)\s+OPENSSH\s+PRIVATE\s+KEY\s*-+", "", raw)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          key = "-----BEGIN OPENSSH PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(body, 70)) + "\n-----END OPENSSH PRIVATE KEY-----\n"
+          open(os.path.expanduser("~/vps_key"), "w").write(key)
+          PY
+            ssh-keygen -y -f ~/vps_key > /dev/null && echo "chave lida corretamente"
+            ssh -i ~/vps_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 root@178.92.204.54 "$CMD"
           else
             sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 root@178.92.204.54 "$CMD"
           fi
