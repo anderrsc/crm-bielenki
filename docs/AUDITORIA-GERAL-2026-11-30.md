@@ -79,7 +79,7 @@ Cada achado foi conferido no código antes de ser corrigido. Status: ✅ corrigi
 | I10 | Publicação cortava respostas da Lia em andamento | ✅ `stop_grace_period: 60s` (copiar para a VPS) |
 | I11 | Endereço da Vercel no push | ✅ |
 | I12 | `instalar.sh` incompleto | ✅ domínio próprio, `chmod 600 .env`, timer ligado |
-| I13 | Imagem grande e rodando como root | ✅ sem dependências de desenvolvimento e com usuário `node` |
+| I13 | Imagem grande e rodando como root | ⏳ tentado em 01/12 e **desfeito**: a imagem sem root/sem dependências de desenvolvimento não subiu na VPS (502 por ~30 min). Só refazer testando o build na própria VPS, com o `atualizar.sh` novo (que volta sozinho) já instalado |
 | I14 | Sem páginas de erro globais | ✅ |
 
 ### Para aplicar na VPS (manual)
