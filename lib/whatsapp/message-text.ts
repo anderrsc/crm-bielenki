@@ -27,6 +27,17 @@ export function evolutionMessageText(message: Msg): { text: string; media: strin
   if (get("stickerMessage")) return { text: "[figurinha]", media: "sticker" };
   if (get("locationMessage")) return { text: "[localização]", media: "location" };
   if (get("contactMessage")) return { text: `[contato: ${str(get("contactMessage")!.displayName)}]`, media: "contact" };
+  if (get("ptvMessage")) return withCaption("vídeo-recado", "ptvMessage", "video");
+  if (get("liveLocationMessage")) return { text: "[localização ao vivo]", media: "location" };
+  if (get("contactsArrayMessage")) {
+    const list = (get("contactsArrayMessage")!.contacts ?? []) as unknown[];
+    const names = list.map((c) => str((c as Record<string, unknown>)?.displayName)).filter(Boolean);
+    return { text: `[contatos: ${names.join(", ") || list.length}]`, media: "contact" };
+  }
+  for (const k of ["pollCreationMessage", "pollCreationMessageV2", "pollCreationMessageV3"]) {
+    if (get(k)) return { text: `[enquete] ${str(get(k)!.name)}`.trim(), media: null };
+  }
+  if (get("eventMessage")) return { text: `[evento] ${str(get("eventMessage")!.name)}`.trim(), media: null };
   // Mensagens de empresas (modelo, botões, lista, interativa): mostra o texto principal.
   const tpl = get("templateMessage");
   if (tpl) {
@@ -50,6 +61,10 @@ export function evolutionMessageText(message: Msg): { text: string; media: strin
   for (const k of ["associatedChildMessage", "viewOnceMessage", "viewOnceMessageV2Extension"]) {
     if (get(k)) return evolutionMessageText((get(k)!.message ?? {}) as Record<string, unknown>);
   }
+  // Tipo novo que ainda não conhecemos: aparece com um rótulo em vez de sumir.
+  const SILENT = new Set(["albumMessage", "templateMessage", "interactiveMessage", "buttonsMessage", "listMessage", "templateButtonReplyMessage", "buttonsResponseMessage", "listResponseMessage", "ephemeralMessage", "viewOnceMessage", "viewOnceMessageV2", "viewOnceMessageV2Extension", "associatedChildMessage", "documentWithCaptionMessage", "extendedTextMessage", "messageContextInfo", "protocolMessage", "senderKeyDistributionMessage", "reactionMessage", "pollUpdateMessage", "editedMessage", "keepInChatMessage", "pinInChatMessage", "encReactionMessage"]);
+  const unknown = Object.keys(m).find((k) => /Message$/.test(k) && !SILENT.has(k) && m[k] && typeof m[k] === "object");
+  if (unknown) return { text: "[mensagem não suportada — veja no celular]", media: null };
   return { text: "", media: null };
 }
 

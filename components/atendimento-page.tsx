@@ -1,6 +1,7 @@
 "use client";
 // Atendimento estilo Octadesk: conversas do WhatsApp, nome de quem respondeu em cima
 // de cada mensagem e, ao lado, a ficha do cliente com orçamentos e financeiro.
+import { foldText } from "@/lib/query";
 import { parseBRNumber } from "@/lib/br-number";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -246,7 +247,7 @@ export function AtendimentoPage({ initial, initialError, initialOpen, initialNum
   const totalNaoLidas = useMemo(() => items.filter((c) => !c.archived && c.unread > 0).length, [items]);
   const totalSemResposta = useMemo(() => items.filter((c) => !c.archived && c.waitingSince && c.status !== "resolvida").length, [items]);
   const visiveis = useMemo(() => {
-    const q = busca.trim().toLowerCase();
+    const q = foldText(busca.trim());
     return items.filter((c) => {
       if (c.archived !== verArquivadas) return false;
       if (filtro === "naolidas" && c.unread === 0) return false;
@@ -258,7 +259,7 @@ export function AtendimentoPage({ initial, initialError, initialOpen, initialNum
       if (setor && c.department !== setor) return false;
       if (numero && c.channelId !== numero) return false;
       if (etiqueta && !(c.labels ?? []).some((l) => l.id === etiqueta)) return false;
-      return !q || c.name.toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, "") || "§");
+      return !q || foldText(c.name).includes(q) || c.phone.includes(q.replace(/\D/g, "") || "§");
     });
   }, [items, busca, filtro, aiActive, verArquivadas, status, setor, numero, etiqueta]);
   // Etiquetas em uso na lista (para o filtro).
@@ -536,8 +537,8 @@ function Conversa({ detail, aiActive, officialWindow, visible, labels, onBack, o
   const ultimo = messages.at(-1)?.id;
   const [pesquisando, setPesquisando] = useState(false);
   const [buscaMensagem, setBuscaMensagem] = useState("");
-  const termo = buscaMensagem.trim().toLocaleLowerCase("pt-BR");
-  const exibidas = useMemo(() => termo ? messages.filter(m => m.body.toLocaleLowerCase("pt-BR").includes(termo)) : messages, [messages, termo]);
+  const termo = foldText(buscaMensagem.trim());
+  const exibidas = useMemo(() => termo ? messages.filter(m => foldText(m.body).includes(termo)) : messages, [messages, termo]);
   const primeiraNaoLida = useRef(c.unread > 0 ? messages.filter(m => m.direction === "inbound").slice(-c.unread)[0]?.id : null);
 
   const [atBottom, setAtBottom] = useState(true);

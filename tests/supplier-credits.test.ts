@@ -212,6 +212,6 @@ test("devolução: abate do que deve; já pago vira crédito; material sai do es
   const it2 = (await row("select id from purchase_order_items where purchase_order_id=$1", [po2])).id;
   await row("select register_purchase_return($1,2,null,null,'veio a mais')", [it2]);
   expect(await balance()).toBe(startCredit + 40);
-  expect(await row("select total_amount, paid_amount, status from financial_entries where purchase_order_id=$1", [po2])).toMatchObject({ total_amount: "100.00", paid_amount: "100.00", status: "pago" });
+  expect(await row("select total_amount, paid_amount, status from financial_entries where purchase_order_id=$1", [po2])).toMatchObject({ total_amount: "60.00", paid_amount: "100.00", status: "pago" }); // conta baixa pelo devolvido; os 40 viram crédito (custo não conta 2x no DRE)
   await expect(row("select register_purchase_return($1,50,null,null,'demais')", [it2])).rejects.toThrow(/Quantidade inválida/);
 });

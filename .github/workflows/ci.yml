@@ -94,3 +94,21 @@ jobs:
           path: .test-work/mobile/
           if-no-files-found: ignore
           retention-days: 7
+
+  liberar-producao:
+    # A VPS publica a branch "producao", que só anda quando a main passa em todos os testes.
+    name: Liberar para produção
+    needs: [validate, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Avançar a branch producao
+        # Sem --force: uma rodada antiga que termina depois de uma nova não volta a produção.
+        run: git push origin "${GITHUB_SHA}:refs/heads/producao"

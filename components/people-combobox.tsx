@@ -1,4 +1,5 @@
 "use client";
+import { foldText } from "@/lib/query";
 import { useState, useRef, useEffect } from "react";
 
 type Person = { id: string; full_name: string };
@@ -23,7 +24,7 @@ export function PeopleCombobox({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const filtered = query.trim()
-    ? people.filter((p) => p.full_name.toLowerCase().includes(query.toLowerCase()))
+    ? people.filter((p) => foldText(p.full_name).includes(foldText(query)))
     : people;
 
   useEffect(() => {

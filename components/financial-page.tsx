@@ -1,3 +1,4 @@
+import { searchFilter } from "@/lib/query";
 import { MobileCollapse } from "./mobile-collapse";
 import { PaymentReversals } from "@/components/payment-reversals";
 import { SupplierCredits } from "@/components/supplier-credits";
@@ -61,7 +62,7 @@ export async function FinancialPage({ filter, error, received, created, notice, 
   const servico = filters.servico && /^[0-9a-f-]{36}$/i.test(filters.servico) ? filters.servico : undefined;
   let q = db.from("v_financial_entries").select("*").order("due_date", { ascending: true }).order("id", { ascending: true }).range(from, to);
   if (filter) q = q.eq("entry_type", filter);
-  if (safeTerm) q = q.or(`description.ilike.*${safeTerm}*,client_name.ilike.*${safeTerm}*,supplier_name.ilike.*${safeTerm}*`);
+  if (safeTerm) q = q.or(searchFilter(["description", "client_name", "supplier_name"], safeTerm));
   if (isDate(filters.de)) q = q.gte("due_date", filters.de!);
   if (isDate(filters.ate)) q = q.lte("due_date", filters.ate!);
   if (servico) q = q.eq("sale_type_id", servico);
@@ -215,7 +216,7 @@ export async function FinancialPage({ filter, error, received, created, notice, 
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
                       <Link className="rounded-lg border border-sand px-2 py-1 text-xs font-semibold hover:border-forest hover:text-forest" href={`/financeiro/lancamento/${e.id}`}>Abrir</Link>
-                      {e.open_amount > 0 && e.display_status !== "cancelado" && <PaymentDialog canOverpay={e.entry_type === "pagar" && !!e.supplier_id} supplierCredit={e.entry_type === "pagar" && e.supplier_id ? creditOf.get(e.supplier_id) ?? 0 : 0} entryType={e.entry_type} entryId={e.id} openAmount={e.open_amount} interestAmount={e.interest_amount} discountAmount={e.discount_amount} installmentCount={e.installment_count} firstDueDate={e.first_installment_due_date} />}
+                      {e.open_amount > 0 && e.display_status !== "cancelado" && <PaymentDialog canOverpay={e.entry_type === "pagar" && !!e.supplier_id} supplierCredit={e.entry_type === "pagar" && e.supplier_id ? creditOf.get(e.supplier_id) ?? 0 : 0} entryType={e.entry_type} entryId={e.id} openAmount={e.open_amount} interestAmount={e.interest_amount} discountAmount={e.discount_amount} installmentCount={e.installment_count} firstDueDate={e.first_installment_due_date ?? e.due_date} />}
                       {e.open_amount > 0 && e.display_status !== "cancelado" && <RescheduleDialog entryId={e.id} currentDueDate={e.due_date} />}
                     </div>
                   </td>

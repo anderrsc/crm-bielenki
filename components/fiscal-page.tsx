@@ -1,6 +1,7 @@
 "use client";
 // Tributos (calculadora): simula IBS/CBS/IS com o motor oficial da Receita. Não emite nota e não lança
 // nada no financeiro. Valores mostrados são SIMULAÇÃO, não documento fiscal autorizado.
+import { foldText } from "@/lib/query";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -132,9 +133,9 @@ function Classificacoes({ data }: { data: FiscalData }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const linhas = useMemo(() => {
-    const f = filtro.trim().toLowerCase();
+    const f = foldText(filtro.trim());
     const todas = [...data.classificacoes.map((c) => ({ ...c, nova: false })), ...data.produtosSemClassificacao.map((p) => ({ id: "", produto: p, produto_chave: p.toLowerCase(), natureza: "mercadoria" as const, ncm: null, nbs: null, cst: null, cclasstrib: null, unidade: null, observacao: null, status: "rascunho" as const, aprovado_em: null, aprovador: null, nova: true }))];
-    return f ? todas.filter((l) => l.produto.toLowerCase().includes(f)) : todas;
+    return f ? todas.filter((l) => foldText(l.produto).includes(f)) : todas;
   }, [data, filtro]);
   const aprovadas = data.classificacoes.filter((c) => c.status === "aprovada").length;
   const run = (fn: () => Promise<{ ok: true } | { ok: false; error: string }>, ok: string) => start(async () => { const r = await fn(); setMsg(r.ok ? ok : r.error); if (r.ok) router.refresh(); });

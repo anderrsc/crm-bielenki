@@ -1,5 +1,6 @@
 "use client";
 // Respostas prontas no Atendimento: botão ⚡ ou "/" no começo da mensagem.
+import { foldText } from "@/lib/query";
 import { useEffect, useMemo, useState } from "react";
 import { Pencil, Plus, Trash2, Zap } from "lucide-react";
 import { deleteQuickReply, listQuickReplies, saveQuickReply, type QuickReply } from "@/app/(crm)/quick-replies-actions";
@@ -21,7 +22,7 @@ export function QuickReplies({ query, open, onOpen, onClose, contactName, onPick
     listQuickReplies().then((r) => (r.ok ? setReplies(r.replies) : setErro(r.error)));
   }, [visible, replies]);
 
-  const filtered = useMemo(() => (replies ?? []).filter((r) => !query || r.shortcut.startsWith(query) || r.body.toLowerCase().includes(query)), [replies, query]);
+  const filtered = useMemo(() => (replies ?? []).filter((r) => !query || r.shortcut.startsWith(query) || foldText(r.body).includes(foldText(query))), [replies, query]);
 
   async function salvar() {
     if (!editando) return;

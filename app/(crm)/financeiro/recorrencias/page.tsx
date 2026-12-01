@@ -1,3 +1,4 @@
+import { accentPattern } from "@/lib/query";
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {z} from 'zod';
@@ -19,7 +20,7 @@ export default async function RecurrencesPage({searchParams}:{searchParams:Promi
  const page=Math.max(1,Math.min(100000,Number.parseInt(s.pagina??'1',10)||1)),term=(s.q??'').trim().slice(0,80);
  if(s.editar&&!z.uuid().safeParse(s.editar).success)notFound();
  const [list,edit,categories,centers,entryPermission]=await Promise.all([
- db.from('financial_recurrences').select('*',{count:'exact'}).ilike('description',`%${term.replace(/[\\%_]/g,'\\$&')}%`).order('active',{ascending:false}).order('description').order('id').range((page-1)*20,page*20-1),
+ db.from('financial_recurrences').select('*',{count:'exact'}).filter('description','imatch',accentPattern(term)).order('active',{ascending:false}).order('description').order('id').range((page-1)*20,page*20-1),
  s.editar?db.from('financial_recurrences').select('*').eq('id',s.editar).maybeSingle():{data:null,error:null},
  db.from('financial_categories').select('id,name,entry_type').eq('active',true).order('name'),db.from('financial_cost_centers').select('id,name').eq('active',true).order('name'),db.rpc('has_table_access',{resource:'financial_entries',action:'insert'})]);
  if([list,edit,categories,centers,entryPermission].some(x=>x.error))return <p role="alert">Não foi possível carregar as recorrências.</p>;
