@@ -15,6 +15,7 @@ on:
           - diagnostico
           - publicar
           - copiar-arquivos-de-deploy
+          - log-atualizacoes
           - reiniciar-crm
 
 permissions:
@@ -46,7 +47,11 @@ jobs:
               echo "== atualizações (últimas)"; journalctl -u crm-atualizar --since "-24h" --no-pager | tail -40;
               echo "== log do CRM"; docker logs --tail 60 crm-bielenki 2>&1';;
             publicar) CMD='/opt/crm-bielenki/atualizar.sh --forcar';;
-            copiar-arquivos-de-deploy) CMD='cd /opt/crm-bielenki && cp app/deploy/vps/atualizar.sh app/deploy/vps/docker-compose.yml . && chmod +x atualizar.sh && docker compose up -d crm';;
+            copiar-arquivos-de-deploy) CMD='cd /opt/crm-bielenki && export GIT_SSH_COMMAND="ssh -i /root/.ssh/crm_deploy -o IdentitiesOnly=yes" &&
+              git -C app fetch -q origin "+refs/heads/main:refs/remotes/origin/main" &&
+              git -C app show origin/main:deploy/vps/atualizar.sh > atualizar.sh.novo && git -C app show origin/main:deploy/vps/docker-compose.yml > docker-compose.yml.novo &&
+              mv atualizar.sh.novo atualizar.sh && mv docker-compose.yml.novo docker-compose.yml && chmod +x atualizar.sh && docker compose up -d crm && echo "arquivos de deploy atualizados"';;
+            log-atualizacoes) CMD='journalctl -u crm-atualizar --since "-36h" --no-pager | grep -Ev "Starting crm-atualizar|Use .--. to separate|git <command>|Failed to start|Main process exited|Failed with result|Deactivated successfully|Finished crm-atualizar|Consumed" | tail -120';;
             reiniciar-crm) CMD='cd /opt/crm-bielenki && docker compose restart crm';;
             *) echo "Ação desconhecida"; exit 1;;
           esac

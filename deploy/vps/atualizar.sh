@@ -7,8 +7,10 @@ cd /opt/crm-bielenki
 exec 9>/tmp/crm-atualizar.lock; flock -n 9 || exit 0
 export GIT_SSH_COMMAND="ssh -i /root/.ssh/crm_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 BRANCH=${CRM_BRANCH:-producao}
-if ! git -C app fetch -q origin "$BRANCH" 2>/dev/null; then
-  echo "$(date -Is) branch $BRANCH ainda não existe; usando main"; BRANCH=main; git -C app fetch -q origin main
+# Refspec explícito: a cópia na VPS foi clonada só com a main e não guardaria origin/producao.
+if ! git -C app fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null; then
+  echo "$(date -Is) branch $BRANCH ainda não existe; usando main"; BRANCH=main
+  git -C app fetch -q origin "+refs/heads/main:refs/remotes/origin/main"
 fi
 REMOTE=$(git -C app rev-parse "origin/$BRANCH")
 # Compara com a última versão PUBLICADA: build que falhou tenta de novo; versão que não subiu não é repetida.
