@@ -7,6 +7,7 @@ import { selectOwnProfile } from "@/lib/own-profile";
 import { sendWhatsAppText, whatsappCredentials } from "@/lib/whatsapp/send";
 import { extractSignature } from "@/lib/whatsapp/message-text";
 import { todayISO } from "@/lib/utils";
+import { bestMatch } from "@/lib/lia-comandos/parse";
 import type { ToolResult } from "./types";
 
 // ── Declarações para o Gemini ────────────────────────────────────────────────
@@ -59,8 +60,9 @@ export const TOOL_DECLARATIONS = [
         amount: { type: "number", description: "Valor total em reais" },
         due_date: { type: "string", description: "Data de vencimento no formato aaaa-mm-dd" },
         payment_method: { type: "string", description: "Forma de pagamento (pix, boleto, transferencia, dinheiro)" },
+        category: { type: "string", description: "Nome da categoria financeira da despesa (ex.: Compra de perfis). Se não souber, pergunte." },
       },
-      required: ["supplier_id", "supplier_name", "description", "amount", "due_date"],
+      required: ["supplier_id", "supplier_name", "description", "amount", "due_date", "category"],
     },
   },
   {
@@ -259,13 +261,21 @@ export async function executeTool(
       if (!supplier_id || !amount || !due_date || !description) {
         return { type: "error", message: "Informe fornecedor, descrição, valor e vencimento." };
       }
+      // Despesa não entra sem categoria (sem nenhuma cadastrada não há o que exigir).
+      const { data: categories, error: categoriesError } = await db.from("financial_categories").select("id,name")
+        .eq("company_id", context.companyId).eq("entry_type", "pagar").eq("active", true).order("name");
+      if (categoriesError) return { type: "error", message: categoriesError.message };
+      const category = bestMatch(String(args.category ?? ""), (categories ?? []) as { id: string; name: string }[]);
+      if (categories?.length && !category) {
+        return { type: "error", message: `Informe a categoria da despesa. Opções: ${categories.map((c) => c.name).join(", ")}.` };
+      }
       const valor = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(amount);
       const [y, m, d] = due_date.split("-");
       const dataFmt = `${d}/${m}/${y}`;
       return {
         type: "needs_confirmation",
-        preview: `Registrar compra de **${valor}** para **${args.supplier_name ?? supplier_id}**\nDescrição: ${description}\nVencimento: ${dataFmt}`,
-        params: { tool: "registrar_compra", supplier_id, description, amount, due_date, payment_method: args.payment_method ?? null },
+        preview: `Registrar compra de **${valor}** para **${args.supplier_name ?? supplier_id}**\nDescrição: ${description}\nVencimento: ${dataFmt}${category ? `\nCategoria: ${category.name}` : ""}`,
+        params: { tool: "registrar_compra", supplier_id, description, amount, due_date, payment_method: args.payment_method ?? null, category_id: category?.id ?? null },
       };
     }
 
@@ -514,6 +524,7 @@ export async function executeConfirmedAction(
         total_amount: Number(params.amount),
         due_date: String(params.due_date),
         payment_method: params.payment_method ? String(params.payment_method) : null,
+        category_id: params.category_id ? String(params.category_id) : null,
         notes: "Registrado via Lia Interna",
       });
       if (error) return { ok: false, error: error.message };

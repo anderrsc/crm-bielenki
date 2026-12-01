@@ -32,6 +32,7 @@ export async function createFinancialEntry(formData: FormData) {
 
   const { id, party_id, notes, category_id, cost_center_id, ...entry } = parsed.data;
   const payable = type.data === "pagar";
+  if (payable && !category_id) redirect(`${back}/novo?erro=Escolha+a+categoria+da+despesa`);
   if (party_id) {
     const { data: party } = await db.from(payable ? "suppliers" : "clients").select("id")
       .eq("id", party_id).eq("company_id", profile.company_id).maybeSingle();
