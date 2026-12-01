@@ -21,7 +21,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   // Apagadas só aparecem na própria aba.
   query = filtro === "apagadas" ? query.not("os_removed_at", "is", null) : query.is("os_removed_at", null);
   if (filtro === "apagadas") query = query.order("os_removed_at", { ascending: false });
-  else if (filtro === "fila") query = query.not("os_queued_at", "is", null).is("os_printed_at", null).order("os_queued_at", { ascending: true });
+  // Impressão não confirmada fica na fila mesmo em pedido antigo (sem os_queued_at), e vem antes do limite.
+  else if (filtro === "fila") query = query.or("os_queued_at.not.is.null,os_print_sent_at.not.is.null").is("os_printed_at", null)
+    .order("os_print_sent_at", { ascending: true, nullsFirst: false }).order("os_queued_at", { ascending: true });
   else if (filtro === "impressas") query = query.not("os_printed_at", "is", null).order("os_printed_at", { ascending: false });
   else query = query.order("created_at", { ascending: false });
   if (term) {
@@ -56,7 +58,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
     .limit(80);
   serviceQuery = filtro === "apagadas" ? serviceQuery.not("os_removed_at", "is", null) : serviceQuery.is("os_removed_at", null);
   if (filtro === "apagadas") serviceQuery = serviceQuery.order("os_removed_at", { ascending: false });
-  else if (filtro === "fila") serviceQuery = serviceQuery.not("status", "in", "(concluido,cancelado)").is("os_printed_at", null).order("created_at", { ascending: true });
+  else if (filtro === "fila") serviceQuery = serviceQuery.not("status", "in", "(concluido,cancelado)").is("os_printed_at", null)
+    .order("os_print_sent_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
   else if (filtro === "impressas") serviceQuery = serviceQuery.neq("status", "cancelado").not("os_printed_at", "is", null).order("os_printed_at", { ascending: false });
   else serviceQuery = serviceQuery.neq("status", "cancelado").order("created_at", { ascending: false });
   if (term) {

@@ -7,7 +7,7 @@ O guia é um estudo de referências e 23 diretrizes; não é uma auditoria do c�
 | 02 | Design system (tokens, botões, avisos, tema claro/escuro) | ✅ tokens de movimento/foco, avisos, confirmação própria, tema persistente (`docs/DESIGN-SYSTEM.md`) |
 | 03 | Navegação (sidebar recolhível, favoritos, recentes, breadcrumbs, estado ativo) | ✅ recolhível e estado ativo já existiam; **favoritos, recentes e migalhas de pão novos** |
 | 04 | Busca global Ctrl+K com ações | ✅ |
-| 05 | Dashboard por papel, "o que fazer agora" | ✅ fila de prioridades por permissão: conversas, pendências, orçamentos, medições e instalações de hoje, produção aguardando material, contas vencidas (financeiro). Cada cargo vê só o que tem acesso |
+| 05 | Dashboard por papel, "o que fazer agora" | ✅ fila de prioridades por permissão: conversas, pendências, orçamentos, medições e instalações de hoje, produção aguardando medidas ou corte, contas vencidas (financeiro). Cada cargo vê só o que tem acesso |
 | 06 | Ações rápidas / + Novo | ✅ |
 | 07 | Formulários inteligentes (aviso ao sair sem salvar, rascunhos) | ✅ rascunho já existia; **aviso ao sair** nos formulários de orçamento e compra |
 | 08 | Tabelas (filtros persistentes, colunas, visões salvas, gaveta lateral) | 🟡 **visões salvas** (nome + filtros) nas listas principais; colunas ajustáveis e gaveta lateral: ⬜ |
