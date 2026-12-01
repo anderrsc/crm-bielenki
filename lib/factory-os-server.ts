@@ -1,6 +1,8 @@
 // Parte da página do QR que roda só no servidor: usa a chave de serviço, porque quem escaneia não faz login.
 import { createClient as createAdmin } from "@supabase/supabase-js";
-import { sendWhatsAppText } from "@/lib/whatsapp/send";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { sendOutcomeUnknown, sendWhatsAppMedia, sendWhatsAppText } from "@/lib/whatsapp/send";
 import { channelCredentials, defaultChannel } from "@/lib/whatsapp/channels";
 import { ISSUE_KINDS, type FactoryState } from "@/lib/factory-os";
 
@@ -32,7 +34,7 @@ export async function loadQrState(token: string): Promise<{ state: (FactoryState
 
 /** Avisa no WhatsApp os números escolhidos. O aviso dentro do sistema já foi gravado pelo banco. */
 export async function alertFactoryIssue(state: FactoryState & { company_id: string }, issue: { worker: string; kind: string; description: string; photos: number }) {
-  await sendOsAlert(state.company_id, issueLines("na produção", state.order.number, state.client.name, issue), `/ordens-servico/fabrica/${state.order.id}`);
+  await sendOsAlert(state.company_id, issueLines("na produção", state.order.number, state.client.name, issue), `/ordens-servico/fabrica/${state.order.id}`, "problema");
 }
 
 export const issueLines = (where: string, number: string, client: string, issue: { worker: string; kind: string; description: string; photos: number }) => [
@@ -43,8 +45,11 @@ export const issueLines = (where: string, number: string, client: string, issue:
   issue.photos ? `Fotos: ${issue.photos}` : "",
 ];
 
-/** Manda o aviso, pelo número da empresa, para os contatos cadastrados nos avisos da OS. */
-export async function sendOsAlert(companyId: string, lines: string[], path: string) {
+/** Imagens dos avisos (public/avisos): logo da empresa e uma faixa com a situação. */
+export type AlertImage = "concluido" | "nao-concluido" | "problema" | "sem-resposta";
+
+/** Manda o aviso, pelo número da empresa, para os contatos cadastrados nos avisos da OS: a imagem com o texto de legenda. */
+export async function sendOsAlert(companyId: string, lines: string[], link: string, image?: AlertImage) {
   const db = factoryAdmin();
   if (!db) return;
   const { data: phones } = await db.from("os_alert_phones").select("phone").eq("company_id", companyId).eq("active", true);
@@ -56,9 +61,18 @@ export async function sendOsAlert(companyId: string, lines: string[], path: stri
   ]);
   const credentials = channelCredentials(cfg, channel, { companyPhoneNumberId: company?.whatsapp_phone_number_id });
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
-  const body = [...lines, site ? `${site}${path}` : ""].filter(Boolean).join("\n");
+  const body = [...lines, site ? `${site}${link}` : ""].filter(Boolean).join("\n");
+  // Sem o arquivo da imagem o aviso vai só em texto: o recado nunca deixa de sair por causa do enfeite.
+  const bytes = image ? await readFile(path.join(process.cwd(), "public", "avisos", `${image}.png`)).catch(() => null) : null;
   for (const { phone } of phones) {
-    try { await sendWhatsAppText(credentials, String(phone), body); }
+    try {
+      if (bytes) {
+        try { await sendWhatsAppMedia(credentials, String(phone), { bytes, mime: "image/png", name: `${image}.png`, caption: body, kind: "image" }); continue; }
+        // Sem confirmação do WhatsApp a imagem pode ter chegado: não manda de novo em texto.
+        catch (error) { if (sendOutcomeUnknown(error)) throw error; console.error("Aviso da OS: imagem não enviada, indo em texto:", error instanceof Error ? error.message : error); }
+      }
+      await sendWhatsAppText(credentials, String(phone), body);
+    }
     catch (error) { console.error("Aviso da OS não enviado:", error instanceof Error ? error.message : error); }
   }
 }
