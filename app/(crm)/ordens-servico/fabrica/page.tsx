@@ -16,7 +16,7 @@ export default async function Page() {
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="detail-kind">Operação</p><h1 className="text-2xl font-semibold">Painel da fábrica</h1>
         <p className="mt-1 text-sm text-ink/60">Em que etapa está cada pedido, conforme o QR da OS.</p></div>
-      <div className="flex gap-2"><Link href="/ordens-servico" className="button-ghost">Ordens de serviço</Link><Link href="/configuracoes/equipe-fabrica" className="button-ghost">Cadastros</Link></div>
+      <div className="flex flex-wrap gap-2"><Link href="/ordens-servico/pos-instalacao" className="button-ghost">Pós-instalação</Link><Link href="/ordens-servico" className="button-ghost">Ordens de serviço</Link><Link href="/configuracoes/equipe-fabrica" className="button-ghost">Cadastros</Link></div>
     </header>
     {error && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{/factory_board|function/.test(error.message) ? "Falta aplicar a atualização do banco 20261202090000_os_qr_fabrica.sql." : "Não foi possível carregar o painel."}</p>}
     {late.length > 0 && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm font-semibold text-red-700">Pintura atrasada: {late.map(r => `${r.order_number} (${r.client_name}, previsto ${brDate(r.paint_due)})`).join("; ")}</p>}

@@ -3,7 +3,7 @@
 export type CommandOp =
   | "entrada" | "saida" | "transferir" | "saldo" | "extrato"
   | "baixa" | "cliente" | "devendo" | "recibo" | "compra"
-  | "relatorio" | "caixa" | "desfazer" | "cancelar" | "ajuda" | "editar";
+  | "relatorio" | "caixa" | "desfazer" | "cancelar" | "ajuda" | "editar" | "avisar" | "confirmou";
 
 const ALIASES: Record<string, CommandOp> = {
   entrada: "entrada", adicionar: "entrada", receber: "entrada", recebi: "entrada",
@@ -22,6 +22,8 @@ const ALIASES: Record<string, CommandOp> = {
   cancelar: "cancelar",
   ajuda: "ajuda", comandos: "ajuda", menu: "ajuda",
   editar: "editar", corrigir: "editar",
+  avisar: "avisar", avisa: "avisar",
+  confirmou: "confirmou",
 };
 
 export const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -53,6 +55,9 @@ export function detectOp(text: string): CommandOp | null {
     [/\b(cancela|cancelar|esquece)\b/, "cancelar"],
     [/\b(ajuda|comandos|o que voce faz)\b/, "ajuda"],
     [/\b(corrig|edita|editar|altera|alterar|muda o|muda a|troca o|troca a)/, "editar"],
+    // Pós-instalação: vêm antes das regras de dinheiro ("manda mensagem pro cliente que pagou…").
+    [/\b(avisa|avisar|avise)\b|\b(manda|mandar|mande|envia|enviar|envie)\b.*\bmensage(m|ns)\b/, "avisar"],
+    [/\bconfirmou\b/, "confirmou"],
     [/\btransfer/, "transferir"],
     [/\bextrato\b/, "extrato"],
     [/\bsaldo/, "saldo"],
@@ -138,6 +143,10 @@ Tudo que lança ou envia mostra um resumo antes. Só executa depois do *sim*.
 /cliente: ficha do cliente
 /devendo: quem tem saldo em aberto
 /recibo: reenvia o último recibo
+
+*Pós-instalação*
+/avisar: envia ao cliente a mensagem que aguarda aprovação
+/confirmou: registra que o cliente aprovou o serviço
 
 *Compras*
 /compra: conta a pagar de fornecedor

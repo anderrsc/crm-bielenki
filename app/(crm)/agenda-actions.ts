@@ -192,7 +192,7 @@ export async function updateAgendaEventStatus(id: string, status: string, source
   // Instalação concluída pela Agenda avisa o cliente, igual à tela da instalação (uma vez por pedido).
   if (source === "installations" && status === "concluido") {
     const { data: inst } = await db.from("installations").select("order_id").eq("id", id).maybeSingle();
-    if (inst?.order_id) await notifyInstalled(inst.order_id).catch(() => "failed");
+    if (inst?.order_id) await notifyInstalled(inst.order_id);
   }
   revalidatePath("/agenda");
   revalidatePath("/pendencias");
