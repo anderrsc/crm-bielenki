@@ -199,7 +199,7 @@ with expected_columns(table_name, column_name) as (
   ('crm_private', 'ensure_production_order', '', '9055036805b9160589614e7354adc28a'),
   ('crm_private', 'entry_touches_sale', '', '1c4ea9836c3cd5c288605868677ef048'),
   ('crm_private', 'factory_cut_guard', '', '3e1dd67b0f1fa82a31fdd00d390fa4b7'),
-  ('crm_private', 'factory_cut_record', '', '3c9d4d48202c5b7ac0b920655d847164'),
+  ('crm_private', 'factory_cut_record', '', 'cc3cfa920abca2624b9cfc023b634658'),
   ('crm_private', 'factory_log', 'p_order uuid, p_company uuid, p_phase smallint, p_step text, p_worker text, p_details jsonb', 'bf3453769bb97d8d71510074afa2a76e'),
   ('crm_private', 'factory_state', 'p_order uuid', '71c09b1043f7b7d41b74545caae2f832'),
   ('crm_private', 'factory_sync_production', 'p_order uuid, p_target integer', 'a8154089cf7f6a0c7d535ba2c132042a'),

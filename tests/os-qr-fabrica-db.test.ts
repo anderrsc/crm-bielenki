@@ -58,6 +58,16 @@ test("corte exige OS preenchida e permissao do escritorio", async () => {
   expect((await row("select cut_at is not null ok from factory_progress where order_id=$1", [order])).ok).toBe(true);
 });
 
+test("horario do corte e o momento real, mesmo quando o botao manda so a data", async () => {
+  const order = await newOrder([["Calha Coletora", "Calhas | 0.5mm | 200 mm | Aluminio Natural"]]);
+  await save(order, { screws: "Inox" });
+  await row("select order_measure_decision($1,false)", [order]);
+  await row("select order_release_cut($1,null,null,current_date)", [order]);
+  const cut = await row("select extract(epoch from (now() - cut_at))::int s, (cut_at at time zone 'America/Sao_Paulo')::time <> time '00:00' t from factory_progress where order_id=$1", [order]);
+  expect(cut.t).toBe(true);
+  expect(cut.s).toBeLessThan(60);
+});
+
 test("fluxo com pintura: autorizar, conferir, pintura, finalizar e acompanhar a producao", async () => {
   const order = await newOrder([["Calha de Beiral", "Calhas | 0.5mm | 200 mm | Pintura Marrom"], ["Mão de Obra para Instalação de Calhas", "Serviços"]]);
   await save(order, { support_type: "Grande", screws: "Inox", paint_notes: "caqui" });
