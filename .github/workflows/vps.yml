@@ -56,7 +56,11 @@ jobs:
             install -m 600 /dev/null ~/vps_key
             python3 - <<'PY'
           import os, re, textwrap
-          raw = os.environ["SSH_KEY"].replace("\r", "")
+          import base64
+          raw = os.environ["SSH_KEY"].replace("\r", "").strip()
+          # Também aceita a chave em uma linha só (saída de: base64 -w0 /root/.ssh/github_actions).
+          if "BEGIN" not in raw:
+              raw = base64.b64decode(re.sub(r"\s", "", raw)).decode()
           body = re.sub(r"-+\s*(BEGIN|END)\s+OPENSSH\s+PRIVATE\s+KEY\s*-+", "", raw)
           body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
           key = "-----BEGIN OPENSSH PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(body, 70)) + "\n-----END OPENSSH PRIVATE KEY-----\n"
