@@ -111,8 +111,13 @@ export async function recordInbound(db: SupabaseClient, p: {
     company_id: p.companyId, conversation_id: conversation.id, channel_id:conversation.channel_id??null, direction: "inbound", author: "cliente",
     sender_name: p.contactName || null, body: p.body, external_id: p.externalId || null, sent_at: at,
   });
-  if (error?.code === "23505") return null;
-  if (error) throw new Error(`Mensagem não gravada: ${error.message}`);
+  if (error?.code === "23505") {
+    // Reenvio. Se a primeira tentativa gravou a mensagem mas caiu antes de contar (o provedor
+    // reenviou por causa do erro), termina o que faltou em vez de descartar.
+    const { data: conv } = await db.from("conversations").select("last_inbound_at").eq("id", conversation.id).maybeSingle();
+    const counted = conv?.last_inbound_at && new Date(conv.last_inbound_at as string).getTime() >= new Date(at).getTime();
+    if (counted || p.historical) return null;
+  } else if (error) throw new Error(`Mensagem não gravada: ${error.message}`);
   const generation = crypto.randomUUID();
   const { error: counterError } = await db.rpc("inbox_receive", {
     p_id: conversation.id, p_company: p.companyId, p_at: at, p_preview: preview(p.body),

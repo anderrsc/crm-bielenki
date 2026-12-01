@@ -51,12 +51,15 @@ export async function RolesPage({ error, saved }: { error?: string; saved?: bool
   let permissions: Permission[] = []; let loadError = ""; let canManage = false;
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
     const db = await getRequestClient();
-    const [perm, result] = await Promise.all([
+    const [perm, result, own] = await Promise.all([
       db.rpc("has_table_access", { resource: "permissions", action: "update" }),
       db.from("permissions").select("id,role,resource,can_view,can_create,can_update,can_delete").order("resource").order("role"),
+      db.from("company_permissions").select("role,resource,can_view,can_create,can_update,can_delete"),
     ]);
     canManage = Boolean(perm.data);
-    permissions = (result.data as Permission[]) ?? [];
+    // Padrão do sistema + o que esta empresa mudou (cada empresa tem a própria matriz).
+    const mine = new Map(((own.data ?? []) as Omit<Permission, "id">[]).map((o) => [`${o.role}|${o.resource}`, o]));
+    permissions = ((result.data as Permission[]) ?? []).map((p) => ({ ...p, ...(mine.get(`${p.role}|${p.resource}`) ?? {}) }));
     loadError = result.error?.message ?? "";
   }
 
@@ -105,7 +108,8 @@ export async function RolesPage({ error, saved }: { error?: string; saved?: bool
                 return canManage ? (
                   <form key={role} action={savePermission}
                     className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_40px] items-center gap-2 border-b px-4 py-3 last:border-0 hover:bg-cream/[.02]">
-                    <input type="hidden" name="id" value={p.id} />
+                    <input type="hidden" name="role" value={p.role} />
+                    <input type="hidden" name="resource" value={p.resource} />
                     <span className="text-sm font-medium">{ROLE_LABELS[role] ?? role}</span>
                     <div className="flex justify-center"><input type="checkbox" name="can_view" defaultChecked={p.can_view} className="h-4 w-4 cursor-pointer" /></div>
                     <div className="flex justify-center"><input type="checkbox" name="can_create" defaultChecked={p.can_create} className="h-4 w-4 cursor-pointer" /></div>

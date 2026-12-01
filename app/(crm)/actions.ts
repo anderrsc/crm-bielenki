@@ -634,9 +634,12 @@ export async function saveUserRoles(formData:FormData) {
 }
 
 export async function savePermission(formData:FormData) {
-  const db=await createClient();const {data:allowed}=await db.rpc("has_role",{roles:["administrador"]});if(!allowed)redirect("/configuracoes/cargos?erro=Sem permissão");const id=String(formData.get("id")||"");if(!id)redirect("/configuracoes/cargos?erro=ID inválido");
-  const values={can_view:formData.get("can_view")==="on",can_create:formData.get("can_create")==="on",can_update:formData.get("can_update")==="on",can_delete:formData.get("can_delete")==="on"};
-  const {error}=await db.from("permissions").update(values).eq("id",id);if(error)redirect(`/configuracoes/cargos?erro=${encodeURIComponent(error.message)}`);
+  const db=await createClient();const {data:allowed}=await db.rpc("has_role",{roles:["administrador"]});if(!allowed)redirect("/configuracoes/cargos?erro=Sem permissão");
+  const role=String(formData.get("role")||"");const resource=String(formData.get("resource")||"");if(!role||!resource)redirect("/configuracoes/cargos?erro=Permissão inválida");
+  const {data:me}=await selectOwnProfile<{company_id:string}>(db,"company_id");if(!me?.company_id)redirect("/configuracoes/cargos?erro=Empresa não encontrada");
+  // Vale só para esta empresa (a matriz global continua sendo o padrão).
+  const values={company_id:me.company_id,role,resource,can_view:formData.get("can_view")==="on",can_create:formData.get("can_create")==="on",can_update:formData.get("can_update")==="on",can_delete:formData.get("can_delete")==="on",updated_at:new Date().toISOString()};
+  const {error}=await db.from("company_permissions").upsert(values,{onConflict:"company_id,role,resource"});if(error)redirect(`/configuracoes/cargos?erro=${encodeURIComponent(friendlyError(error.message)??error.message)}`);
   revalidatePath("/", "layout");redirect("/configuracoes/cargos?salvo=1");
 }
 
