@@ -58,6 +58,9 @@ jobs:
           import os, re, textwrap
           import base64
           raw = os.environ["SSH_KEY"].replace("\r", "").strip()
+          # Terminal do painel mostra o zero cortado; ao copiar ele vira "Ø".
+          raw = raw.translate(str.maketrans({"Ø": "0", "ø": "0", "∅": "0", "О": "O", "о": "o", "\u00a0": " "}))
+          raw = re.sub(r"[^\x00-\x7f]", "", raw)
           # Também aceita a chave em uma linha só (saída de: base64 -w0 /root/.ssh/github_actions).
           if "BEGIN" not in raw:
               raw = base64.b64decode(re.sub(r"\s", "", raw)).decode()
