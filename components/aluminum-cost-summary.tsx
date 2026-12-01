@@ -19,6 +19,14 @@ export async function OrderAluminumCost({ orderId }: { orderId: string }) {
   return <AluminumCostBreakdown calculation={data.calculation as AluminumCalculation} />;
 }
 
+/** Orçamento já aprovado: mostra o custo gravado no fechamento (a previsão deixa de valer). */
+export async function ApprovedQuoteAluminumCost({ quoteId }: { quoteId: string }) {
+  const db = await getRequestClient();
+  const { data } = await db.from("order_aluminum_costs").select("calculation").eq("quote_id", quoteId).maybeSingle();
+  if (!data) return null;
+  return <AluminumCostBreakdown calculation={data.calculation as AluminumCalculation} />;
+}
+
 export function AluminumCostBreakdown({ calculation: c, preview = false }: { calculation: AluminumCalculation; preview?: boolean }) {
   return <section className="no-print card my-5 p-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{preview ? "Previsão de custo do alumínio" : "Alumínio · custo previsto no fechamento"}</h2><p className="mt-1 text-xs text-ink/55">{kgText(c.kg)} kg × {money(c.price_per_kg)}/kg{preview ? " · gravado ao aprovar" : " · preço preservado neste pedido"}</p></div><p className="text-xl font-semibold">{money(c.total_cost)}</p></div>
