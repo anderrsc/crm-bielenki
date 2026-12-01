@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowLeft, CheckCircle2, ListChecks, Printer, RotateCcw } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ClipboardList, ListChecks, Printer, RotateCcw } from "lucide-react";
 import { setOrderInstaller, setOsPrint } from "@/app/(crm)/service-order-actions";
 import type { ServiceCallSheet, ServiceOrderSheet as Data } from "@/lib/service-order";
-import { OS_CSS, OsCard, OsSheets, ServiceCallCard } from "./os-card";
+import { OS_CSS, OsSheets, ServiceCallCard, orderCards } from "./os-card";
 
 const OUT = "nome:";
 const NEW = "__novo";
@@ -93,7 +93,15 @@ function usePrintConfirm(ids: string[], startOpen: boolean, onDone: (count: numb
   return { print, dialog, pending, msg };
 }
 
-/** Ordem de serviço de um pedido. Imprime 1, 2 ou 4 vias na mesma folha A4. */
+/** Avisos da OS da fábrica antes de imprimir. */
+function factoryWarning(list: Data[]) {
+  const missing = list.filter(d => d.factory?.missing.length);
+  if (missing.length) return `Falta preencher na OS da fábrica: ${missing.map(d => `${d.number} (${d.factory!.missing.join(", ")})`).join("; ")}.`;
+  if (list.some(d => d.factory && !d.factory.qr)) return "O QR code não foi gerado. Avise o suporte: falta o endereço público do sistema.";
+  return "";
+}
+
+/** Ordens de um pedido (fábrica e instalação). Imprime os jogos na mesma folha A4. */
 export function ServiceOrderSheet({ data, fresh = false }: { data: Data; fresh?: boolean }) {
   const router = useRouter();
   const [copies, setCopies] = useState(1);
@@ -108,7 +116,9 @@ export function ServiceOrderSheet({ data, fresh = false }: { data: Data; fresh?:
       <div className="flex flex-wrap gap-2">
         <Link href={`/vendas/${data.saleId}`} className="button-ghost"><ArrowLeft size={16} /> Voltar à venda</Link>
         <Link href="/ordens-servico" className="button-ghost"><ListChecks size={16} /> Fila de ordens de serviço</Link>
+        {data.factory && data.orderId && <Link href={`/ordens-servico/fabrica/${data.orderId}`} className="button-ghost"><ClipboardList size={16} /> Preencher OS da fábrica</Link>}
       </div>
+      {factoryWarning([data]) && <p className="os-warn">{factoryWarning([data])}</p>}
       {fresh && <p className="os-fresh">Pedido fechado. A ordem de serviço entrou na fila de impressão.</p>}
       {done && <p className="os-fresh">{done}</p>}
       <p className="os-msg">{data.printedAt ? `Impressa em ${when(data.printedAt)}.` : data.queuedAt ? "Na fila de impressão." : ""}</p>
@@ -116,7 +126,8 @@ export function ServiceOrderSheet({ data, fresh = false }: { data: Data; fresh?:
         <InstallerPicker data={data} />
         <label><span className="label">Vias na folha A4</span>
           <select className="field p-2 text-sm" value={copies} onChange={e => setCopies(Number(e.target.value))}>
-            <option value={1}>1 via</option><option value={2}>2 vias (escritório + equipe)</option><option value={4}>4 vias</option>
+            {data.factory ? <><option value={1}>1 jogo (fábrica + instalação)</option><option value={2}>2 jogos</option></>
+              : <><option value={1}>1 via</option><option value={2}>2 vias (escritório + equipe)</option><option value={4}>4 vias</option></>}
           </select>
         </label>
         <button type="button" className="button" disabled={pending} onClick={print}><Printer size={16} /> Imprimir só esta</button>
@@ -125,7 +136,7 @@ export function ServiceOrderSheet({ data, fresh = false }: { data: Data; fresh?:
       {msg && <p className="os-warn">{msg}</p>}
     </div>
     {dialog}
-    <OsSheets cards={Array.from({ length: copies }, (_, i) => <OsCard key={i} data={data} via={copies > 1 ? i + 1 : undefined} />)} />
+    <OsSheets cards={Array.from({ length: copies }, (_, i) => orderCards(data, copies > 1 ? i + 1 : undefined)).flat()} />
   </main>;
 }
 
@@ -133,7 +144,8 @@ export function ServiceOrderSheet({ data, fresh = false }: { data: Data; fresh?:
 export function ServiceOrderBatch({ list, services = [] }: { list: Data[]; services?: ServiceCallSheet[] }) {
   const router = useRouter();
   const total = list.length + services.length;
-  const sheets = Math.ceil(total / 4);
+  const cards = [...list.flatMap(d => orderCards(d)), ...services.map(s => <ServiceCallCard key={s.serviceId} data={s} />)];
+  const sheets = Math.ceil(cards.length / 4);
   const ids = list.filter(d => d.orderId && !d.printedAt).map(d => d.orderId!);
   // Reimprimir uma manutenção já confirmada não mexe na fila.
   const serviceIds = services.filter(s => !s.printedAt).map(s => s.serviceId);
@@ -146,6 +158,7 @@ export function ServiceOrderBatch({ list, services = [] }: { list: Data[]; servi
     <div className="os-toolbar no-print">
       <Link href="/ordens-servico" className="button-ghost self-start"><ArrowLeft size={16} /> Voltar à fila</Link>
       <p className="os-fresh">{total} {total === 1 ? "ordem de serviço" : "ordens de serviço"} · {sheets} {sheets === 1 ? "folha A4" : "folhas A4"} (4 por folha)</p>
+      {factoryWarning(list) && <p className="os-warn">{factoryWarning(list)}</p>}
       {list.length > 0 && <details><summary className="cursor-pointer text-sm font-semibold">Definir instaladores antes de imprimir</summary>
         <div className="mt-3 flex flex-col gap-3">{list.map(d => <InstallerPicker key={d.saleId} data={d} />)}</div>
       </details>}
@@ -153,6 +166,6 @@ export function ServiceOrderBatch({ list, services = [] }: { list: Data[]; servi
       {msg && <p className="os-warn">{msg}</p>}
     </div>
     {dialog}
-    <OsSheets cards={[...list.map(d => <OsCard key={d.saleId} data={d} />), ...services.map(s => <ServiceCallCard key={s.serviceId} data={s} />)]} />
+    <OsSheets cards={cards} />
   </main>;
 }

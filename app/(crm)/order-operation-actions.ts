@@ -11,7 +11,7 @@ import { validIsoDate } from "@/lib/valid-date";
 const id = z.uuid();
 function target(form: FormData) {
   const back = safeBack(form.get("_back"), "/producao");
-  return /^\/(vendas|producao|agenda|pedidos|servicos)(\/|$|\?)/.test(back) ? back : "/producao";
+  return /^\/(vendas|producao|agenda|pedidos|servicos|ordens-servico)(\/|$|\?)/.test(back) ? back : "/producao";
 }
 function refresh() { for (const p of ["/producao", "/agenda", "/pendencias", "/vendas", "/pedidos"]) revalidatePath(p); }
 async function run(form: FormData, fn: string, args: Record<string, unknown>, ok: string) {

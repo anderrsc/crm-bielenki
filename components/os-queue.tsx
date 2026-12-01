@@ -19,7 +19,7 @@ const printHref = (rows: OsRow[]) => {
   return `/ordens-servico/imprimir?${[sales.length && `vendas=${sales.join(",")}`, services.length && `servicos=${services.join(",")}`].filter(Boolean).join("&")}`;
 };
 
-/** Lista com seleção: imprime as marcadas, 4 por folha A4. */
+/** Lista com seleção: imprime as marcadas, 4 por folha A4 (cada pedido ocupa 2: fábrica e instalação). */
 export function OsQueue({ rows, filtro }: { rows: OsRow[]; filtro: string }) {
   const router = useRouter();
   const orders = rows.filter(r => !r.serviceId);
@@ -28,7 +28,7 @@ export function OsQueue({ rows, filtro }: { rows: OsRow[]; filtro: string }) {
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   const toggle = (id: string) => setSel(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
-  const sheets = Math.ceil(sel.length / 4);
+  const sheets = Math.ceil(rows.filter(r => sel.includes(keyOf(r))).reduce((n, r) => n + (r.serviceId ? 1 : 2), 0) / 4);
   const ordered = rows.filter(r => sel.includes(keyOf(r)));
 
   function step(list: OsRow[], s: "impressa" | "fila", ok: (n: number) => string) {

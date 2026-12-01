@@ -46,7 +46,7 @@ export function OsCard({ data, via }: { data: Data; via?: number }) {
   return <article className="os-card">
     <header className="os-head">
       <img src="/brand/marquinhos-logo.svg" alt={data.companyName} className="os-logo" />
-      <div className="os-title"><b>ORDEM DE SERVIÇO</b><span className="os-num">{data.number}</span><small>Venda {data.saleNumber}{via ? ` · via ${via}` : ""}</small></div>
+      <div className="os-title"><b>{!data.factory ? "ORDEM DE SERVIÇO" : data.factory.pickup ? "OS · RETIRADA" : "OS · INSTALAÇÃO"}</b><span className="os-num">{data.number}</span><small>Venda {data.saleNumber}{via ? ` · via ${via}` : ""}</small></div>
     </header>
     <section className="os-block">
       <p className="os-label">Cliente</p>
@@ -115,6 +115,48 @@ export function ServiceCallCard({ data }: { data: ServiceCall }) {
   </article>;
 }
 
+/** OS da fábrica (corte e dobra): mesmo 1/4 de A4, com o QR para conferir e marcar as etapas. */
+export function FactoryCard({ data, via }: { data: Data; via?: number }) {
+  const f = data.factory!;
+  const c = data.client;
+  const place = [c.address, c.neighborhood, c.city].filter(Boolean).join(" · ");
+  return <article className="os-card">
+    <header className="os-head">
+      <img src="/brand/marquinhos-logo.svg" alt={data.companyName} className="os-logo" />
+      <div className="os-title"><b>OS · FÁBRICA</b><span className="os-num">{data.number}</span><small>{f.pickup ? "RETIRADA na empresa" : "Para instalação"}{via ? ` · via ${via}` : ""}</small></div>
+    </header>
+    <section className="os-block">
+      <p className="os-strong">{c.name}{c.phone ? ` · ${c.phone}` : ""}</p>
+      {place && <p className="os-clamp">{place}</p>}
+    </section>
+    <section className="os-block os-grow os-services">
+      <p className="os-label">Peças · {data.serviceType}</p>
+      <OsItems items={f.items} />
+    </section>
+    <section className="os-block">
+      <p><span className="os-label">Cor </span><b>{f.paint}</b></p>
+      {f.support && <p><span className="os-label">Suporte </span><b>{f.support}</b></p>}
+      <p><span className="os-label">Parafusos </span><b>{f.screws ?? "________"}</b></p>
+      {f.headcaps && <p><span className="os-label">Cabeceiras </span><b>{f.headcaps}</b></p>}
+      {f.extras && <p className="os-extras">{f.extras}</p>}
+    </section>
+    <footer className="os-qr">
+      {f.qr ? <img src={f.qr} alt="QR code desta ordem de serviço" /> : <div className="os-qr-empty">Sem QR</div>}
+      <div>
+        <p className="os-strong">Escaneie para ver tudo e marcar as etapas</p>
+        <p>Medido por: {data.measurer || "________"}</p>
+        <p>Fechado em: {br(data.closedAt)} · Prazo: {data.deadlineDate ? br(data.deadlineDate) : (data.deadlineText || "A combinar")}</p>
+      </div>
+    </footer>
+  </article>;
+}
+
+/** As duas OS de cada pedido: fábrica (quando disponível) e instalação. */
+export const orderCards = (data: Data, via?: number) => [
+  ...(data.factory ? [<FactoryCard key={`${data.saleId}-f-${via ?? 0}`} data={data} via={via} />] : []),
+  <OsCard key={`${data.saleId}-i-${via ?? 0}`} data={data} via={via} />,
+];
+
 /** Folhas A4 com até 4 ordens cada (2 × 2), com linha de corte. */
 export function OsSheets({ cards }: { cards: React.ReactNode[] }) {
   const pages: React.ReactNode[][] = [];
@@ -162,6 +204,13 @@ export const OS_CSS = `
 .os-line{border-bottom:.2mm solid #777;height:4.6mm}
 .os-sign{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
 .os-sign small{font-size:6.6pt;color:#444}
+.os-clamp{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.os-extras{overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font-weight:700}
+.os-qr{display:flex;gap:3mm;align-items:center}
+.os-qr img,.os-qr-empty{width:29mm;height:29mm;flex:0 0 29mm}
+.os-qr-empty{display:flex;align-items:center;justify-content:center;border:.3mm dashed #999;color:#777;font-size:7pt}
+.os-qr p{font-size:7.4pt}
+.os-qr .os-strong{font-size:8.6pt;margin-bottom:1mm}
 @media print{
   html,body{background:#fff!important;margin:0!important;padding:0!important;width:auto!important;min-height:0!important}
   /* O globals.css esconde tudo na impressão (body *): sem esta linha as folhas saem em branco. */
