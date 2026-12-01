@@ -1,5 +1,6 @@
-// "Reportar problema" com internet fraca: o envio (com as fotos) fica guardado no celular até chegar.
-export type PendingIssue = { key: string; token: string; phase: number; worker: string; kind: string; description: string; photos: Blob[] };
+// Internet fraca: o envio (com fotos e vídeos) fica guardado no celular até chegar.
+export type Pending = { key: string; token: string };
+export type PendingIssue = Pending & { phase: number; worker: string; kind: string; description: string; photos: Blob[] };
 
 const STORE = "problemas";
 function open(): Promise<IDBDatabase> {
@@ -21,9 +22,9 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
     });
   } finally { db.close(); }
 }
-export const savePending = (issue: PendingIssue) => run("readwrite", s => s.put(issue));
+export const savePending = <T extends Pending>(item: T) => run("readwrite", s => s.put(item));
 export const removePending = (key: string) => run("readwrite", s => s.delete(key));
-export const listPending = async (token: string) => ((await run("readonly", s => s.getAll())) as PendingIssue[]).filter(i => i.token === token);
+export const listPending = async <T extends Pending = PendingIssue>(token: string) => ((await run("readonly", s => s.getAll())) as T[]).filter(i => i.token === token);
 
 /** Reduz a foto da câmera (vários MB) para um JPEG leve antes de guardar e enviar. */
 export async function shrinkPhoto(file: File, max = 1600): Promise<Blob> {

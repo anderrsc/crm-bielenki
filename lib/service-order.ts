@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SERVICE_KINDS, SERVICE_PRIORITY } from "@/lib/service-orders";
 import QRCode from "qrcode";
-import { factoryQrUrl } from "@/lib/factory-os-link";
+import { factoryQrUrl, installQrUrl } from "@/lib/factory-os-link";
 import { conductorText, paintText, type FactoryState } from "@/lib/factory-os";
 
 /** Ordem de serviço: cópia resumida do pedido para a equipe (1/4 de A4). */
@@ -35,8 +35,18 @@ export type ServiceOrderSheet = {
 export type FactoryPrint = {
   qr: string | null; pickup: boolean; paint: string; support: string | null; screws: string | null;
   headcaps: string | null; extras: string; missing: string[];
+  /** QR da instalação (retirada não tem). */
+  installQr?: string | null;
   items: ServiceOrderSheet["items"];
 };
+
+/** QR da instalação ou da manutenção. Sem a atualização do banco devolve null e a folha sai como antes. */
+async function installQrImage(db: SupabaseClient, target: { p_order_id?: string; p_service_id?: string }): Promise<string | null> {
+  if (typeof db.rpc !== "function") return null;
+  const link = await db.rpc("os_install_link", target);
+  const url = link.error || typeof link.data !== "string" ? null : installQrUrl(link.data);
+  return url ? QRCode.toDataURL(url, { margin: 0, width: 400, errorCorrectionLevel: "M" }) : null;
+}
 
 /** Sem a atualização do banco (ou sem permissão) devolve null e a OS imprime como antes. */
 async function loadFactoryPrint(db: SupabaseClient, orderId: string): Promise<FactoryPrint | null> {
@@ -50,6 +60,7 @@ async function loadFactoryPrint(db: SupabaseClient, orderId: string): Promise<Fa
   return {
     qr: url ? await QRCode.toDataURL(url, { margin: 0, width: 400, errorCorrectionLevel: "M" }) : null,
     pickup: sheet.pickup,
+    installQr: sheet.pickup ? null : await installQrImage(db, { p_order_id: orderId }),
     paint: paintText(sheet, state.phases.some(p => p.needs_paint)),
     support: state.has_beiral ? sheet.support_type ?? "________" : null,
     screws: sheet.screws, headcaps: sheet.headcaps,
@@ -61,6 +72,7 @@ async function loadFactoryPrint(db: SupabaseClient, orderId: string): Promise<Fa
 
 /** OS de manutenção, reparo, garantia ou visita (módulo Serviços): mesmo 1/4 de A4. */
 export type ServiceCallSheet = {
+  qr?: string | null;
   serviceId: string;
   number: string;
   companyName: string;
@@ -112,6 +124,7 @@ export async function loadServiceCalls(db: SupabaseClient, ids: string[]): Promi
       printedAt: text(state.get(String(s.id))?.os_printed_at), printSentAt: text(state.get(String(s.id))?.os_print_sent_at),
     };
   });
+  await Promise.all(sheets.map(async s => { s.qr = await installQrImage(db, { p_service_id: s.serviceId }); }));
   // Mantém a ordem pedida na tela (a consulta não garante).
   return sheets.sort((a, b) => ids.indexOf(a.serviceId) - ids.indexOf(b.serviceId));
 }

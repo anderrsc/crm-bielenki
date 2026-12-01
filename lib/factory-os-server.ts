@@ -32,27 +32,33 @@ export async function loadQrState(token: string): Promise<{ state: (FactoryState
 
 /** Avisa no WhatsApp os números escolhidos. O aviso dentro do sistema já foi gravado pelo banco. */
 export async function alertFactoryIssue(state: FactoryState & { company_id: string }, issue: { worker: string; kind: string; description: string; photos: number }) {
+  await sendOsAlert(state.company_id, issueLines("na produção", state.order.number, state.client.name, issue), `/ordens-servico/fabrica/${state.order.id}`);
+}
+
+export const issueLines = (where: string, number: string, client: string, issue: { worker: string; kind: string; description: string; photos: number }) => [
+  `⚠️ Problema ${where} — ${number}`,
+  `Cliente: ${client}`,
+  `${ISSUE_KINDS[issue.kind] ?? issue.kind}, avisado por ${issue.worker}`,
+  issue.description ? `“${issue.description}”` : "",
+  issue.photos ? `Fotos: ${issue.photos}` : "",
+];
+
+/** Manda o aviso, pelo número da empresa, para os contatos cadastrados nos avisos da OS. */
+export async function sendOsAlert(companyId: string, lines: string[], path: string) {
   const db = factoryAdmin();
   if (!db) return;
-  const { data: phones } = await db.from("os_alert_phones").select("phone").eq("company_id", state.company_id).eq("active", true);
+  const { data: phones } = await db.from("os_alert_phones").select("phone").eq("company_id", companyId).eq("active", true);
   if (!phones?.length) return;
   const [{ data: cfg }, { data: company }, channel] = await Promise.all([
-    db.from("ai_agent_config").select("*").eq("company_id", state.company_id).maybeSingle(),
-    db.from("companies").select("whatsapp_phone_number_id").eq("id", state.company_id).maybeSingle(),
-    defaultChannel(db, state.company_id).catch(() => null),
+    db.from("ai_agent_config").select("*").eq("company_id", companyId).maybeSingle(),
+    db.from("companies").select("whatsapp_phone_number_id").eq("id", companyId).maybeSingle(),
+    defaultChannel(db, companyId).catch(() => null),
   ]);
   const credentials = channelCredentials(cfg, channel, { companyPhoneNumberId: company?.whatsapp_phone_number_id });
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
-  const body = [
-    `⚠️ Problema na produção — ${state.order.number}`,
-    `Cliente: ${state.client.name}`,
-    `${ISSUE_KINDS[issue.kind] ?? issue.kind}, avisado por ${issue.worker}`,
-    issue.description ? `“${issue.description}”` : "",
-    issue.photos ? `Fotos: ${issue.photos}` : "",
-    site ? `${site}/ordens-servico/fabrica/${state.order.id}` : "",
-  ].filter(Boolean).join("\n");
+  const body = [...lines, site ? `${site}${path}` : ""].filter(Boolean).join("\n");
   for (const { phone } of phones) {
     try { await sendWhatsAppText(credentials, String(phone), body); }
-    catch (error) { console.error("Aviso de problema na produção não enviado:", error instanceof Error ? error.message : error); }
+    catch (error) { console.error("Aviso da OS não enviado:", error instanceof Error ? error.message : error); }
   }
 }

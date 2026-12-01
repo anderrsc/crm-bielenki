@@ -7,6 +7,8 @@ import { friendlyError } from "@/lib/friendly-error";
 import { SubmitButton } from "@/components/submit-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ServiceFields } from "@/components/service-fields";
+import { InstallOffice } from "@/components/install-office";
+import { loadInstallOffice } from "@/lib/install-office";
 import { SERVICE_CLASSIFICATIONS, SERVICE_KINDS, SERVICE_MANUAL_STATUS, SERVICE_PRIORITY, SERVICE_STATUS, isMaintenance, mapsLink, serviceOpen } from "@/lib/service-orders";
 import { addServicePhotos, completeService, removeServicePhoto, scheduleService, setServiceStatus, updateService } from "@/app/(crm)/service-actions";
 
@@ -41,6 +43,7 @@ export default async function ServiceDetailPage({ params, searchParams }: { para
   const peopleList = (people.data ?? []) as { id: string; full_name: string }[];
   const hidden = <input type="hidden" name="service_id" value={id} />;
   const photoList = (photos.data ?? []) as { id: string; moment: string; original_name: string }[];
+  const field = await loadInstallOffice(db, { serviceId: id });
   const history = (logs.data ?? []) as unknown as { action: string; created_at: string; new_data: Record<string, unknown> | null; profile: { full_name?: string } | null }[];
 
   return <div className="mx-auto max-w-4xl space-y-5">
@@ -113,6 +116,8 @@ export default async function ServiceDetailPage({ params, searchParams }: { para
         </form>
       </details>
     </section>}
+
+    {field && <InstallOffice data={field} back={`/servicos/${id}`} />}
 
     <section id="fotos" className="card scroll-mt-28 space-y-4 p-5 sm:p-7">
       <h2 className="text-xl font-semibold">Fotos <span className="rounded-full bg-sand px-2 py-0.5 text-xs">{photoList.length}</span></h2>

@@ -8,6 +8,8 @@ import { factoryQrUrl } from "@/lib/factory-os-link";
 import { OrderOperationCard } from "@/components/order-operation-card";
 import { SubmitButton } from "@/components/submit-button";
 import { FactorySheetForm } from "@/components/factory-sheet-form";
+import { InstallOffice } from "@/components/install-office";
+import { loadInstallOffice } from "@/lib/install-office";
 import { changeQrLink, releaseFactoryPhase, resolveFactoryIssue } from "@/app/(crm)/factory-os-actions";
 import { EVENT_LABELS, ISSUE_KINDS, brDate, phaseName, type FactoryState } from "@/lib/factory-os";
 
@@ -29,6 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     db.from("factory_events").select("id,phase,step,worker_name,created_at").eq("order_id", id).order("created_at", { ascending: false }).limit(40),
     loadOrderOperation(db, id).catch(() => null),
   ]);
+  const install = await loadInstallOffice(db, { orderId: id, saleId: state.order.sale_id });
   const photoPaths = state.issues.flatMap(i => i.photos);
   const signed = photoPaths.length ? (await db.storage.from("factory-photos").createSignedUrls(photoPaths, 1800)).data ?? [] : [];
   const photoUrl = new Map(signed.map(s => [s.path, s.signedUrl]));
@@ -78,7 +81,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>)}
     </section>
 
-    <section className="card p-5"><h2 className="font-semibold">QR code desta OS</h2>
+    <section className="card p-5"><h2 className="font-semibold">QR code da fábrica</h2>
       {url && qrImage ? <div className="mt-2 flex flex-wrap items-center gap-4"><img src={qrImage} alt="QR code da OS da fábrica" width={140} height={140} /><div className="min-w-0 flex-1 text-sm"><a href={url} target="_blank" rel="noreferrer" className="break-all font-semibold underline">{url}</a><p className="mt-1 text-ink/60">Abre sem login. Expira 7 dias depois da instalação concluída.</p></div></div>
         : <p className="mt-2 text-sm text-ink/60">Sem link ativo. Ele é criado ao imprimir a OS.</p>}
       {canUpdate.data === true && <div className="mt-3 flex flex-wrap gap-2">
@@ -87,7 +90,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>}
     </section>
 
-    <section className="card p-5"><h2 className="font-semibold">Histórico</h2>
+    {install && <InstallOffice data={install} back={here} />}
+
+    <section className="card p-5"><h2 className="font-semibold">Histórico da fábrica</h2>
       <ul className="mt-2 divide-y divide-sand text-sm">{(events.data ?? []).map(e => <li key={e.id} className="py-2">{when(e.created_at)} · {EVENT_LABELS[e.step] ?? e.step}{split ? ` (fase ${e.phase})` : ""}{e.worker_name ? ` · ${e.worker_name}` : ""}</li>)}
         {!events.data?.length && <li className="py-2 text-ink/60">Nada registrado ainda.</li>}</ul>
     </section>

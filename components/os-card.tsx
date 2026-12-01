@@ -68,11 +68,23 @@ export function OsCard({ data, via }: { data: Data; via?: number }) {
       <div><p className="os-label">Fechado em</p><p className="os-strong">{br(data.closedAt)}</p></div>
       <div className="os-deadline"><p className="os-label">Prazo máx. instalação</p><p className="os-strong">{data.deadlineDate ? br(data.deadlineDate) : (data.deadlineText || "A combinar")}</p>{data.deadlineDate && data.deadlineText && <small>({data.deadlineText})</small>}</div>
     </section>
-    <section className="os-block os-obs"><p className="os-label">Observações</p><div className="os-line" /><div className="os-line" /></section>
-    <footer className="os-sign">
-      <div><div className="os-line" /><small>Instalado em ___/___/______</small></div>
-      <div><div className="os-line" /><small>Assinatura do cliente</small></div>
-    </footer>
+    {data.factory?.pickup ? <>
+      <section className="os-block os-pickup"><p className="os-label">Checklist de retirada</p>
+        <p>☐ Corte autorizado (escritório)</p><p>☐ Pronto na fábrica</p><p>☐ Pagamento conferido (escritório)</p></section>
+      <footer className="os-sign">
+        <div><div className="os-line" /><small>Retirado por</small></div>
+        <div><div className="os-line" /><small>Data ___/___/______</small></div>
+      </footer>
+    </> : <>
+      <div className="os-scan">
+        {data.factory?.installQr && <figure><img src={data.factory.installQr} alt="QR code da instalação" /><figcaption>Escaneie na instalação</figcaption></figure>}
+        <section className="os-block os-obs"><p className="os-label">Observações</p><div className="os-line" /><div className="os-line" /></section>
+      </div>
+      <footer className="os-sign">
+        <div><div className="os-line" /><small>Instalado em ___/___/______</small></div>
+        <div><div className="os-line" /><small>Assinatura do cliente</small></div>
+      </footer>
+    </>}
   </article>;
 }
 
@@ -107,7 +119,10 @@ export function ServiceCallCard({ data }: { data: ServiceCall }) {
       <div><p className="os-label">Aberto em</p><p className="os-strong">{br(data.openedAt)}</p></div>
       <div className="os-deadline"><p className="os-label">{data.scheduledAt ? "Visita" : "Previsto"}</p><p className="os-strong">{data.scheduledAt ? visit(data.scheduledAt) : br(data.expectedDate) || "___/___/______"}</p></div>
     </section>
-    <section className="os-block os-obs"><p className="os-label">O que foi feito</p><div className="os-line" /><div className="os-line" /></section>
+    <div className="os-scan">
+      {data.qr && <figure><img src={data.qr} alt="QR code do serviço" /><figcaption>Escaneie no local</figcaption></figure>}
+      <section className="os-block os-obs"><p className="os-label">O que foi feito</p><div className="os-line" /><div className="os-line" /></section>
+    </div>
     <footer className="os-sign">
       <div><div className="os-line" /><small>Executado em ___/___/______</small></div>
       <div><div className="os-line" /><small>Assinatura do cliente</small></div>
@@ -209,6 +224,12 @@ export const OS_CSS = `
 .os-qr{display:flex;gap:3mm;align-items:center}
 .os-qr img,.os-qr-empty{width:29mm;height:29mm;flex:0 0 29mm}
 .os-qr-empty{display:flex;align-items:center;justify-content:center;border:.3mm dashed #999;color:#777;font-size:7pt}
+.os-scan{display:flex;gap:3mm;align-items:flex-end}
+.os-scan figure{margin:0;flex:0 0 24mm;text-align:center}
+.os-scan figure img{width:24mm;height:24mm;display:block}
+.os-scan figcaption{font-size:6.4pt;font-weight:700}
+.os-scan>section{flex:1;min-width:0}
+.os-pickup p{padding:.4mm 0;font-weight:700}
 .os-qr p{font-size:7.4pt}
 .os-qr .os-strong{font-size:8.6pt;margin-bottom:1mm}
 @media print{
