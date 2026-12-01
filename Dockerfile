@@ -1,4 +1,4 @@
-# CRM Bielenki na VPS/Railway (Next.js em servidor Node comum, ligado o tempo todo).
+# CRM Bielenki na Railway (Next.js em servidor Node comum, ligado o tempo todo).
 FROM node:22-bookworm-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
@@ -22,8 +22,6 @@ ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
-# Só o que o servidor usa (testes, tipos e ferramentas de build ficam fora da imagem).
-RUN npm prune --omit=dev --no-audit --no-fund
 
 FROM base AS run
 ENV NODE_ENV=production \
@@ -35,12 +33,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 ARG DEPLOY_ID
 ENV DEPLOY_ID=$DEPLOY_ID
-COPY --from=build --chown=node:node /app/package.json ./package.json
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/.next ./.next
-COPY --from=build --chown=node:node /app/public ./public
-COPY --from=build --chown=node:node /app/next.config.ts ./next.config.ts
-# Servidor e Chromium sem root.
-USER node
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/.next ./.next
+COPY --from=build /app/public ./public
+COPY --from=build /app/next.config.ts ./next.config.ts
 EXPOSE 3000
 CMD ["sh", "-c", "exec node_modules/.bin/next start -H 0.0.0.0 -p ${PORT:-3000}"]
