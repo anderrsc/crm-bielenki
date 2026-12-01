@@ -1,7 +1,8 @@
 name: VPS (diagnóstico e manutenção)
 
 # Ações prontas na VPS da HospedeAqui (178.92.204.54), sem precisar de SSH no computador.
-# Usa a senha do root guardada no secret VPS_ROOT_PASSWORD. Só quem tem acesso ao repositório dispara.
+# Entra com a chave do secret VPS_SSH_KEY (ou, se não houver, a senha de VPS_ROOT_PASSWORD).
+# Só quem tem acesso ao repositório dispara.
 on:
   workflow_dispatch:
     inputs:
@@ -33,9 +34,10 @@ jobs:
       - name: Executar na VPS
         env:
           SSHPASS: ${{ secrets.VPS_ROOT_PASSWORD }}
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           ACAO: ${{ inputs.acao }}
         run: |
-          if [ -z "$SSHPASS" ]; then echo "Secret VPS_ROOT_PASSWORD não configurado"; exit 1; fi
+          if [ -z "$SSH_KEY" ] && [ -z "$SSHPASS" ]; then echo "Configure o secret VPS_SSH_KEY"; exit 1; fi
           case "$ACAO" in
             diagnostico) CMD='cd /opt/crm-bielenki; echo "== servidor"; uptime; free -m; df -h / | tail -1;
               echo "== containers"; docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}";
@@ -48,4 +50,9 @@ jobs:
             reiniciar-crm) CMD='cd /opt/crm-bielenki && docker compose restart crm';;
             *) echo "Ação desconhecida"; exit 1;;
           esac
-          sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 root@178.92.204.54 "$CMD"
+          if [ -n "$SSH_KEY" ]; then
+            install -m 600 /dev/null ~/vps_key && printf '%s\n' "$SSH_KEY" > ~/vps_key
+            ssh -i ~/vps_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 root@178.92.204.54 "$CMD"
+          else
+            sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 root@178.92.204.54 "$CMD"
+          fi
