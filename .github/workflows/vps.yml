@@ -1,0 +1,58 @@
+name: VPS (diagnóstico e manutenção)
+
+# Ações prontas na VPS da HospedeAqui (178.92.204.54), sem precisar de SSH no computador.
+# Entra com a chave do secret VPS_SSH_KEY (ou, se não houver, a senha de VPS_ROOT_PASSWORD).
+# Só quem tem acesso ao repositório dispara.
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: "O que fazer"
+        required: true
+        default: diagnostico
+        type: choice
+        options:
+          - diagnostico
+          - publicar
+          - copiar-arquivos-de-deploy
+          - reiniciar-crm
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps
+  cancel-in-progress: false
+
+jobs:
+  vps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Instalar sshpass
+        run: sudo apt-get install -y -qq sshpass >/dev/null
+      - name: Executar na VPS
+        env:
+          SSHPASS: ${{ secrets.VPS_ROOT_PASSWORD }}
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          ACAO: ${{ inputs.acao }}
+        run: |
+          if [ -z "$SSH_KEY" ] && [ -z "$SSHPASS" ]; then echo "Configure o secret VPS_SSH_KEY"; exit 1; fi
+          case "$ACAO" in
+            diagnostico) CMD='cd /opt/crm-bielenki; echo "== servidor"; uptime; free -m; df -h / | tail -1;
+              echo "== containers"; docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}";
+              echo "== saúde do CRM"; docker inspect -f "{{.State.Health.Status}} reinícios={{.RestartCount}}" crm-bielenki;
+              echo "== versão publicada"; cat .publicado 2>/dev/null; cat .falhou 2>/dev/null && echo "(versão acima falhou)";
+              echo "== atualizações (últimas)"; journalctl -u crm-atualizar --since "-24h" --no-pager | tail -40;
+              echo "== log do CRM"; docker logs --tail 60 crm-bielenki 2>&1';;
+            publicar) CMD='/opt/crm-bielenki/atualizar.sh --forcar';;
+            copiar-arquivos-de-deploy) CMD='cd /opt/crm-bielenki && cp app/deploy/vps/atualizar.sh app/deploy/vps/docker-compose.yml . && chmod +x atualizar.sh && docker compose up -d crm';;
+            reiniciar-crm) CMD='cd /opt/crm-bielenki && docker compose restart crm';;
+            *) echo "Ação desconhecida"; exit 1;;
+          esac
+          if [ -n "$SSH_KEY" ]; then
+            install -m 600 /dev/null ~/vps_key && printf '%s\n' "$SSH_KEY" > ~/vps_key
+            ssh -i ~/vps_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 root@178.92.204.54 "$CMD"
+          else
+            sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 root@178.92.204.54 "$CMD"
+          fi

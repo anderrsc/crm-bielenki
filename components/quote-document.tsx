@@ -470,6 +470,8 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
               <span className="quote-client-val">{client.whatsapp || client.phone ? formatBrPhone(String(client.whatsapp || client.phone)) : "—"}</span>
               <span className="quote-client-lbl">ENDEREÇO:</span>
               <span className="quote-client-val">{String(client.address || "—")}</span>
+              <span className="quote-client-lbl">BAIRRO:</span>
+              <span className="quote-client-val">{String(client.neighborhood || "—")}</span>
               <span className="quote-client-lbl">CIDADE/UF:</span>
               <span className="quote-client-val">
                 {[brCity(client.city as string | null), client.state || (brCity(client.city as string | null) === "Jaraguá do Sul" ? "SC" : "")].filter(Boolean).join(" - ") || "—"}
