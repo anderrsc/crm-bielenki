@@ -85,7 +85,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   return <div className="mx-auto max-w-5xl space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="detail-kind">Operação</p><h1 className="text-2xl font-semibold">Ordens de serviço</h1>
-        <p className="mt-1 text-sm text-ink/60">Todo pedido fechado e toda manutenção aberta entram na fila. Marque até 4 e imprima numa folha A4.</p></div>
+        <p className="mt-1 text-sm text-ink/60">Todo pedido fechado sai com duas ordens (fábrica e instalação); manutenção sai com uma. Cabem 4 por folha A4.</p></div>
+      <Link href="/ordens-servico/fabrica" className="button-ghost">Painel da fábrica</Link>
     </header>
     <nav className="flex flex-wrap gap-2" aria-label="Filtro">
       {Object.entries(FILTERS).map(([k, label]) => <Link key={k} href={`/ordens-servico?filtro=${k}${term ? `&q=${encodeURIComponent(term)}` : ""}`} className={k === filtro ? "button" : "button-ghost"}>{label}</Link>)}

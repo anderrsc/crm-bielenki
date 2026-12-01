@@ -7,6 +7,8 @@ export async function middleware(request: NextRequest) {
   if (["/api/whatsapp/webhook", "/api/internal/operations", "/api/internal/recibos", "/crm-sw.js", "/manifest.webmanifest"].includes(request.nextUrl.pathname)) return;
   // O PC da empresa avisa o endereço do túnel; a rota valida o segredo.
   if (request.nextUrl.pathname === "/api/whatsapp/evolution-url") return;
+  // OS por QR code: sem login. O link secreto é conferido no banco a cada leitura e ação.
+  if (request.nextUrl.pathname.startsWith("/q/")) return;
   // Fotos/audios do chat: a rota confere o login sozinha (evita conferir duas vezes por arquivo).
   if (request.nextUrl.pathname.startsWith("/api/whatsapp/media/")) return;
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
