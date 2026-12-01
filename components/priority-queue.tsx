@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, ClipboardList, Factory, FileText, MessageCircle, Printer, Ruler, Wrench } from "lucide-react";
 import { getRequestClient } from "@/lib/supabase/server";
 import { waitingLabel, waitingSince } from "@/lib/inbox-waiting";
+import { phaseOf } from "@/lib/production-phase";
 import { cn } from "@/lib/utils";
 
 type Item = { key: string; icon: typeof MessageCircle; title: string; detail: string; href: string; urgent?: boolean; n: number; short: string };
@@ -24,9 +25,11 @@ export async function PriorityQueue() {
     db.from("quotes").select("id", { count: "exact", head: true }).eq("status", "enviado").is("sale_id", null).lte("sent_at", threeDays),
     db.from("measurements").select("id", { count: "exact", head: true }).is("completed_at", null).not("status", "in", "(concluida,cancelada)").gte("scheduled_at", dayStart).lte("scheduled_at", dayEnd),
     db.from("installations").select("id", { count: "exact", head: true }).is("completed_at", null).not("status", "in", "(concluida,cancelada)").gte("scheduled_at", dayStart).lte("scheduled_at", dayEnd),
-    db.from("production_orders").select("id", { count: "exact", head: true }).eq("status", "aguardando_material"),
-    db.from("orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("os_queued_at", "is", null).is("os_printed_at", null).is("os_print_sent_at", null),
-    db.from("orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("os_print_sent_at", "is", null).is("os_printed_at", null),
+    // Mesma consulta do quadro de /producao, para o painel contar o que a coluna mostra.
+    db.from("production_orders").select("flow_type,current_step,status,order:orders(op_stage)").neq("status", "cancelado").order("created_at", { ascending: false }).limit(150),
+    // Pedidos de venda cancelada não aparecem na lista de OS, então também não são contados.
+    db.from("orders").select("id,sale:sales!inner(operational_status)", { count: "exact", head: true }).neq("sale.operational_status", "cancelado").is("os_removed_at", null).not("os_queued_at", "is", null).is("os_printed_at", null).is("os_print_sent_at", null),
+    db.from("orders").select("id,sale:sales!inner(operational_status)", { count: "exact", head: true }).neq("sale.operational_status", "cancelado").is("os_removed_at", null).not("os_print_sent_at", "is", null).is("os_printed_at", null),
     db.from("service_orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("status", "in", "(concluido,cancelado)").is("os_printed_at", null).is("os_print_sent_at", null),
     db.from("service_orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("status", "in", "(concluido,cancelado)").not("os_print_sent_at", "is", null).is("os_printed_at", null),
   ]);
@@ -46,7 +49,8 @@ export async function PriorityQueue() {
 
   if (!measurements.error && (measurements.count ?? 0) > 0) items.push({ key: "hoje-med", icon: Ruler, n: measurements.count ?? 0, short: "Medições hoje", title: `${measurements.count} medição(ões) marcada(s) para hoje`, detail: "Confira endereço e horário antes de sair", href: "/medicoes" });
   if (!installs.error && (installs.count ?? 0) > 0) items.push({ key: "hoje-inst", icon: Wrench, n: installs.count ?? 0, short: "Instalações hoje", title: `${installs.count} instalação(ões) marcada(s) para hoje`, detail: "Veja checklist, fotos e endereço", href: "/instalacoes" });
-  if (!production.error && (production.count ?? 0) > 0) items.push({ key: "prod", icon: Factory, n: production.count ?? 0, short: "Falta material", title: `${production.count} ordem(ns) de produção aguardando material`, detail: "Receber o material libera o corte", href: "/producao" });
+  const waitingCut = ((production.data ?? []) as unknown as Parameters<typeof phaseOf>[0][]).filter((o) => phaseOf(o) === "medidas").length;
+  if (waitingCut > 0) items.push({ key: "prod", icon: Factory, n: waitingCut, short: "Medidas ou corte", title: `${waitingCut} ordem(ns) de produção aguardando medidas ou corte`, detail: "Confirme as medidas e libere para corte", href: "/producao" });
   if (toConfirm > 0) items.push({ key: "os-conf", icon: Printer, n: toConfirm, short: "Confirmar impressão", title: `${toConfirm} ordem(ns) de serviço sem confirmar a impressão`, detail: "Confira se saíram da impressora e confirme", href: "/ordens-servico", urgent: true });
   if (toPrint > 0) items.push({ key: "os", icon: Printer, n: toPrint, short: "OS para imprimir", title: `${toPrint} ordem(ns) de serviço para imprimir`, detail: toPrint >= 4 ? "Já dá uma folha A4 completa (4 por folha)" : "Imprima 4 por folha A4", href: "/ordens-servico" });
   // Contas vencidas já aparecem nos avisos logo acima do painel: não repetir aqui.

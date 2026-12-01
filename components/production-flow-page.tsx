@@ -11,28 +11,7 @@ import { OP_STAGE_LABEL } from "@/components/order-operation-card";
 import { ProductionStepPhotos } from "@/components/production-step-photos";
 import { loadProductionStepPhotos } from "@/lib/production-photos";
 import { NOBODY, isLate, matchesProduction, type ProductionItem } from "@/lib/service-board";
-
-const STEPS_CALHAS = [
-  "Medição",
-  "Corte",
-  "Dobra",
-  "Pintura",
-  "Agendamento",
-  "Instalação",
-  "Pós-venda",
-];
-
-const STEPS_ESQUADRIAS = [
-  "Medição",
-  "Projeto",
-  "Corte",
-  "Usinagem",
-  "Montagem",
-  "Solda",
-  "Acabamento",
-  "Pintura",
-  "Controle de Qualidade",
-];
+import { phaseOf, stepList } from "@/lib/production-phase";
 
 // Fases do pos-pedido, na ordem em que o trabalho anda.
 const PHASES = [
@@ -44,20 +23,6 @@ const PHASES = [
   { key: "posvenda", title: "Pós-venda", hint: "Instalado: conferir satisfação e pendências" },
   { key: "concluido", title: "Concluídos", hint: "Toque para ver" },
 ] as const;
-
-function phaseOf(o: { flow_type: string; current_step: number; status: string; order?: { op_stage?: string | null } | null }) {
-  const total = o.flow_type === "esquadrias" ? STEPS_ESQUADRIAS.length : STEPS_CALHAS.length;
-  if (o.current_step > total || o.status === "finalizado") return "concluido";
-  // Pedido novo ainda sem liberacao para corte: a producao espera.
-  if (o.order?.op_stage && o.order.op_stage !== "liberado_corte") return "medidas";
-  if (o.current_step === 1 && o.status === "aguardando_material") return "novo";
-  if (o.flow_type === "esquadrias") return "fabricacao";
-  return o.current_step <= 4 ? "fabricacao" : o.current_step === 5 ? "agendar" : o.current_step === 6 ? "instalar" : "posvenda";
-}
-
-function stepList(flowType: string) {
-  return flowType === "esquadrias" ? STEPS_ESQUADRIAS : STEPS_CALHAS;
-}
 
 type Order = {
   id: string;
@@ -143,8 +108,11 @@ export async function ProductionFlowPage({
     const profiles = profilesRes.data ?? [];
     const steps = stepList(order.flow_type);
     const isFinished = order.current_step > steps.length;
+    // Pedido finalizado encerra a producao onde ela estava; reabrir uma etapa do pedido devolve a ordem.
+    const closedWithOrder = !isFinished && order.status === "finalizado";
+    const open = !isFinished && !closedWithOrder;
     // Pedido novo ainda sem liberacao para corte: a producao espera a etapa de medidas.
-    const waitingCut = !isFinished && !!order.order?.op_stage && order.order.op_stage !== "liberado_corte";
+    const waitingCut = open && !!order.order?.op_stage && order.order.op_stage !== "liberado_corte";
 
     return (
       <div className="mx-auto max-w-4xl">
@@ -182,12 +150,12 @@ export async function ProductionFlowPage({
             </div>
             <span
               className={`rounded-xl px-3 py-1 text-xs font-semibold ${
-                isFinished
+                !open
                   ? "bg-emerald-50 text-emerald-700"
                   : "bg-amber-50 text-amber-700"
               }`}
             >
-              {isFinished ? "Concluído" : `Etapa ${order.current_step}/${steps.length}`}
+              {isFinished ? "Concluído" : closedWithOrder ? "Encerrada com o pedido" : `Etapa ${order.current_step}/${steps.length}`}
             </span>
           </div>
         </div>
@@ -202,7 +170,7 @@ export async function ProductionFlowPage({
               const stepNum = i + 1;
               const log = logs.find((l) => l.step_number === stepNum);
               const isDone = stepNum < order.current_step || isFinished;
-              const isCurrent = stepNum === order.current_step && !isFinished;
+              const isCurrent = stepNum === order.current_step && open;
 
               return (
                 <div
@@ -258,7 +226,7 @@ export async function ProductionFlowPage({
             {order.order?.sale_id && <Link href={`/vendas/${order.order.sale_id}#etapa-operacional`} className="button mt-4 inline-flex">Resolver etapa do pedido</Link>}
           </div>
         )}
-        {!isFinished && !waitingCut && (
+        {open && !waitingCut && (
           <div className="card p-6">
             <h2 className="mb-4 font-semibold">
               Concluir etapa {order.current_step}: {steps[order.current_step - 1]}
@@ -293,7 +261,7 @@ export async function ProductionFlowPage({
             </form>
           </div>
         )}
-        {order.current_step > 1 && order.status !== "cancelado" && (
+        {order.current_step > 1 && order.status !== "cancelado" && !closedWithOrder && (
           <details className="card p-5">
             <summary className="cursor-pointer text-sm font-semibold text-ink/70">Concluiu etapa por engano? Voltar para a etapa {order.current_step - 1}: {steps[order.current_step - 2]}</summary>
             <form action={productionStepBack} className="mt-3 flex flex-wrap items-end gap-2">
@@ -302,6 +270,13 @@ export async function ProductionFlowPage({
               <ConfirmButton formAction={productionStepBack} className="button-ghost border border-sand" message={`Voltar a produção para a etapa ${order.current_step - 1}?`}>Voltar etapa</ConfirmButton>
             </form>
           </details>
+        )}
+        {closedWithOrder && (
+          <div className="card border-emerald-200 bg-emerald-50 p-6 text-center">
+            <p className="text-lg font-semibold text-emerald-700">✓ Produção encerrada junto com o pedido</p>
+            <p className="mt-1 text-sm text-emerald-800">Para reabrir, reabra uma etapa do checklist do pedido.</p>
+            {order.order?.sale_id && <Link href={`/vendas/${order.order.sale_id}`} className="button mt-4 inline-flex">Abrir o pedido</Link>}
+          </div>
         )}
         {isFinished && (
           <div className="card border-emerald-200 bg-emerald-50 p-6 text-center">
@@ -450,12 +425,12 @@ export async function ProductionFlowPage({
 
 function ProductionCard({ order, people, overdue, waiting }: { order: Order; people: string[]; overdue: boolean; waiting: boolean }) {
   const steps = stepList(order.flow_type);
-  const finished = order.current_step > steps.length;
+  const finished = phaseOf(order) === "concluido";
   const stepName = finished ? "Concluído" : steps[order.current_step - 1];
   const pct = finished ? 100 : Math.round(((order.current_step - 1) / steps.length) * 100);
   const client = order.order?.client;
   const place = [client?.neighborhood, client?.city].filter(Boolean).join(" · ");
-  const installing = order.flow_type !== "esquadrias" && order.current_step === 6;
+  const installing = !finished && order.flow_type !== "esquadrias" && order.current_step === 6;
   return (
     <article className={`rounded-xl border bg-surface p-3 shadow-sm ${overdue ? "border-red-400" : ""}`}>
       <div className="flex items-start justify-between gap-2">
