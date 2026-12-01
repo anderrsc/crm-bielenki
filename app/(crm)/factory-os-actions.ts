@@ -15,7 +15,7 @@ const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim()
 
 function back(form: FormData) {
   const url = safeBack(form.get("_back"), "/ordens-servico/fabrica");
-  return /^\/(ordens-servico|configuracoes)(\/|$|\?)/.test(url) ? url : "/ordens-servico/fabrica";
+  return /^\/(ordens-servico|configuracoes|servicos)(\/|$|\?)/.test(url) ? url : "/ordens-servico/fabrica";
 }
 function done(url: string, error: { message: string; code?: string } | null, ok: string): never {
   if (error) redirect(`${q(url)}erro=${encodeURIComponent(error.code === "23505" ? "Já está cadastrado." : friendlyError(error.message) ?? "Não foi possível concluir.")}`);
@@ -73,6 +73,41 @@ export async function changeQrLink(form: FormData) {
   const db = await createClient();
   const { error } = cancel ? await db.rpc("os_qr_revoke", { p_order_id: order }) : await db.rpc("os_qr_link", { p_order_id: order, p_renew: true });
   done(back(form), error, cancel ? "Link cancelado: o QR já impresso não abre mais." : "Novo link criado. Imprima a OS de novo.");
+}
+
+// ───── Instalação, retirada e manutenção ─────
+export async function setOsPriority(form: FormData) {
+  const order = orderId(form);
+  const db = await createClient();
+  const { error } = await db.rpc("set_os_priority", { p_order_id: order, p_priority: text(form, "priority") });
+  done(back(form), error, "Prioridade salva.");
+}
+
+export async function handoverPickup(form: FormData) {
+  const order = orderId(form);
+  const db = await createClient();
+  const { error } = await db.rpc("os_pickup_handover", { p_order_id: order, p_received_by: text(form, "received_by"), p_note: text(form, "note") || null });
+  done(back(form), error, "Retirada registrada.");
+}
+
+export async function changeInstallLink(form: FormData) {
+  const order = uuid.safeParse(text(form, "order_id")).data ?? null, service = uuid.safeParse(text(form, "service_id")).data ?? null;
+  if (!order === !service) redirect(`${q(back(form))}erro=Registro+inválido`);
+  const db = await createClient();
+  // Cancelar = gerar um link novo e já marcar como cancelado: o antigo para de abrir e nenhum fica ativo.
+  if (form.get("cancel") === "1") {
+    const { error } = await db.rpc("os_install_revoke", { p_order_id: order, p_service_id: service });
+    done(back(form), error, "Link cancelado: o QR já impresso não abre mais.");
+  }
+  const { error } = await db.rpc("os_install_link", { p_order_id: order, p_service_id: service, p_renew: true });
+  done(back(form), error, "Novo link criado. Imprima a OS de novo.");
+}
+
+export async function removeOsMedia(form: FormData) {
+  const db = await createClient();
+  const { data, error } = await db.from("os_media").delete().eq("id", text(form, "media_id")).select("file_path");
+  if (data?.length) await db.storage.from("os-media").remove(data.map(m => m.file_path as string));
+  done(back(form), error ?? (data?.length ? null : { message: "permission denied" }), "Arquivo removido.");
 }
 
 // ───── Cadastros (funcionários, cores e quem recebe os avisos). O banco só deixa administrador e gerente. ─────

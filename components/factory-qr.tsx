@@ -11,7 +11,7 @@ const NAME_KEY = "os_nome";
 const offline = "Sem internet. Confira o sinal e toque de novo.";
 
 /** Nome de quem está usando este celular (fica salvo no aparelho). */
-function NamePicker({ workers, name, onPick }: { workers: string[]; name: string; onPick: (n: string) => void }) {
+export function NamePicker({ workers, name, onPick }: { workers: string[]; name: string; onPick: (n: string) => void }) {
   const [open, setOpen] = useState(false);
   const [other, setOther] = useState("");
   if (name && !open) return <div className="card flex items-center justify-between gap-3 p-4">
@@ -29,11 +29,11 @@ function NamePicker({ workers, name, onPick }: { workers: string[]; name: string
   </section>;
 }
 
-function Info({ label, value }: { label: string; value: string }) {
+export function Info({ label, value }: { label: string; value: string }) {
   return <div><dt className="text-xs font-semibold text-ink/50">{label}</dt><dd className="font-semibold">{value}</dd></div>;
 }
 
-function Step({ title, done, by, locked, children }: { title: string; done: boolean; by?: string | null; locked?: string; children?: React.ReactNode }) {
+export function Step({ title, done, by, locked, children }: { title: string; done: boolean; by?: string | null; locked?: string; children?: React.ReactNode }) {
   return <section className={`card p-4 ${done ? "border-emerald-200 bg-emerald-50/50" : ""}`}>
     <h3 className="flex items-center gap-2 font-semibold">
       <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${done ? "bg-emerald-600 text-white" : "bg-cream text-ink/40"}`}>{done ? <Check size={16} /> : locked ? <Lock size={14} /> : "•"}</span>
@@ -45,7 +45,7 @@ function Step({ title, done, by, locked, children }: { title: string; done: bool
   </section>;
 }
 
-function CheckForm({ lines, label, disabled, onSend }: { lines: { key: string; label: string; value: string }[]; label: string; disabled: boolean; onSend: (keys: string[]) => void }) {
+export function CheckForm({ lines, label, disabled, onSend }: { lines: { key: string; label: string; value: string }[]; label: string; disabled: boolean; onSend: (keys: string[]) => void }) {
   const [marked, setMarked] = useState<Record<string, boolean>>({});
   const all = lines.every(l => marked[l.key]);
   return <div className="space-y-2">
