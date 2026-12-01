@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SERVICE_KINDS, SERVICE_PRIORITY } from "@/lib/service-orders";
-import { money } from "@/lib/utils";
+import QRCode from "qrcode";
+import { factoryQrUrl } from "@/lib/factory-os-link";
+import { conductorText, paintText, type FactoryState } from "@/lib/factory-os";
 
 /** Ordem de serviço: cópia resumida do pedido para a equipe (1/4 de A4). */
 export type ServiceOrderSheet = {
@@ -26,7 +28,36 @@ export type ServiceOrderSheet = {
   queuedAt: string | null;
   printedAt: string | null;
   printSentAt: string | null;
+  factory?: FactoryPrint | null;
 };
+
+/** Resumo da OS da fábrica para o papel (sem valores). */
+export type FactoryPrint = {
+  qr: string | null; pickup: boolean; paint: string; support: string | null; screws: string | null;
+  headcaps: string | null; extras: string; missing: string[];
+  items: ServiceOrderSheet["items"];
+};
+
+/** Sem a atualização do banco (ou sem permissão) devolve null e a OS imprime como antes. */
+async function loadFactoryPrint(db: SupabaseClient, orderId: string): Promise<FactoryPrint | null> {
+  const { data, error } = await db.rpc("factory_order_state", { p_order_id: orderId });
+  const state = data as FactoryState | null;
+  if (error || !state?.sheet) return null;
+  const link = await db.rpc("os_qr_link", { p_order_id: orderId });
+  const url = link.error || !link.data ? null : factoryQrUrl(String(link.data));
+  const { sheet } = state;
+  const split = sheet.split_phases;
+  return {
+    qr: url ? await QRCode.toDataURL(url, { margin: 0, width: 400, errorCorrectionLevel: "M" }) : null,
+    pickup: sheet.pickup,
+    paint: paintText(sheet, state.phases.some(p => p.needs_paint)),
+    support: state.has_beiral ? sheet.support_type ?? "________" : null,
+    screws: sheet.screws, headcaps: sheet.headcaps,
+    extras: [sheet.chimney && `Chaminé: ${sheet.chimney}`, sheet.conductors.map(conductorText).join("; "), sheet.special_notes].filter(Boolean).join(" · "),
+    missing: state.missing,
+    items: state.items.map(i => ({ product: `${split ? `F${i.phase} · ` : ""}${i.product}`, description: i.description?.replaceAll("|", "·") ?? null, quantity: Number(i.quantity), unit: i.unit })),
+  };
+}
 
 /** OS de manutenção, reparo, garantia ou visita (módulo Serviços): mesmo 1/4 de A4. */
 export type ServiceCallSheet = {
@@ -41,6 +72,7 @@ export type ServiceCallSheet = {
   scheduledAt: string | null;
   expectedDate: string | null;
   priority: string;
+  /** Só diz se é cobrado: valores não saem na folha da equipe. */
   billing: string;
   printedAt: string | null;
   printSentAt: string | null;
@@ -49,7 +81,7 @@ export type ServiceCallSheet = {
 export async function loadServiceCalls(db: SupabaseClient, ids: string[]): Promise<ServiceCallSheet[]> {
   if (!ids.length) return [];
   const { data, error } = await db.from("service_orders")
-    .select("id,company_id,service_number,kind,priority,description,opened_at,scheduled_at,expected_date,team,phone,address,neighborhood,city,billing,expected_amount,final_amount,client:clients(name,phone,whatsapp,address,neighborhood,city,state,postal_code),responsible:profiles!service_orders_responsible_id_fkey(full_name)")
+    .select("id,company_id,service_number,kind,priority,description,opened_at,scheduled_at,expected_date,team,phone,address,neighborhood,city,billing,client:clients(name,phone,whatsapp,address,neighborhood,city,state,postal_code),responsible:profiles!service_orders_responsible_id_fkey(full_name)")
     .in("id", ids);
   if (error || !data?.length) return [];
   const rows = data as unknown as Row[];
@@ -64,7 +96,6 @@ export async function loadServiceCalls(db: SupabaseClient, ids: string[]): Promi
     // Endereço próprio do serviço (obra diferente do cadastro): não mistura bairro, cidade e CEP do cliente.
     const own = text(s.address);
     const from = own && own !== text(c.address) ? s : c;
-    const amount = Number(s.final_amount ?? s.expected_amount ?? 0);
     return {
       serviceId: String(s.id), number: String(s.service_number), companyName,
       client: {
@@ -77,7 +108,7 @@ export async function loadServiceCalls(db: SupabaseClient, ids: string[]): Promi
       responsible: [(s.responsible as Row | null)?.full_name, s.team].filter(Boolean).join(" · ") || null,
       openedAt: String(s.opened_at), scheduledAt: text(s.scheduled_at), expectedDate: text(s.expected_date),
       priority: SERVICE_PRIORITY[String(s.priority)] ?? "Normal",
-      billing: s.billing === "gratuito" ? "Gratuito" : amount > 0 ? `A cobrar ${money(amount)}` : "A cobrar",
+      billing: s.billing === "gratuito" ? "Gratuito" : "A cobrar",
       printedAt: text(state.get(String(s.id))?.os_printed_at), printSentAt: text(state.get(String(s.id))?.os_print_sent_at),
     };
   });
@@ -162,6 +193,7 @@ export async function loadServiceOrder(db: SupabaseClient, saleId: string): Prom
 
   const closedAt = spDate(String(quote?.approved_at ?? s.created_at));
   const deadlineText = (quote?.installation_deadline as string | null) ?? null;
+  const factory = order ? await loadFactoryPrint(db, String(order.id)) : null;
   const c = s.client ?? {};
   const co = (companyRes.data ?? {}) as Row;
   return {
@@ -179,7 +211,7 @@ export async function loadServiceOrder(db: SupabaseClient, saleId: string): Prom
     installerId, installerName, installer,
     closedAt, deadlineText, deadlineDate: deadlineFrom(closedAt, deadlineText),
     notes: ((quote?.notes ?? s.notes) as string | null) || null,
-    people, canEdit: canEditRes.data === true && Boolean(order), installerColumn,
+    people, canEdit: canEditRes.data === true && Boolean(order), installerColumn, factory,
     queuedAt: (order?.os_queued_at as string | null) ?? null, printedAt: (order?.os_printed_at as string | null) ?? null, printSentAt: (order?.os_print_sent_at as string | null) ?? null,
   };
 }
