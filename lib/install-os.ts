@@ -1,4 +1,5 @@
 /** OS de instalação e manutenção: tipos e textos da página do QR e das telas do escritório. */
+import { waDigits } from "@/lib/whatsapp/phone";
 import { conductorText, paintText, type ChecklistLine, type FactoryState } from "@/lib/factory-os";
 
 export const FAIL_REASONS = ["Chuva", "Falta de peça", "Cliente ausente", "Ajuste de medida", "Outro"] as const;
@@ -48,8 +49,7 @@ export function installChecklist(state: InstallState, phase: number): ChecklistL
 
 /** Botões de endereço e contato. O celular abre o aplicativo instalado. */
 export function contactLinks(client: InstallState["client"]) {
-  let phone = (client.phone ?? "").replace(/\D/g, "");
-  if (phone.length === 10 || phone.length === 11) phone = `55${phone}`;
+  const phone = waDigits(client.phone);
   const address = encodeURIComponent(client.address);
   const maps = client.location_url && /^https?:\/\//i.test(client.location_url) ? client.location_url : null;
   return {

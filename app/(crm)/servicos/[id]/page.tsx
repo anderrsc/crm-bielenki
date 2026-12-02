@@ -10,6 +10,7 @@ import { ServiceFields } from "@/components/service-fields";
 import { InstallOffice } from "@/components/install-office";
 import { loadInstallOffice } from "@/lib/install-office";
 import { SERVICE_CLASSIFICATIONS, SERVICE_KINDS, SERVICE_MANUAL_STATUS, SERVICE_PRIORITY, SERVICE_STATUS, isMaintenance, mapsLink, serviceOpen } from "@/lib/service-orders";
+import { waDigits } from "@/lib/whatsapp/phone";
 import { addServicePhotos, completeService, removeServicePhoto, scheduleService, setServiceStatus, updateService } from "@/app/(crm)/service-actions";
 
 const when = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
@@ -67,7 +68,7 @@ export default async function ServiceDetailPage({ params, searchParams }: { para
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {digits && <a className="button-ghost" href={`tel:${digits}`}><Phone className="h-4 w-4" /> {phone}</a>}
-        {digits.length >= 10 && <a className="button-ghost" target="_blank" rel="noreferrer" href={`https://wa.me/${digits.length <= 11 ? `55${digits}` : digits}`}><MessageCircle className="h-4 w-4" /> WhatsApp</a>}
+        {digits.length >= 10 && <a className="button-ghost" target="_blank" rel="noreferrer" href={`https://wa.me/${waDigits(digits)}`}><MessageCircle className="h-4 w-4" /> WhatsApp</a>}
         {map && <a className="button-ghost" target="_blank" rel="noreferrer" href={map}><MapPin className="h-4 w-4" /> {address.filter(Boolean).join(", ") || "Abrir localização"}</a>}
         <Link className="button-ghost" href={`/ordens-servico/imprimir?servicos=${id}`}><Printer className="h-4 w-4" /> Imprimir OS</Link>
         {client && <Link className="button-ghost" href={`/clientes/${client.id}`}>Cliente</Link>}

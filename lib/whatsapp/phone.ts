@@ -3,7 +3,31 @@
 
 export const digitsOnly = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
 
+/** Celular (11 dígitos, 9 depois do DDD) ou fixo (10) brasileiro sem o 55. */
+const isBrLocal = (d: string) => /^[1-9]{2}9\d{8}$/.test(d) || /^[1-9]{2}[2-9]\d{7}$/.test(d);
+/** Número com código de outro país (o WhatsApp sempre manda o código: 55 para o Brasil). */
+export function isInternationalPhone(value: string | null | undefined): boolean {
+  const d = digitsOnly(value);
+  if (d.length < 8 || d.length > 15) return false;
+  if (d.startsWith("55") && (d.length === 12 || d.length === 13)) return false;
+  return !isBrLocal(d);
+}
+/** Dígitos prontos para wa.me/tel: põe o 55 só em número brasileiro sem código. */
+export function waDigits(value: string | null | undefined): string {
+  const d = digitsOnly(value);
+  return isBrLocal(d) ? `55${d}` : d;
+}
+
+const COUNTRY_CODES = new Set(["7", "20", "27", "30", "31", "32", "33", "34", "36", "39", "40", "41", "43", "44", "45", "46", "47", "48", "49", "51", "52", "53", "54", "56", "57", "58", "60", "61", "62", "63", "64", "65", "66", "81", "82", "84", "86", "90", "91", "92", "93", "94", "95", "98",
+  "212", "213", "216", "218", "233", "234", "244", "254", "255", "258", "351", "352", "353", "354", "355", "356", "357", "358", "359", "370", "371", "372", "380", "381", "385", "386", "420", "421", "502", "503", "504", "505", "506", "507", "591", "592", "593", "595", "598", "971", "972", "973", "974"]);
+function formatInternational(d: string): string {
+  if (d.length === 11 && d.startsWith("1")) return `+1 (${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}`;
+  const cc = [d.slice(0, 3), d.slice(0, 2), d.slice(0, 1)].find(c => COUNTRY_CODES.has(c));
+  return cc ? `+${cc} ${d.slice(cc.length)}` : `+${d}`;
+}
+
 export function phoneKey(value: string | null | undefined): string {
+  if (isInternationalPhone(value)) return `+${digitsOnly(value)}`;
   let d = digitsOnly(value);
   if (d.length >= 12 && d.startsWith("55")) d = d.slice(2);
   if (d.length < 10) return d;
@@ -19,6 +43,7 @@ export const samePhone = (a: string | null | undefined, b: string | null | undef
 export function formatBrPhone(value: string): string {
   // Contato novo do WhatsApp sem numero informado (identificador "@lid").
   if (/@lid$/.test(value ?? "")) return "Número não informado pelo WhatsApp";
+  if (isInternationalPhone(value)) return formatInternational(digitsOnly(value));
   let d = digitsOnly(value);
   if (d.length >= 12 && d.startsWith("55")) d = d.slice(2);
   if (d.length === 10 && /[6-9]/.test(d[2])) d = d.slice(0, 2) + "9" + d.slice(2);
