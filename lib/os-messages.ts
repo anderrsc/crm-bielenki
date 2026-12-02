@@ -3,7 +3,7 @@ import { createClient as createAdmin, type SupabaseClient } from "@supabase/supa
 import { getOrCreateConversation, recordOutbound } from "@/lib/whatsapp/inbox-store";
 import { sendOutcomeUnknown, sendWhatsAppText } from "@/lib/whatsapp/send";
 import { channelCredentials, defaultChannel } from "@/lib/whatsapp/channels";
-import { digitsOnly } from "@/lib/whatsapp/phone";
+import { waDigits } from "@/lib/whatsapp/phone";
 import { money } from "@/lib/utils";
 
 export type OsMessage = { id: string; company_id: string; kind: string; client_name: string; phone: string | null; reference: string; body: string };
@@ -29,8 +29,7 @@ export async function deliverOsMessage(db: SupabaseClient, message: OsMessage): 
     return error;
   };
   try {
-    let phone = digitsOnly(message.phone ?? "");
-    if (phone.length === 10 || phone.length === 11) phone = `55${phone}`;
+    const phone = waDigits(message.phone);
     if (phone.length < 12) return done("Cliente sem WhatsApp válido no cadastro.");
     const [{ data: cfg }, { data: company }] = await Promise.all([
       db.from("ai_agent_config").select("*").eq("company_id", message.company_id).maybeSingle(),

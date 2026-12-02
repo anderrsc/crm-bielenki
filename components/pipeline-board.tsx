@@ -1,6 +1,7 @@
 "use client";
 
 import { foldText } from "@/lib/query";
+import { waDigits } from "@/lib/whatsapp/phone";
 import { moveLeadStage } from "@/app/(crm)/actions";
 import { money, shortDate } from "@/lib/utils";
 import { AlarmClock, CalendarClock, FileText, Flame, MessageCircle, Phone, Search, Target, Trophy, UserRound, Wallet } from "lucide-react";
@@ -14,7 +15,7 @@ type Filter="todos"|"meus"|"atrasados"|"parados";
 const DAY=86_400_000;
 const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]?.toUpperCase()).join("")||"?";
 const digits=(v?:string|null)=>(v??"").replace(/\D/g,"");
-export function whatsappLink(phone?:string|null){const d=digits(phone);if(d.length<10)return null;return `https://wa.me/${d.length<=11?"55"+d:d}`;}
+export function whatsappLink(phone?:string|null){const d=digits(phone);if(d.length<10)return null;return `https://wa.me/${waDigits(d)}`;}
 export function daysBetween(fromIso:string|null|undefined,nowMs:number){if(!fromIso)return 0;const t=new Date(fromIso).getTime();return Number.isNaN(t)?0:Math.max(0,Math.floor((nowMs-t)/DAY));}
 
 export function PipelineBoard({initialStages,initialLeads,currentUserId,nowIso,today}:{initialStages:Stage[];initialLeads:Lead[];currentUserId?:string|null;nowIso:string;today:string}){
