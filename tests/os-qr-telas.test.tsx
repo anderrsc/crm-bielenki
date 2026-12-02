@@ -88,3 +88,12 @@ test('cabeceira aparece uma por calha e nao para rufos e pingadeiras', async () 
   expect(screen.queryByLabelText('Rufo')).toBeNull();
   expect(screen.queryByLabelText('Pingadeira')).toBeNull();
 });
+
+test('curva e joelho de aluminio sao uma peca so (duas linhas)', async () => {
+  mocks.client = fakeDb({}, { factory_order_state: { ...state, sheet: { ...state.sheet, conductors: [{ item: 'Joelho de alumínio (frente)', qty: '2', note: '' }] } }, has_table_access: true });
+  render(await Office({ params: Promise.resolve({ id: ID }), searchParams: Promise.resolve({}) }));
+  expect(screen.getByText('Curva de alumínio (frente)')).toBeTruthy();
+  expect(screen.getByText('Curva de alumínio (lateral)')).toBeTruthy();
+  expect(screen.queryByText(/Joelho de alumínio/)).toBeNull();
+  expect((screen.getAllByLabelText('Quantidade')[3] as HTMLInputElement).value).toBe('2');
+});

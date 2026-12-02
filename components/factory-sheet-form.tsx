@@ -9,9 +9,11 @@ export function FactorySheetForm({ state, colors, canEdit, back }: { state: Fact
   const s = state.sheet;
   const calhas = calhaLabels(state.items);
   const caps = parseHeadcaps(s.headcaps, calhas);
+  // Joelho e curva de alumínio são a mesma peça: OS antigas com "Joelho" aparecem como "Curva".
+  const conductors = s.conductors.map(c => ({ ...c, item: c.item.replace(/^Joelho de alumínio/, "Curva de alumínio") }));
   const standard = new Set(CONDUCTOR_OPTIONS);
-  const other = s.conductors.find(c => !standard.has(c.item));
-  const rows = [...CONDUCTOR_OPTIONS.map(item => s.conductors.find(c => c.item === item)), other];
+  const other = conductors.find(c => !standard.has(c.item));
+  const rows = [...CONDUCTOR_OPTIONS.map(item => conductors.find(c => c.item === item)), other];
   return <form action={saveFactorySheet} className="card space-y-4 p-5" key={s.updated_at ?? "nova"}>
     <h2 className="font-semibold">Preenchimento do escritório</h2>
     <input type="hidden" name="order_id" value={state.order.id} /><input type="hidden" name="_back" value={back} />
