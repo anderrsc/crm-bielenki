@@ -80,7 +80,7 @@ export function receiptCaption(bundle: ReceiptBundle) {
   const tail = status.cls === "quitado"
     ? `${status.label}. Muito obrigado pela confiança! 🙏`
     : `Saldo restante: *R$ ${brl(d.balance)}*.`;
-  return `${hello} Aqui é da ${d.company.name}. ✅\n\nConfirmamos o recebimento de *R$ ${brl(d.amount)}* via ${d.method} em ${day}/${m}/${y}${ref}.\n\nSegue o seu recibo nº ${d.receiptNumber}. ${tail}`;
+  return `${hello} Aqui é da ${d.company.name}.\n\nConfirmamos o recebimento de *R$ ${brl(d.amount)}* via ${d.method} em ${day}/${m}/${y}${ref}.\n\nSegue o seu recibo nº ${d.receiptNumber}. ${tail}`;
 }
 
 /** Envio pode ter saído (sem resposta, resposta incompleta, erro do servidor do WhatsApp): não reenvia sozinho. */
