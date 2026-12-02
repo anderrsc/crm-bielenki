@@ -23,6 +23,7 @@ import { evolutionMediaBase64 } from "@/lib/whatsapp/evolution";
 import { liaDecision, parseLiaHours, parseLiaMode, startOfBrasiliaDay } from "@/lib/ai/lia-mode";
 import { evaluatePolicy, classifyMessage } from "@/lib/ai/lia-policy";
 import { commandSender, handleLiaCommand } from "@/lib/lia-comandos/handler";
+import { scheduleAutoDelete } from "@/lib/lia-comandos/auto-delete";
 
 // A IA pode levar alguns segundos: sem isso a Vercel corta a funcao antes da resposta.
 /** Respostas da Lia por contato por dia antes de passar para a equipe. */
@@ -557,7 +558,7 @@ async function handleWebhook(req: NextRequest, body: string, payload: any, trust
       const cmdConversation = conversation;
       const say = async (to: string, text: string, record: boolean) => {
         let externalId: string | null = null; let failure: string | null = null;
-        try { externalId = await sendWhatsAppText(cmdCredentials, to, text); }
+        try { externalId = await sendWhatsAppText(cmdCredentials, to, text); scheduleAutoDelete(cmdCredentials, to, externalId); }
         catch (error) { failure = error instanceof Error ? error.message : String(error); console.error("Lia comandos: falha ao enviar:", failure); }
         // Saldos e extratos não ficam legíveis no Atendimento: grava só um aviso (o id do WhatsApp
         // continua registrado, para o eco não virar mensagem da equipe).

@@ -144,6 +144,20 @@ function evolutionChatJid(phone: string) {
   return target.endsWith("@lid") ? target : `${target}@s.whatsapp.net`;
 }
 
+/** Apaga para todos uma mensagem que o próprio número enviou (Evolution). A Meta oficial não permite. */
+export async function deleteWhatsAppMessage(c: WhatsAppCredentials, phone: string, externalId: string): Promise<boolean> {
+  if (c.provider !== "evolution") return false;
+  const base = safeExternalUrl(c.evolutionUrl);
+  if (!base || !c.evolutionInstance || !c.evolutionKey) throw new Error("WhatsApp não conectado.");
+  const response = await fetch(`${base}/chat/deleteMessageForEveryone/${encodeURIComponent(c.evolutionInstance)}`, {
+    method: "DELETE", redirect: "error", signal: AbortSignal.timeout(10_000),
+    headers: { apikey: c.evolutionKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ id: externalId, fromMe: true, remoteJid: evolutionChatJid(phone) }),
+  });
+  if (!response.ok) throw new Error(`Apagar mensagem: HTTP ${response.status}`);
+  return true;
+}
+
 /** Marca para retorno também no celular; a Meta não oferece esta operação. */
 export async function markWhatsAppUnread(c: WhatsAppCredentials, phone: string, externalId?: string | null) {
   if (c.provider !== "evolution") return;
