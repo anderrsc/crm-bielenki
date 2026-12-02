@@ -471,7 +471,7 @@ with expected_columns(table_name, column_name) as (
   ('public', 'revert_quote_approval_unchecked', 'p_quote_id uuid', '3a1c00137b59362ea4ce88f883f747c7'),
   ('public', 'sales_scope_restricted', '', '74ad2138462255834202e10a2da1a707'),
   ('public', 'save_aluminum_cost_price', 'p_price numeric', '16d1636729c2a5eb5f377af8a25c5b96'),
-  ('public', 'save_factory_sheet', 'p_order_id uuid, p_data jsonb', '10da5c2dbff61de5a0497edbf81e5aae'),
+  ('public', 'save_factory_sheet', 'p_order_id uuid, p_data jsonb', '13f0dc8195bd223963087ada9c047f1e'),
   ('public', 'save_financial_recurrence', 'p_id uuid, p_data jsonb, p_reason text', 'a41d1848327542e2a1cf993d52583477'),
   ('public', 'save_fiscal_calculation', 'p jsonb', '672be54eb2104ec22d9ff79c319a745e'),
   ('public', 'save_gutter_quote_complete', 'p_payload jsonb, p_quote_id uuid', 'df4a08e8b4a89253ad14d9604b061b87'),

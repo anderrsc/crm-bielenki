@@ -54,7 +54,33 @@ export function conductorText(c: Conductor) {
   return `${c.qty ? `${c.qty} × ` : ""}${c.item}${c.note ? ` (${c.note})` : ""}`;
 }
 
-export type ChecklistLine = { key: string; label: string; value: string };
+/** Calhas do pedido (rufos, pingadeiras e outras peças não levam cabeceira). Nome repetido ganha número. */
+export function calhaLabels(items: Pick<FactoryItem, "product" | "description">[]): string[] {
+  const names = items.filter(i => /^calha/i.test(i.product)).map(i => {
+    const detail = i.description?.split("|")[0]?.trim();
+    return (detail && detail.toLowerCase() !== i.product.toLowerCase() ? `${i.product} — ${detail}` : i.product).replace(/[;:]/g, ",").slice(0, 80);
+  });
+  const seen = new Map<string, number>();
+  return names.map(n => { const k = (seen.get(n) ?? 0) + 1; seen.set(n, k); return names.filter(x => x === n).length > 1 ? `${n} (${k})` : n; });
+}
+
+/** O texto das cabeceiras guarda uma parte por calha ("Calha — 3,96: valor"), separadas por "; ". */
+export function parseHeadcaps(text: string | null, labels: string[]) {
+  const byLabel: Record<string, string> = {};
+  const rest: string[] = [];
+  for (const part of (text ?? "").split("; ").map(p => p.trim()).filter(Boolean)) {
+    const label = labels.find(l => part.startsWith(`${l}: `));
+    if (label && !(label in byLabel)) byLabel[label] = part.slice(label.length + 2); else rest.push(part);
+  }
+  return { byLabel, general: rest.join("; ") };
+}
+
+export function buildHeadcaps(entries: { label: string; value: string }[], general: string) {
+  const clean = (v: string) => v.replace(/;/g, ",").trim();
+  return [...entries.filter(e => clean(e.value)).map(e => `${e.label}: ${clean(e.value)}`), clean(general)].filter(Boolean).join("; ");
+}
+
+export type ChecklistLine ={ key: string; label: string; value: string };
 
 /** Itens que a fábrica confirma em cada etapa, com o valor ao lado para conferir. */
 export function checklist(state: Pick<FactoryState, "items" | "sheet">, phase: FactoryPhase, step: "dobrado" | "finalizar"): ChecklistLine[] {
