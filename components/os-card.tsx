@@ -188,10 +188,14 @@ export const OS_CSS = `
 .os-fresh{background:#ecfdf5;color:#065f46;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
 .os-warn{background:#fffbeb;color:#92400e;border-radius:12px;padding:10px 12px;font-size:13px}
 .os-msg{font-size:13px;color:#555}
-.os-a4{box-sizing:border-box;width:210mm;height:297mm;padding:0 6mm;margin:0 auto 12px;background:#fff;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:148.5mm 148.5mm;box-shadow:0 2px 12px rgba(0,0,0,.12);break-after:page;page-break-after:always}
+.os-a4{position:relative;box-sizing:border-box;width:210mm;height:297mm;padding:0 6mm;margin:0 auto 12px;background:#fff;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:148.5mm 148.5mm;box-shadow:0 2px 12px rgba(0,0,0,.12);break-after:page;page-break-after:always}
 .os-a4:last-child{break-after:auto;page-break-after:auto}
-.os-card{box-sizing:border-box;width:100%;min-width:0;height:148.5mm;padding:5mm 5.5mm;display:flex;flex-direction:column;gap:1.8mm;font:8.4pt/1.25 Arial,Helvetica,sans-serif;border-right:.3mm dashed #999;border-bottom:.3mm dashed #999;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.os-card{box-sizing:border-box;width:100%;min-width:0;height:148.5mm;padding:5mm 5.5mm;display:flex;flex-direction:column;gap:1.8mm;font:8.4pt/1.25 Arial,Helvetica,sans-serif;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .os-card p{margin:0}
+/* Guias de corte: uma cruz tracejada no meio da folha, igual para as quatro OS. */
+.os-a4::before,.os-a4::after{content:"";position:absolute;pointer-events:none}
+.os-a4::before{top:0;bottom:0;left:50%;border-left:.3mm dashed #999}
+.os-a4::after{left:6mm;right:6mm;top:148.5mm;border-top:.3mm dashed #999}
 .os-head{display:flex;align-items:center;justify-content:space-between;gap:3mm;border-bottom:.5mm solid #111;padding-bottom:1.8mm}
 .os-logo{height:11mm;width:auto;max-width:42mm;object-fit:contain}
 .os-title{display:flex;flex-direction:column;align-items:flex-end;text-align:right;line-height:1.15}
@@ -243,6 +247,7 @@ export const OS_CSS = `
 }
 @media screen and (max-width:820px){
   .os-a4{width:105mm;padding:0;height:auto;grid-template-columns:105mm;grid-template-rows:none}
-  .os-card{border:.3mm dashed #999}
+  .os-a4::before{display:none}
+  .os-a4::after{left:0;right:0}
 }
 `;
