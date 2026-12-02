@@ -46,6 +46,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shad
   .label { @apply mb-1.5 block text-xs font-medium text-ink/55; }
 }
 
+/* iPhone (Safari/Chrome): campos de data e hora ignoram a largura do cartao e vazam para a direita */
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+  -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%;
+}
+input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value, input[type="datetime-local"]::-webkit-date-and-time-value { min-width: 0; margin: 0; }
+
 /* =========================================================================
    MODELO DE FICHA DE MEDIÇÃO - referência Marquinhos
 ========================================================================= */
