@@ -1,6 +1,6 @@
 /** OS de instalação e manutenção: tipos e textos da página do QR e das telas do escritório. */
 import { waDigits } from "@/lib/whatsapp/phone";
-import { conductorText, paintText, type ChecklistLine, type FactoryState } from "@/lib/factory-os";
+import { DEFAULT_SCREWS, conductorText, paintText, type ChecklistLine, type FactoryState } from "@/lib/factory-os";
 
 export const FAIL_REASONS = ["Chuva", "Falta de peça", "Cliente ausente", "Ajuste de medida", "Outro"] as const;
 export const PRIORITIES: Record<string, string> = { baixa: "Baixa", normal: "Normal", alta: "Alta", urgente: "Urgente" };
@@ -42,7 +42,7 @@ export function installChecklist(state: InstallState, phase: number): ChecklistL
       sheet.headcaps && `Cabeceiras: ${sheet.headcaps}`, `Cor: ${[spec(3), f.needs_paint ? paintText(sheet, true) : ""].filter(Boolean).join(" · ") || "conforme as peças"}`,
       spec(1) && `Espessura: ${spec(1)}`, beiral && `Suporte: ${sheet.support_type ?? "não informado"}`,
     ].filter(Boolean).join(" · ") },
-    { key: "materiais", label: "Canos, joelhos, suportes e parafusos", value: [sheet.conductors.map(conductorText).join("; "), sheet.screws && `Parafusos: ${sheet.screws}`, sheet.chimney && `Chaminé: ${sheet.chimney}`, sheet.special_notes].filter(Boolean).join(" · ") || "Conforme o pedido" },
+    { key: "materiais", label: "Canos, joelhos, suportes e parafusos", value: [sheet.conductors.map(conductorText).join("; "), `Parafusos: ${sheet.screws ?? DEFAULT_SCREWS}`, sheet.chimney && `Chaminé: ${sheet.chimney}`, sheet.special_notes].filter(Boolean).join(" · ") || "Conforme o pedido" },
     tools,
   ];
 }

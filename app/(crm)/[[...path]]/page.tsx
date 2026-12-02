@@ -1,4 +1,5 @@
 import { OperationalPending } from "@/components/operational-pending";
+import Link from "next/link";
 import { WhatsappChannels } from "@/components/whatsapp-channels";
 import { OperationalIndicators } from "@/components/operational-indicators";
 import dynamic from "next/dynamic";
@@ -308,6 +309,9 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
       if (isId(f.vendedor)) request = request.eq("seller_id", f.vendedor!);
       if (isId(f.servico)) request = request.eq("sale_type_id", f.servico!);
     }
+    // Pedidos: o que está pronto (finalizado/cancelado) fica em aba própria, fora do meio dos novos.
+    const ordersDone = path[0] === "pedidos" && (search as { situacao?: string }).situacao === "finalizados";
+    if (path[0] === "pedidos") request = ordersDone ? request.in("operational_status", ["finalizado", "cancelado"]) : request.not("operational_status", "in", "(finalizado,cancelado)");
     if (search.q && config.search.length) {
       let clause = searchFilter(config.search, search.q);
       // Orcamentos e vendas tambem pelo nome do cliente.
@@ -333,7 +337,11 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     }
     return <QuoteWorkspace rows={rows} error={error} query={search.q} page={page} hasMore={hasMore} status={quoteStatus} filters={search as never} sellers={sellers} saleTypes={saleTypes} />;
   }
-  return <ModuleTable config={config} rows={rows} base={path[0]} query={search.q} error={error} page={page} hasMore={hasMore} />;
+  const ordersTabs = path[0] === "pedidos" ? (() => {
+    const done = (search as { situacao?: string }).situacao === "finalizados";
+    return <nav aria-label="Situação dos pedidos" className="mb-3 flex gap-2"><Link href="/pedidos" className={done ? "button-ghost" : "button"}>Em andamento</Link><Link href="/pedidos?situacao=finalizados" className={done ? "button" : "button-ghost"}>Finalizados e cancelados</Link></nav>;
+  })() : undefined;
+  return <ModuleTable config={config} rows={rows} base={path[0]} query={search.q} error={error} page={page} hasMore={hasMore} tabs={ordersTabs} extraQuery={path[0] === "pedidos" && (search as { situacao?: string }).situacao === "finalizados" ? "&situacao=finalizados" : ""} />;
 }
 
 function ComingSoon({ name }: { name: string }) { return <div className="card mx-auto max-w-3xl p-10"><p className="text-xs font-semibold text-forest">Marquinhos Calhas e Esquadrias</p><h1 className="mt-2 text-3xl font-semibold ">{name.replaceAll("-", " ")}</h1><p className="mt-3 text-ink/55">Este módulo usa a estrutura central de permissões, atividades e auditoria do sistema. Configure o Supabase para começar a operá-lo.</p></div> }

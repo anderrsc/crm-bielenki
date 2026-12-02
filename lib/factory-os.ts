@@ -2,6 +2,8 @@
 
 export const SUPPORTS = ["Grande", "Médio", "Torcido", "Estrutura metálica", "Especial"] as const;
 export const SCREWS = ["Inox", "Zincado/Galvanizado", "Não usa"] as const;
+/** Parafuso padrão: sem escolha na OS vale zincado, para liberar o corte mais rápido. */
+export const DEFAULT_SCREWS = "Zincado/Galvanizado";
 export const CONDUCTOR_OPTIONS = [
   "Cano de alumínio", "Cano de PVC", "Corrente", "Curva de alumínio (frente)", "Curva de alumínio (lateral)",
   "Joelho de PVC", "Curva de PVC", "Y de PVC", "45° de PVC",
@@ -103,6 +105,6 @@ export function checklist(state: Pick<FactoryState, "items" | "sheet">, phase: F
     { key: "especiais", label: "Chaminé ou algo diferente", value: [sheet.chimney, sheet.special_notes].filter(Boolean).join(" · ") || "Nada informado" },
     ...support,
     { key: "condutores", label: "Condutores", value: sheet.conductors.map(conductorText).join("; ") || "Nenhum informado" },
-    { key: "parafusos", label: "Parafusos", value: sheet.screws || "Não informado" },
+    { key: "parafusos", label: "Parafusos", value: sheet.screws || DEFAULT_SCREWS },
   ];
 }
