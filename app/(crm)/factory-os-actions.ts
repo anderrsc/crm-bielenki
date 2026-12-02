@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyError } from "@/lib/friendly-error";
 import { q, safeBack } from "@/lib/back-url";
-import { CONDUCTOR_OPTIONS, SCREWS, SUPPORTS } from "@/lib/factory-os";
+import { CONDUCTOR_OPTIONS, SCREWS, SUPPORTS, buildHeadcaps } from "@/lib/factory-os";
 import { whatsappTarget } from "@/lib/whatsapp/phone";
 
 const uuid = z.uuid();
@@ -36,6 +36,13 @@ export async function saveFactorySheet(form: FormData) {
     // Nos itens da lista vale a quantidade ou a observação; o "outro" vale só pelo nome.
     return item && (qty || note || i === CONDUCTOR_OPTIONS.length) ? [{ item, qty, note }] : [];
   });
+  const caps: { label: string; value: string }[] = [];
+  for (let i = 0; i < 30; i++) {
+    const label = text(form, `headcap_label_${i}`);
+    if (!label) break;
+    caps.push({ label: label.slice(0, 90), value: text(form, `headcap_${i}`).slice(0, 120) });
+  }
+  const headcaps = buildHeadcaps(caps, text(form, "headcaps")).slice(0, 1000);
   const paint = text(form, "needs_paint");
   const support = text(form, "support_type"), screws = text(form, "screws"), color = text(form, "paint_color_id");
   const db = await createClient();
@@ -47,7 +54,7 @@ export async function saveFactorySheet(form: FormData) {
       support_type: (SUPPORTS as readonly string[]).includes(support) ? support : null,
       screws: (SCREWS as readonly string[]).includes(screws) ? screws : null,
       paint_color_id: uuid.safeParse(color).success ? color : null,
-      paint_notes: text(form, "paint_notes"), headcaps: text(form, "headcaps"), chimney: text(form, "chimney"), special_notes: text(form, "special_notes"),
+      paint_notes: text(form, "paint_notes"), headcaps, chimney: text(form, "chimney"), special_notes: text(form, "special_notes"),
       conductors,
     },
   });

@@ -74,3 +74,17 @@ test('impressao: cada pedido sai com a OS da fabrica (com QR) e a de instalacao,
   expect(screen.getByText('OS · RETIRADA')).toBeTruthy();
   expect(container.textContent).not.toMatch(/R\$/);
 });
+
+test('cabeceira aparece uma por calha e nao para rufos e pingadeiras', async () => {
+  const items = [
+    { product: 'Calha Beiral', description: 'Calha de 3,96 | 0,70', unit: 'm', quantity: 4, phase: 1, painted: false },
+    { product: 'Rufo', description: 'Rufo capa', unit: 'm', quantity: 2, phase: 1, painted: false },
+    { product: 'Pingadeira', description: null, unit: 'm', quantity: 2, phase: 1, painted: false },
+  ];
+  mocks.client = fakeDb({}, { factory_order_state: { ...state, items, sheet: { ...state.sheet, headcaps: 'Calha Beiral — Calha de 3,96: 2 direitas; obs geral' } }, has_table_access: true });
+  render(await Office({ params: Promise.resolve({ id: ID }), searchParams: Promise.resolve({}) }));
+  expect((screen.getByLabelText('Calha Beiral — Calha de 3,96') as HTMLInputElement).value).toBe('2 direitas');
+  expect((screen.getByLabelText('Outra observação de cabeceira') as HTMLInputElement).value).toBe('obs geral');
+  expect(screen.queryByLabelText('Rufo')).toBeNull();
+  expect(screen.queryByLabelText('Pingadeira')).toBeNull();
+});
