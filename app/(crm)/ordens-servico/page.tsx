@@ -40,7 +40,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const { data: quotes } = saleIds.length ? await db.from("quotes").select("sale_id,approved_at,installation_deadline").in("sale_id", saleIds) : { data: [] };
   const bySale = new Map((quotes ?? []).map(q => [String(q.sale_id), q]));
 
-  const mapped: OsRow[] = (data ?? []).map(r => {
+  // Esquadrias ainda não usam OS (o dono monta uma própria depois).
+  const mapped: OsRow[] = (data ?? []).filter(r => !/^esquadria/i.test((r as unknown as { sale_type: { name: string } | null }).sale_type?.name ?? "")).map(r => {
     const x = r as unknown as { id: string; order_number: string; sale_id: string; created_at: string; os_queued_at: string | null; os_printed_at: string | null; os_print_sent_at: string | null; installer_name: string | null; installer: { full_name: string | null } | null; client: { name: string; neighborhood: string | null; city: string | null } | null; sale_type: { name: string } | null };
     const q = bySale.get(x.sale_id);
     const closed = spDate(String(q?.approved_at ?? x.created_at));

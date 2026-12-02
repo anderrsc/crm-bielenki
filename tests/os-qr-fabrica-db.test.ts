@@ -165,3 +165,14 @@ test("link: novo link cancela o antigo, expira depois da conclusao e anon nao ex
     expect((await row("select has_function_privilege('anon',$1,'execute') a, has_function_privilege('authenticated',$1,'execute') b", [`public.${fn}`]))).toEqual({ a: false, b: false });
   }
 });
+
+test("esquadrias nao exigem OS da fabrica para liberar o corte e nao entram no painel", async () => {
+  const esq = (await row("select id from sale_types where company_id=$1 and name ilike 'Esquadrias%' limit 1", [company])).id;
+  const calhas = type; type = esq;
+  const order = await newOrder([["Janela de Correr", "Esquadrias | 2 folhas"]]);
+  type = calhas;
+  expect((await row("select crm_private.os_missing($1) m", [order])).m).toEqual([]);
+  await row("select order_measure_decision($1,false)", [order]);
+  await row("select order_release_cut($1)", [order]);
+  expect((await row("select count(*)::int n from factory_board() where order_id=$1", [order])).n).toBe(0);
+});
