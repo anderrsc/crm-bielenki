@@ -11,6 +11,7 @@ import { ConfirmButton } from "./confirm-button";
 import { toggleChecklistItem } from "@/app/(crm)/actions";
 import { OrderOperationCard } from "./order-operation-card";
 import { loadOrderOperation, type OrderOperationData } from "@/lib/order-operation";
+import { OrderAluminumCost } from "./aluminum-cost-summary";
 
 export async function SaleDetail({ id, error, received, notice }: { id: string; error?: string; received?: boolean; notice?: string }) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return <MissingSale />;
@@ -18,10 +19,12 @@ export async function SaleDetail({ id, error, received, notice }: { id: string; 
   const data = await loadSaleWorkspace(db, id);
   if (!data) return <MissingSale />;
   const operation = data.order ? await loadOrderOperation(db, data.order.id).catch(() => null) : null;
-  return <><SaleWorkspace data={data} error={error} received={received} notice={notice} operation={operation} />{await SaleCorrection({ saleId: id })}</>;
+  // Custo do alumínio gravado no fechamento (só aparece para quem tem acesso e se o pedido tem calhas).
+  const aluminumCost = data.order ? await OrderAluminumCost({ orderId: data.order.id }).catch(() => null) : null;
+  return <><SaleWorkspace data={data} error={error} received={received} notice={notice} operation={operation} aluminumCost={aluminumCost} />{await SaleCorrection({ saleId: id })}</>;
 }
 
-export function SaleWorkspace({ data, error, received, notice, operation }: { data: SaleWorkspaceData; error?: string; received?: boolean; notice?: string; operation?: OrderOperationData | null }) {
+export function SaleWorkspace({ data, error, received, notice, operation, aluminumCost }: { data: SaleWorkspaceData; error?: string; received?: boolean; notice?: string; operation?: OrderOperationData | null; aluminumCost?: React.ReactNode }) {
   const { sale, order, quote, entries, checklist, measurements, access, warnings } = data;
   const back = `/vendas/${sale.id}`;
   const pendingEntries = entries.filter(entry => Number(entry.open_amount) > 0 && entry.status !== "cancelado");
@@ -56,6 +59,7 @@ export function SaleWorkspace({ data, error, received, notice, operation }: { da
     </section>
 
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice.slice(0, 200)}</p>}
+    {aluminumCost}
     {operation && <OrderOperationCard op={operation.op} people={operation.people} canUpdate={operation.canUpdate} isManager={operation.isManager} back={back} />}
     {operation && operation.history.length > 0 && <details className="card p-5"><summary className="cursor-pointer text-sm font-semibold">Histórico das etapas ({operation.history.length})</summary>
       <Timeline events={operation.history} />
