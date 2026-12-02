@@ -4,7 +4,7 @@ export const SUPPORTS = ["Grande", "Médio", "Torcido", "Estrutura metálica", "
 export const SCREWS = ["Inox", "Zincado/Galvanizado", "Não usa"] as const;
 export const CONDUCTOR_OPTIONS = [
   "Cano de alumínio", "Cano de PVC", "Corrente", "Curva de alumínio (frente)", "Curva de alumínio (lateral)",
-  "Joelho de alumínio (frente)", "Joelho de alumínio (lateral)", "Joelho de PVC", "Curva de PVC", "Y de PVC", "45° de PVC",
+  "Joelho de PVC", "Curva de PVC", "Y de PVC", "45° de PVC",
 ];
 export const ISSUE_KINDS: Record<string, string> = {
   medida_errada: "Medida errada", falta_material: "Falta de material", peca_amassada: "Peça amassada",
