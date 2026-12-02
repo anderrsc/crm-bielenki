@@ -48,7 +48,8 @@ const TABS = [
 const PAGE_SIZE = 60;
 
 export type FinancialFilters = { q?: string; de?: string; ate?: string; situacao?: string; servico?: string };
-const SITUACOES: Record<string, string> = { aberto: "Em aberto", vencido: "Vencidos", hoje: "Vencem hoje", pago: "Quitados" };
+// Sem escolher nada, a lista mostra só o que está em aberto: contas pagas ficam separadas em "Quitadas".
+const SITUACOES: Record<string, string> = { vencido: "Vencidas", hoje: "Vencem hoje", pago: "Quitadas", todas: "Todas, inclusive quitadas" };
 
 export async function FinancialPage({ filter, error, received, created, notice, page = 1, filters = {} }: { filter?: string; error?: string; received?: boolean; created?: boolean; notice?: string; page?: number; filters?: FinancialFilters }) {
   const db = await getRequestClient();
@@ -59,6 +60,7 @@ export async function FinancialPage({ filter, error, received, created, notice, 
   const term = (filters.q ?? "").trim().slice(0, 80);
   const safeTerm = term.replace(/[,.():*%"\\]/g, " ").trim();
   const situacao = filters.situacao && SITUACOES[filters.situacao] ? filters.situacao : undefined;
+const onlyOpen = !situacao;
   const servico = filters.servico && /^[0-9a-f-]{36}$/i.test(filters.servico) ? filters.servico : undefined;
   let q = db.from("v_financial_entries").select("*").order("due_date", { ascending: true }).order("id", { ascending: true }).range(from, to);
   if (filter) q = q.eq("entry_type", filter);
@@ -66,12 +68,12 @@ export async function FinancialPage({ filter, error, received, created, notice, 
   if (isDate(filters.de)) q = q.gte("due_date", filters.de!);
   if (isDate(filters.ate)) q = q.lte("due_date", filters.ate!);
   if (servico) q = q.eq("sale_type_id", servico);
-  if (situacao === "aberto") q = q.gt("open_amount", 0).neq("display_status", "cancelado");
+  if (onlyOpen) q = q.gt("open_amount", 0).neq("display_status", "cancelado");
   if (situacao === "vencido") q = q.eq("display_status", "vencido");
   if (situacao === "hoje") q = q.eq("display_status", "vence_hoje");
   if (situacao === "pago") q = q.eq("display_status", "pago");
   // Totais de todos os lancamentos do filtro (antes somava so a pagina).
-  const totalsOf = (type: string | null) => db.rpc("financial_control_totals", { p_type: type, p_q: safeTerm || null, p_from: isDate(filters.de) ? filters.de : null, p_to: isDate(filters.ate) ? filters.ate : null, p_status: situacao ?? null, p_sale_type: servico ?? null });
+  const totalsOf = (type: string | null) => db.rpc("financial_control_totals", { p_type: type, p_q: safeTerm || null, p_from: isDate(filters.de) ? filters.de : null, p_to: isDate(filters.ate) ? filters.ate : null, p_status: situacao && situacao !== "todas" ? situacao : null, p_sale_type: servico ?? null });
   // A receber e a pagar nunca somam juntos: cada um tem os proprios cartoes.
   const kinds = filter === "receber" || filter === "pagar" ? [filter] : ["receber", "pagar"];
   const [{ data, error: entriesError }, { data: canCreate }, { data: totalsData, error: totalsError }, { data: saleTypes, error: saleTypesError }, { data: canClassify }, { data: canReconcile }, { data: canRecur }, { data: canExport }, ...kindResults] = await Promise.all([
@@ -147,13 +149,16 @@ export async function FinancialPage({ filter, error, received, created, notice, 
         <div><label className="label">Buscar</label><input className="field" name="q" defaultValue={term} placeholder="Cliente, fornecedor ou descrição" /></div>
         <div><label className="label">Vencimento de</label><input className="field" type="date" name="de" defaultValue={isDate(filters.de) ? filters.de : ""} /></div>
         <div><label className="label">até</label><input className="field" type="date" name="ate" defaultValue={isDate(filters.ate) ? filters.ate : ""} /></div>
-        <div><label className="label">Situação</label><select className="field" name="situacao" defaultValue={situacao ?? ""}><option value="">Todas</option>{Object.entries(SITUACOES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+        <div><label className="label">Situação</label><select className="field" name="situacao" defaultValue={situacao ?? ""}><option value="">Em aberto (padrão)</option>{Object.entries(SITUACOES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div><label className="label">Serviço</label><select className="field" name="servico" defaultValue={servico ?? ""}><option value="">Todos</option>{(saleTypes ?? []).map((x: { id: string; name: string }) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
         <div className="flex items-end gap-2"><button className="button">Filtrar</button>{hasFilters && <Link href={base} className="pb-2 font-semibold text-ink/55 underline">Limpar</Link>}</div>
       </form>
       </MobileCollapse>
 
-      {todayCount > 0 && (
+      {onlyOpen && <p className="mb-4 text-sm text-ink/60">Mostrando só as contas em aberto.{" "}
+<Link className="font-semibold underline" href={`${base}?${new URLSearchParams({ ...Object.fromEntries(keep), situacao: "pago" })}`}>Ver quitadas{doneCount > 0 ? ` (${doneCount})` : ""}</Link>{" · "}
+<Link className="font-semibold underline" href={`${base}?${new URLSearchParams({ ...Object.fromEntries(keep), situacao: "todas" })}`}>Ver todas</Link></p>}
+{todayCount > 0 && (
         <div className="mb-5 flex flex-wrap gap-3">
           <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700"><AlertTriangle className="h-4 w-4" />{todayCount} vence(m) hoje</div>
         </div>
@@ -164,7 +169,7 @@ export async function FinancialPage({ filter, error, received, created, notice, 
           <div key={`${kind}-aberto`} className="card p-5"><p className="text-xs font-semibold text-ink/45">{label} em aberto</p><p className="mt-2 text-2xl font-semibold">{money(totals.pending_total)}</p><p className="text-xs text-ink/45">{totals.pending_count} lançamento(s), com os vencidos</p></div>,
           <div key={`${kind}-vencido`} className="card border-red-200 p-5"><p className="text-xs font-semibold text-red-600">{label} vencido</p><p className="mt-2 text-2xl font-semibold text-red-700">{money(totals.overdue_total)}</p><p className="text-xs text-red-500">{totals.overdue_count} lançamento(s)</p></div>,
         ])}
-        <div className="card border-emerald-200 p-5"><p className="text-xs font-semibold text-emerald-600">Quitados</p><p className="mt-2 text-2xl font-semibold text-emerald-700">{doneCount}</p><p className="text-xs text-emerald-500">lançamentos concluídos</p></div>
+        <Link href={`${base}?${new URLSearchParams({ ...Object.fromEntries(keep), situacao: "pago" })}`} className="card border-emerald-200 p-5 hover:bg-emerald-50"><p className="text-xs font-semibold text-emerald-600">Quitados</p><p className="mt-2 text-2xl font-semibold text-emerald-700">{doneCount}</p><p className="text-xs text-emerald-500">lançamentos concluídos · ver lista</p></Link>
       </div>}
       {t && <details className="card mb-6 p-4">
         <summary className="cursor-pointer font-semibold">Previsão de recebimentos e pagamentos</summary>

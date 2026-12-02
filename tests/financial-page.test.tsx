@@ -60,3 +60,16 @@ test("subsequent payment preserves the existing adjustments and installment sche
   renderToStaticMarkup(await FinancialPage({}));
   expect(state.payments[0]).toMatchObject({ entryId: "entry", openAmount: 100, interestAmount: 12, discountAmount: 2, installmentCount: 3, firstDueDate: "2026-11-15" });
 });
+
+test("a lista comeca so com contas em aberto; quitadas e todas ficam a um clique", async () => {
+  state.calls.length = 0;
+  let html = renderToStaticMarkup(await FinancialPage({ filter: "pagar" }));
+  expect(state.calls).toContainEqual(["v_financial_entries", "gt", "open_amount", 0]);
+  expect(html).toContain("Mostrando só as contas em aberto.");
+  expect(html).toContain("situacao=pago");
+  expect(html).toContain("situacao=todas");
+  state.calls.length = 0;
+  html = renderToStaticMarkup(await FinancialPage({ filter: "pagar", filters: { situacao: "todas" } }));
+  expect(state.calls.find(c => c[0] === "v_financial_entries" && c[2] === "open_amount")).toBeUndefined();
+  expect(html).not.toContain("Mostrando só as contas em aberto.");
+});
