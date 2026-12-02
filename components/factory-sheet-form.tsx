@@ -1,6 +1,6 @@
 import { SubmitButton } from "@/components/submit-button";
 import { saveFactorySheet } from "@/app/(crm)/factory-os-actions";
-import { CONDUCTOR_OPTIONS, SCREWS, SUPPORTS, calhaLabels, parseHeadcaps, type FactoryState } from "@/lib/factory-os";
+import { CONDUCTOR_OPTIONS, DEFAULT_SCREWS, SCREWS, SUPPORTS, calhaLabels, parseHeadcaps, type FactoryState } from "@/lib/factory-os";
 
 type Color = { id: string; name: string; ral: string | null };
 
@@ -21,7 +21,7 @@ export function FactorySheetForm({ state, colors, canEdit, back }: { state: Fact
       <div className="grid gap-3 sm:grid-cols-2">
         <label><span className="label">Entrega</span><select name="pickup" className="field w-full" defaultValue={s.pickup ? "sim" : "nao"}><option value="nao">Instalação</option><option value="sim">Retirada na empresa</option></select></label>
         {state.has_beiral && <label><span className="label">Suporte da calha de beiral</span><select name="support_type" className="field w-full" defaultValue={s.support_type ?? ""}><option value="">Escolha…</option>{SUPPORTS.map(v => <option key={v}>{v}</option>)}</select></label>}
-        <label><span className="label">Parafusos</span><select name="screws" className="field w-full" defaultValue={s.screws ?? ""}><option value="">Escolha…</option>{SCREWS.map(v => <option key={v}>{v}</option>)}</select></label>
+        <label><span className="label">Parafusos</span><select name="screws" className="field w-full" defaultValue={s.screws ?? DEFAULT_SCREWS}>{SCREWS.map(v => <option key={v}>{v}</option>)}</select></label>
         <label><span className="label">Vai para pintura?</span><select name="needs_paint" className="field w-full" defaultValue={s.needs_paint === null ? "" : s.needs_paint ? "sim" : "nao"}><option value="">Automático (pela cor das peças)</option><option value="sim">Sim</option><option value="nao">Não</option></select></label>
         <label><span className="label">Cor da pintura</span><select name="paint_color_id" className="field w-full" defaultValue={s.paint_color_id ?? ""}><option value="">—</option>{colors.map(c => <option key={c.id} value={c.id}>{c.name}{c.ral ? ` · RAL ${c.ral}` : ""}</option>)}</select></label>
         <label><span className="label">Observação da cor / outro RAL</span><input name="paint_notes" className="field w-full" maxLength={300} defaultValue={s.paint_notes ?? ""} /></label>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { AlertTriangle, Check, Lock, UserRound } from "lucide-react";
 import { qrIssue, qrStep } from "@/app/q/[token]/actions";
 import { listPending, removePending, savePending, shrinkPhoto, type PendingIssue } from "@/lib/factory-outbox";
-import { ISSUE_KINDS, brDate, checklist, conductorText, paintText, phaseName, qty, type FactoryPhase, type FactoryState } from "@/lib/factory-os";
+import { DEFAULT_SCREWS, ISSUE_KINDS, brDate, checklist, conductorText, paintText, phaseName, qty, type FactoryPhase, type FactoryState } from "@/lib/factory-os";
 
 const NAME_KEY = "os_nome";
 const offline = "Sem internet. Confira o sinal e toque de novo.";
@@ -129,7 +129,7 @@ export function FactoryQr({ token, state, changed }: { token: string; state: Fac
       <Info label="Entrega" value={sheet.pickup ? "Retirada na empresa" : "Instalação"} />
       <Info label="Cor / pintura" value={paintText(sheet, painted)} />
       {state.has_beiral && <Info label="Suporte" value={sheet.support_type ?? "Não informado"} />}
-      <Info label="Parafusos" value={sheet.screws ?? "Não informado"} />
+      <Info label="Parafusos" value={sheet.screws ?? DEFAULT_SCREWS} />
       <Info label="Cabeceiras" value={sheet.headcaps ?? "—"} />
       <Info label="Chaminé" value={sheet.chimney ?? "—"} />
     </dl>

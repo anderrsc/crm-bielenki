@@ -7,7 +7,7 @@ import { AlertTriangle, MapPin, MessageCircle, Navigation, Phone, Send } from "l
 import { installIssue, installStep, installUploads } from "@/app/q/i/[token]/actions";
 import { createClient } from "@/lib/supabase/client";
 import { listPending, removePending, savePending, shrinkPhoto, type Pending } from "@/lib/factory-outbox";
-import { ISSUE_KINDS, brDate, conductorText, paintText, phaseName, qty } from "@/lib/factory-os";
+import { DEFAULT_SCREWS, ISSUE_KINDS, brDate, conductorText, paintText, phaseName, qty } from "@/lib/factory-os";
 import { FAIL_REASONS, PRIORITIES, contactLinks, installChecklist, when, type InstallPhase, type InstallState } from "@/lib/install-os";
 import { CheckForm, Info, NamePicker, Step } from "@/components/factory-qr";
 
@@ -127,7 +127,7 @@ export function InstallQr({ token, state }: { token: string; state: InstallState
           <Info label="Prazo" value={factory.order.deadline ?? "A combinar"} />
           <Info label="Cor / pintura" value={paintText(factory.sheet, factory.needs_paint)} />
           {factory.has_beiral && <Info label="Suporte (gancho)" value={factory.sheet.support_type ?? "Não informado"} />}
-          <Info label="Parafusos" value={factory.sheet.screws ?? "Não informado"} />
+          <Info label="Parafusos" value={factory.sheet.screws ?? DEFAULT_SCREWS} />
           <Info label="Cabeceiras" value={factory.sheet.headcaps ?? "—"} />
           <Info label="Chaminé" value={factory.sheet.chimney ?? "—"} />
         </dl>

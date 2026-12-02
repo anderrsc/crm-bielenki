@@ -49,7 +49,7 @@ test("empresa nova recebe as cores caqui, preto e branco", async () => {
 test("corte exige OS preenchida e permissao do escritorio", async () => {
   const order = await newOrder([["Calha de Beiral", "Calhas | 0.5mm | 200 mm | Pintura Preto"]]);
   await row("select order_measure_decision($1,false)", [order]);
-  await expect(row("select order_release_cut($1)", [order])).rejects.toThrow(/tipo de suporte, cor \(RAL\) da pintura, tipo de parafuso/);
+  await expect(row("select order_release_cut($1)", [order])).rejects.toThrow(/tipo de suporte, cor \(RAL\) da pintura\)?$/);
   await save(order, { support_type: "Torcido", screws: "Inox", paint_notes: "RAL 9005" });
   await as(worker);
   try { await expect(row("select order_release_cut($1)", [order])).rejects.toThrow(/permissão do escritório/); }
@@ -174,4 +174,19 @@ test("ordem de producao de pedido de esquadrias nasce como esquadrias", async ()
   await db.query("delete from production_orders where order_id=$1", [order]);
   await db.query("insert into production_orders(company_id,production_number,order_id,status) values($1,$2,$3,'aguardando_material')", [company, `OP-ESQ-${seq}`, order]);
   expect((await row("select flow_type from production_orders where order_id=$1", [order])).flow_type).toBe("esquadrias");
+});
+
+test("producao pula a pintura quando o pedido nao tem nada para pintar", async () => {
+  const semCor = await newOrder([["Rufo convencional", "Rufos | 0.6mm | 200 mm | Aluminio Natural"]]);
+  await release(semCor);
+  await db.query("update production_orders set current_step=3 where order_id=$1", [semCor]);
+  const po = (await row("select id from production_orders where order_id=$1", [semCor])).id;
+  expect((await row("select advance_production_step($1) n", [po])).n).toBe(5);
+  expect((await row("select count(*)::int n from production_step_logs where production_order_id=$1 and step_number=4", [po])).n).toBe(1);
+  const comCor = await newOrder([["Calha de Beiral", "Calhas | 0.5mm | 200 mm | Pintura Marrom"]]);
+  await save(comCor, { support_type: "Grande", paint_notes: "caqui" });
+  await release(comCor);
+  await db.query("update production_orders set current_step=3 where order_id=$1", [comCor]);
+  const po2 = (await row("select id from production_orders where order_id=$1", [comCor])).id;
+  expect((await row("select advance_production_step($1) n", [po2])).n).toBe(4);
 });

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { SERVICE_KINDS, SERVICE_PRIORITY } from "@/lib/service-orders";
 import QRCode from "qrcode";
 import { factoryQrUrl, installQrUrl } from "@/lib/factory-os-link";
-import { conductorText, paintText, type FactoryState } from "@/lib/factory-os";
+import { DEFAULT_SCREWS, conductorText, paintText, type FactoryState } from "@/lib/factory-os";
 
 /** Ordem de serviço: cópia resumida do pedido para a equipe (1/4 de A4). */
 export type ServiceOrderSheet = {
@@ -63,7 +63,7 @@ async function loadFactoryPrint(db: SupabaseClient, orderId: string): Promise<Fa
     installQr: sheet.pickup ? null : await installQrImage(db, { p_order_id: orderId }),
     paint: paintText(sheet, state.phases.some(p => p.needs_paint)),
     support: state.has_beiral ? sheet.support_type ?? "________" : null,
-    screws: sheet.screws, headcaps: sheet.headcaps,
+    screws: sheet.screws ?? DEFAULT_SCREWS, headcaps: sheet.headcaps,
     extras: [sheet.chimney && `Chaminé: ${sheet.chimney}`, sheet.conductors.map(conductorText).join("; "), sheet.special_notes].filter(Boolean).join(" · "),
     missing: state.missing,
     items: state.items.map(i => ({ product: `${split ? `F${i.phase} · ` : ""}${i.product}`, description: i.description?.replaceAll("|", "·") ?? null, quantity: Number(i.quantity), unit: i.unit })),
