@@ -165,3 +165,13 @@ test("link: novo link cancela o antigo, expira depois da conclusao e anon nao ex
     expect((await row("select has_function_privilege('anon',$1,'execute') a, has_function_privilege('authenticated',$1,'execute') b", [`public.${fn}`]))).toEqual({ a: false, b: false });
   }
 });
+
+test("ordem de producao de pedido de esquadrias nasce como esquadrias", async () => {
+  const esq = (await row("select id from sale_types where company_id=$1 and name ilike 'Esquadrias%' limit 1", [company])).id;
+  const calhas = type; type = esq;
+  const order = await newOrder([["Porta de Giro", "Esquadrias"]]);
+  type = calhas;
+  await db.query("delete from production_orders where order_id=$1", [order]);
+  await db.query("insert into production_orders(company_id,production_number,order_id,status) values($1,$2,$3,'aguardando_material')", [company, `OP-ESQ-${seq}`, order]);
+  expect((await row("select flow_type from production_orders where order_id=$1", [order])).flow_type).toBe("esquadrias");
+});
