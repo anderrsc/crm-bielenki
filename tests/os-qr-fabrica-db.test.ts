@@ -190,3 +190,14 @@ test("producao pula a pintura quando o pedido nao tem nada para pintar", async (
   const po2 = (await row("select id from production_orders where order_id=$1", [comCor])).id;
   expect((await row("select advance_production_step($1) n", [po2])).n).toBe(4);
 });
+
+test("esquadrias nao exigem OS da fabrica para liberar o corte e nao entram no painel", async () => {
+  const esq = (await row("select id from sale_types where company_id=$1 and name ilike 'Esquadrias%' limit 1", [company])).id;
+  const calhas = type; type = esq;
+  const order = await newOrder([["Janela de Correr", "Esquadrias | 2 folhas"]]);
+  type = calhas;
+  expect((await row("select crm_private.os_missing($1) m", [order])).m).toEqual([]);
+  await row("select order_measure_decision($1,false)", [order]);
+  await row("select order_release_cut($1)", [order]);
+  expect((await row("select count(*)::int n from factory_board() where order_id=$1", [order])).n).toBe(0);
+});

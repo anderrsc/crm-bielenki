@@ -23,15 +23,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data, error } = await db.rpc("factory_order_state", { p_order_id: id });
   if (error || !data) return <p role="alert" className="card mx-auto max-w-xl p-6">{error && /factory_order_state|function/.test(error.message) ? "Falta aplicar a atualização do banco 20261202090000_os_qr_fabrica.sql." : "Pedido não encontrado ou sem permissão."}</p>;
   const state = data as FactoryState;
-  const [colors, canUpdate, canRelease, link, events, operation] = await Promise.all([
+  const [colors, canUpdate, canRelease, link, events, operation, install] = await Promise.all([
     db.from("paint_colors").select("id,name,ral,active").order("name"),
     db.rpc("has_table_access", { resource: "orders", action: "update" }),
     db.rpc("has_table_access", { resource: "cut_release", action: "update" }),
     db.from("os_qr_links").select("token").eq("order_id", id).eq("kind", "fabrica").is("revoked_at", null).maybeSingle(),
     db.from("factory_events").select("id,phase,step,worker_name,created_at").eq("order_id", id).order("created_at", { ascending: false }).limit(40),
     loadOrderOperation(db, id).catch(() => null),
+    loadInstallOffice(db, { orderId: id, saleId: state.order.sale_id }),
   ]);
-  const install = await loadInstallOffice(db, { orderId: id, saleId: state.order.sale_id });
   const photoPaths = state.issues.flatMap(i => i.photos);
   const signed = photoPaths.length ? (await db.storage.from("factory-photos").createSignedUrls(photoPaths, 1800)).data ?? [] : [];
   const photoUrl = new Map(signed.map(s => [s.path, s.signedUrl]));

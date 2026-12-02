@@ -33,7 +33,7 @@ export async function loadSaleWorkspace(db: SupabaseClient, id: string): Promise
   const access = Object.fromEntries(permissions);
   const empty = { data: [], error: null };
   const [orderResult, quoteResult, entriesResult] = await Promise.all([
-    access["orders:select"] ? db.from("orders").select("id,order_number,operational_status,next_action,blocked_reason").eq("sale_id", id).eq("company_id", sale.company_id).maybeSingle() : { data: null, error: null },
+    access["orders:select"] ? db.from("orders").select("id,order_number,operational_status,next_action,blocked_reason,sale_type:sale_types(name)").eq("sale_id", id).eq("company_id", sale.company_id).maybeSingle() : { data: null, error: null },
     access["quotes:select"] ? db.from("quotes").select("id,quote_number").eq("sale_id", id).eq("company_id", sale.company_id).maybeSingle() : { data: null, error: null },
     access["financial_entries:select"] ? db.from("financial_entries").select("id,description,total_amount,paid_amount,open_amount,due_date,status,interest_amount,discount_amount,installment_count,first_installment_due_date").eq("sale_id", id).eq("company_id", sale.company_id).eq("entry_type", "receber").order("due_date").order("id") : empty,
   ]);
