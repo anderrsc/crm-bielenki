@@ -1,6 +1,6 @@
 const resources: Record<string, string> = {
   clientes: "clients", pipeline: "leads", orcamentos: "quotes", vendas: "sales",
-  pedidos: "orders", compras: "purchase_orders", fornecedores: "suppliers",
+  pedidos: "orders", obras: "orders", compras: "purchase_orders", fornecedores: "suppliers",
   estoque: "materials", producao: "production_orders", instalacoes: "installations", servicos: "service_orders",
   financeiro: "financial_entries", relatorios: "sales", auditoria: "audit_logs",
   agenda: "operational_events", medicoes: "measurements", "tabela-calhas": "gutter_prices",
@@ -8,10 +8,12 @@ const resources: Record<string, string> = {
   funcionarios: "profiles", usuarios: "profiles", atendimento: "conversations", fiscal: "fiscal",
 };
 
-export const moduleResources = [...new Set([...Object.values(resources), "bank_reconciliation", "financial_recurrences", "financial_exports"])];
+export const moduleResources = [...new Set([...Object.values(resources), "bank_reconciliation", "financial_recurrences", "financial_exports", "stock_movements"])];
 
 export function moduleAccess(pathname: string) {
   const [, section, page] = pathname.split("/");
+  // Chegada de materiais: quem mexe no estoque (compras, produção, estoque), sem precisar ver as ordens ou as compras.
+  if (section === "producao" && page === "chegadas") return { resource: "stock_movements", management: false };
   if ((section === "financeiro" && page === "relatorios")||(section==='api'&&page==='financeiro')) return { resource: "financial_exports", management: false };
   if (section === "financeiro" && page === "recorrencias") return { resource: "financial_recurrences", management: false };
   if (section === "financeiro" && page === "conciliacao") return { resource: "bank_reconciliation", management: false };

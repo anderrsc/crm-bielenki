@@ -24,7 +24,8 @@ beforeAll(async () => {
   await db.query("insert into profiles(id,company_id,full_name) values($1,$2,'Sem acesso')", [denied, company]);
   await as(manager);
   client = (await row("insert into clients(company_id,name,phone) values($1,'Cliente Operacao','47999990222') returning id", [company])).id;
-  type = (await row("select id from sale_types where company_id=$1 limit 1", [company])).id;
+  // Calhas: esquadrias, fachadas e portões têm a trilha de etapas, onde nada trava.
+  type = (await row("select id from sale_types where company_id=$1 and name='Calhas instaladas'", [company])).id;
 });
 afterAll(async () => { await db?.close(); });
 

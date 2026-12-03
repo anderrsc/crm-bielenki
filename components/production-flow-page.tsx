@@ -32,8 +32,18 @@ type Order = {
   status: string;
   planned_end: string | null;
   responsible: { full_name: string } | null;
-  order: { id?: string; order_number: string; sale_id?: string | null; op_stage?: string | null; client?: { name: string; phone?: string | null; neighborhood?: string | null; city?: string | null } } | null;
+  order: { id?: string; order_number: string; sale_id?: string | null; op_stage?: string | null; operational_status?: string | null; installation_status?: string | null; client?: { name: string; phone?: string | null; neighborhood?: string | null; city?: string | null } } | null;
+  trail?: { installed: boolean; missingMaterial?: boolean } | null;
 };
+
+/** Obras com trilha de etapas entre os pedidos informados, e se a etapa "Instalado" está resolvida. */
+async function loadTrails(db: Awaited<ReturnType<typeof createClient>>, orderIds: string[]) {
+  const trails = new Map<string, { installed: boolean }>();
+  if (!orderIds.length) return trails;
+  const { data } = await db.from("order_checklist_items").select("order_id,status").eq("stage_key", "instalado").in("order_id", orderIds);
+  for (const row of (data ?? []) as { order_id: string; status: string }[]) trails.set(row.order_id, { installed: row.status === "concluido" });
+  return trails;
+}
 
 type StepLog = {
   id: string;
@@ -79,7 +89,7 @@ export async function ProductionFlowPage({
         .select(
           "id,production_number,flow_type,current_step,status,planned_start,planned_end,notes," +
             "responsible:profiles!production_orders_responsible_id_fkey(full_name)," +
-            "order:orders(order_number,sale_id,op_stage,client:clients(name))"
+            "order:orders(id,order_number,sale_id,op_stage,operational_status,installation_status,client:clients(name))"
         )
         .eq("id", id)
         .single(),
@@ -111,8 +121,11 @@ export async function ProductionFlowPage({
     // Pedido finalizado encerra a producao onde ela estava; reabrir uma etapa do pedido devolve a ordem.
     const closedWithOrder = !isFinished && order.status === "finalizado";
     const open = !isFinished && !closedWithOrder;
-    // Pedido novo ainda sem liberacao para corte: a producao espera a etapa de medidas.
-    const waitingCut = open && !!order.order?.op_stage && order.order.op_stage !== "liberado_corte";
+    const trail = order.order?.id ? (await loadTrails(db, [order.order.id])).get(order.order.id) : undefined;
+    const cutPending = open && !!order.order?.op_stage && order.order.op_stage !== "liberado_corte";
+    // Pedido novo ainda sem liberacao para corte: a producao espera a etapa de medidas. Na obra com
+    // trilha nada trava: vira aviso.
+    const waitingCut = cutPending && !trail;
 
     return (
       <div className="mx-auto max-w-4xl">
@@ -226,6 +239,12 @@ export async function ProductionFlowPage({
             {order.order?.sale_id && <Link href={`/vendas/${order.order.sale_id}#etapa-operacional`} className="button mt-4 inline-flex">Resolver etapa do pedido</Link>}
           </div>
         )}
+        {trail && cutPending && (
+          <div role="alert" className="card mb-4 border-amber-300 bg-amber-50/60 p-4 text-sm">
+            <b>Aviso:</b> as medidas deste pedido ainda não foram liberadas para corte. A produção pode seguir mesmo assim.
+            {order.order?.sale_id && <> <Link href={`/vendas/${order.order.sale_id}#etapa-operacional`} className="font-semibold underline">Ver medidas</Link></>}
+          </div>
+        )}
         {open && !waitingCut && (
           <div className="card p-6">
             <h2 className="mb-4 font-semibold">
@@ -283,6 +302,7 @@ export async function ProductionFlowPage({
             <p className="text-lg font-semibold text-emerald-700">
               ✓ Produção concluída em {steps.length} etapas
             </p>
+            {trail && order.order?.id && <Link href={`/pedidos/${order.order.id}#checklist-operacional`} className="button mt-4 inline-flex">Seguir na trilha da obra</Link>}
           </div>
         )}
       </div>
@@ -295,14 +315,16 @@ export async function ProductionFlowPage({
     .select(
       "id,production_number,flow_type,current_step,status,planned_end,created_at," +
         "responsible:profiles!production_orders_responsible_id_fkey(full_name)," +
-        "order:orders(id,order_number,sale_id,op_stage,client:clients(name,phone,neighborhood,city))"
+        "order:orders(id,order_number,sale_id,op_stage,operational_status,installation_status,client:clients(name,phone,neighborhood,city))"
     )
     .neq("status", "cancelado")
     .order("created_at", { ascending: false })
     .limit(150);
 
   const { data: orders } = filter ? await q.eq("flow_type", filter) : await q;
-  const rows = (orders ?? []) as unknown as Order[];
+  const found = (orders ?? []) as unknown as Order[];
+  const trails = await loadTrails(db, found.map((o) => o.order?.id).filter((v): v is string => !!v));
+  const rows = found.map((o) => ({ ...o, trail: trails.get(o.order?.id ?? "") ?? null }));
   // Quem trabalhou em cada ordem: o responsável dela e os responsáveis das etapas.
   const stepPeople = rows.length
     ? await db
@@ -424,8 +446,10 @@ export async function ProductionFlowPage({
 function ProductionCard({ order, people, overdue, waiting }: { order: Order; people: string[]; overdue: boolean; waiting: boolean }) {
   const steps = stepList(order.flow_type);
   const finished = phaseOf(order) === "concluido";
+  // Obra com trilha: a fábrica já terminou, o cartão segue em instalar e pós-venda.
+  const made = !finished && (order.current_step > steps.length || order.status === "finalizado");
   const stepName = finished ? "Concluído" : steps[order.current_step - 1];
-  const pct = finished ? 100 : Math.round(((order.current_step - 1) / steps.length) * 100);
+  const pct = finished || made ? 100 : Math.round(((order.current_step - 1) / steps.length) * 100);
   const client = order.order?.client;
   const place = [client?.neighborhood, client?.city].filter(Boolean).join(" · ");
   const installing = !finished && order.flow_type !== "esquadrias" && order.current_step === 6;
@@ -440,7 +464,7 @@ function ProductionCard({ order, people, overdue, waiting }: { order: Order; peo
       <p className="mt-1 text-xs text-ink/55">
         {order.order?.order_number ? `Pedido ${order.order.order_number} · ` : ""}{order.production_number}{place ? ` · ${place}` : ""}
       </p>
-      <p className="mt-2 text-xs font-semibold">{waiting ? OP_STAGE_LABEL[order.order?.op_stage ?? ""] ?? "Aguardando medidas" : finished ? "✓ Concluído" : `Etapa ${order.current_step}/${steps.length}: ${stepName}`}</p>
+      <p className="mt-2 text-xs font-semibold">{waiting ? OP_STAGE_LABEL[order.order?.op_stage ?? ""] ?? "Aguardando medidas" : finished ? "✓ Concluído" : made ? "✓ Produção concluída" : `Etapa ${order.current_step}/${steps.length}: ${stepName}`}</p>
       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-sand">
         <div className={`h-full rounded-full ${finished ? "bg-emerald-600" : overdue ? "bg-red-500" : "bg-brand-strong"}`} style={{ width: `${pct}%` }} />
       </div>
@@ -450,7 +474,8 @@ function ProductionCard({ order, people, overdue, waiting }: { order: Order; peo
       <p className={`mt-0.5 text-xs text-ink/55 ${people.length ? "" : "italic"}`}>{people.join(", ") || "Sem funcionário"}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {waiting && order.order?.sale_id && <Link href={`/vendas/${order.order.sale_id}#etapa-operacional`} className="button w-full justify-center">Resolver etapa</Link>}
-        {!finished && !waiting && (
+        {made && order.order?.id && <Link href={`/pedidos/${order.order.id}#checklist-operacional`} className="button w-full justify-center">Seguir na trilha</Link>}
+        {!finished && !made && !waiting && (
           <form action={advanceProductionStep} className="w-full">
             <input type="hidden" name="production_order_id" value={order.id} />
             <input type="hidden" name="_list" value="1" />

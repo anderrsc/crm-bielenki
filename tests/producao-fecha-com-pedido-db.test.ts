@@ -15,7 +15,8 @@ beforeAll(async () => {
   company = (await rows("select bootstrap_company('Produção',null,$1) id", [admin]))[0].id;
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [admin]);
   client = (await rows("insert into clients(company_id,name) values($1,'Cliente') returning id", [company]))[0].id;
-  type = (await rows("select id from sale_types where company_id=$1 limit 1", [company]))[0].id;
+  // Calhas: esquadrias, fachadas e portões têm a trilha de etapas no lugar deste checklist.
+  type = (await rows("select id from sale_types where company_id=$1 and name='Calhas instaladas'", [company]))[0].id;
 });
 afterAll(async () => { await db?.close(); });
 
@@ -66,7 +67,8 @@ test("reabrir uma etapa reabre o pedido e devolve a produção ao ponto em que e
   expect(await orderRow(order)).toEqual({ operational_status: "novo", next_action: "Concluir etapa reaberta do checklist" });
   expect(await production(order)).toMatchObject({ status: "em_producao", current_step: 3, closed_by_order_from: null, finished_at: null });
   await rows("select advance_production_step($1)", [id]);
-  expect((await production(order)).current_step).toBe(4);
+  // Calhas sem pintura pula da Dobra (3) para o Agendamento (5).
+  expect((await production(order)).current_step).toBe(5);
   // Concluir de novo fecha de novo.
   await finish(order);
   expect(await production(order)).toMatchObject({ status: "finalizado", closed_by_order_from: "em_producao" });
