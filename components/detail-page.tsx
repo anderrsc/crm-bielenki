@@ -7,19 +7,23 @@ import { ModuleConfig } from "@/lib/modules";
 import { getRequestClient } from "@/lib/supabase/server";
 import { money, shortDate } from "@/lib/utils";
 import { OrderProductionPhotos } from "./order-production-photos";
+import { OrderWorkTrail } from "./order-work-trail";
+import { loadWorkTrail } from "@/lib/work-trail-server";
 
-export async function DetailPage({ config, id, error: actionError, base }: { config: ModuleConfig; id: string; subpage?: string; error?: string; base?: string }) {
+export async function DetailPage({ config, id, error: actionError, notice, base }: { config: ModuleConfig; id: string; subpage?: string; error?: string; notice?: string; base?: string }) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return <Missing />;
   const db = await getRequestClient();
   const [{ data, error }, checklistResult] = await Promise.all([
     db.from(config.table).select(config.table === "clients" ? `${config.select},address,neighborhood,postal_code` : config.select).eq("id", id).single(),
     config.table === "v_order_overview"
-      ? db.from("order_checklist_items").select("id,title,status,due_date,completed_at,notes,responsible:profiles(full_name),sort_order").eq("order_id", id).order("sort_order")
+      ? db.from("order_checklist_items").select("id,title,status,due_date,completed_at,notes,responsible:profiles!order_checklist_items_responsible_id_fkey(full_name),sort_order").eq("order_id", id).order("sort_order")
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (error || !data) return <Missing message={error?.message} />;
   const record = data as unknown as Record<string, unknown>;
   const checklist = (checklistResult.data as unknown as Record<string, unknown>[]) ?? [];
+  // Esquadrias, fachadas e portões têm a trilha das 13 etapas no lugar do checklist.
+  const trail = config.table === "v_order_overview" ? await loadWorkTrail(db, id) : null;
   const title = String(record.name ?? record.order_number ?? record.sale_number ?? record.quote_number ?? config.singular);
 
   const postalCode = typeof record.postal_code === "string" ? record.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "";
@@ -39,7 +43,9 @@ export async function DetailPage({ config, id, error: actionError, base }: { con
     </div>
     {config.table === "v_order_overview" && <OrderAluminumCost orderId={id} />}
     {config.table === "v_order_overview" && <OrderProductionPhotos orderId={id} />}
-    {config.table === "v_order_overview" && <div id="checklist-operacional" className="card mt-5 scroll-mt-28 overflow-hidden">
+    {notice && trail && <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice.slice(0, 200)}</p>}
+    {trail && <OrderWorkTrail data={trail} />}
+    {config.table === "v_order_overview" && !trail && <div id="checklist-operacional" className="card mt-5 scroll-mt-28 overflow-hidden">
       <div className="border-b p-5"><h2 className="font-semibold">Checklist operacional</h2><p className="text-xs text-ink/45">{checklist.filter((x) => x.status === "concluido").length} de {checklist.length} etapas concluídas</p></div>
       <div className="divide-y">{checklist.length ? checklist.map((item) => <form action={toggleChecklistItem} className="flex items-center gap-4 p-4" key={String(item.id)}>
         <input type="hidden" name="id" value={String(item.id)} /><input type="hidden" name="order_id" value={id} /><input type="hidden" name="status" value={String(item.status)} />

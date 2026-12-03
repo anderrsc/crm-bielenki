@@ -73,6 +73,8 @@ const CompanyIdentityEditor = dynamic(() => import("@/components/company-identit
 import { type DocumentTemplate } from "@/components/templates-page";
 import { draftOwner } from "@/lib/quote-draft-server";
 import { MeasurementBoard } from "@/components/measurement-board";
+import { ArrivalsPage } from "@/components/arrivals-board";
+import { WorksBoard, WorksStrip } from "@/components/works-board";
 import { MeasurementFile } from "@/components/measurement-file";
 import { MeasurementSheet } from "@/components/measurement-sheet";
 import type { MeasureRow } from "@/lib/measurements";
@@ -212,12 +214,14 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
   if (path[0] === "auditoria") { const h = search as HistoryFilters; return <AuditLogPage tabela={h.tabela} usuario={h.usuario} acao={h.acao} de={h.de} ate={h.ate} busca={h.busca} pagina={h.pagina} />; }
   if (path[0] === "pendencias") return <PendingCenter category={(search as { categoria?: string }).categoria} />;
   if (path[0] === "agenda") {
-    try { const [events, services] = await Promise.all([getAgendaEvents(), getPendingServices()]); return <div className="agenda-stack"><div className="agenda-after mb-4"><OperationalIndicators /></div><div className="agenda-after"><OperationalPending /></div><AgendaPage initialEvents={events} initialPending={services} /></div>; }
+    try { const [events, services] = await Promise.all([getAgendaEvents(), getPendingServices()]); return <div className="agenda-stack"><div className="agenda-after mb-4"><OperationalIndicators /></div><div className="agenda-after"><OperationalPending /></div><WorksStrip /><AgendaPage initialEvents={events} initialPending={services} /></div>; }
     catch { return <AgendaPage initialEvents={[]} initialError="Não foi possível carregar a agenda. Verifique a conexão e as migrações." />; }
   }
+  if (path[0] === "obras" && !path[1]) { const s = search as { q?: string; situacao?: string; erro?: string }; return <>{s.erro && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{s.erro}</p>}<WorksBoard search={s.q} situation={s.situacao} /></>; }
   if (path[0] === "busca") return <GlobalSearch query={search.q} />;
   if (path[0] === "pipeline") return <PipelinePage error={search.erro} created={(search as { criado?: string }).criado === "1"} filters={search as never} />;
   if (path[0] === "relatorios") return <ReportsPage start={(search as { inicio?: string }).inicio} end={(search as { fim?: string }).fim} />;
+  if (path[0] === "producao" && path[1] === "chegadas" && !path[2]) { const s = search as { q?: string; ok?: string; erro?: string }; return <ArrivalsPage search={s.q} ok={s.ok} error={s.erro} />; }
   if (path[0] === "producao" && path[1] === "materiais-do-pedido") return <OrderMaterialsPage error={search.erro} received={(search as { recebido?: string }).recebido === "1"} />;
   if (path[0] === "producao" && path[1] && path[1] !== "materiais-do-pedido") return <ProductionFlowPage id={path[1]} error={search.erro} aviso={(search as { aviso?: string }).aviso} />;
   if (path[0] === "producao") { const p = search as { tipo?: string; aviso?: string; funcionario?: string; de?: string; ate?: string; atrasados?: string }; return <ProductionFlowPage filter={p.tipo} error={search.erro} search={search.q} aviso={p.aviso} person={p.funcionario} from={p.de} to={p.ate} late={p.atrasados === "1"} />; }
@@ -314,7 +318,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
   const config = modules[key];
   if (!config) return <ComingSoon name={path[0] ?? "Página"} />;
   const isMaterialsList = path[0] === "producao" && path[1] === "materiais-do-pedido";
-    if (path[1] && path[1] !== "novo" && !isMaterialsList) return <DetailPage config={config} id={path[1]} subpage={path[2]} error={search.erro} base={path[0]} />;
+    if (path[1] && path[1] !== "novo" && !isMaterialsList) return <DetailPage config={config} id={path[1]} subpage={path[2]} error={search.erro} notice={(search as { ok?: string }).ok} base={path[0]} />;
   const PAGE_SIZE = 50;
   const page = pageNumber((search as { pagina?: string }).pagina);
   const from = (page - 1) * PAGE_SIZE;

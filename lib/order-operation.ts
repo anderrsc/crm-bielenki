@@ -1,9 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrderOperation, Person } from "@/components/order-operation-card";
+import { describeChanges } from "@/lib/work-trail";
 
 export type OrderOperationData = { op: OrderOperation; people: Person[]; canUpdate: boolean; isManager: boolean; history: { action: string; at: string; who: string | null; detail: string | null }[] };
 
 const ACTION_LABEL: Record<string, string> = {
+  ETAPAS_OBRA: "Marcou etapas da obra", NUMERO_WVETRO: "Atualizou o número WVetro",
   DECISAO_MEDIDAS: "Definiu a conferência de medidas", NOVA_CONFERENCIA: "Pediu nova conferência de medidas", CONFERENCIA_AGENDADA: "Agendou a conferência",
   CONFERENCIA_CONCLUIDA: "Registrou o resultado da conferência", MEDIDAS_VALIDADAS: "Validou as medidas", LIBERADO_CORTE: "Liberou para corte",
 };
@@ -24,7 +26,9 @@ export async function loadOrderOperation(db: SupabaseClient, orderId: string): P
   const c = check.data as unknown as { status: string; scheduled_at: string | null; notes: string | null; responsible: { full_name?: string } | null } | null;
   const history = ((logs.data ?? []) as unknown as { action: string; created_at: string; new_data: Record<string, unknown> | null; profile: { full_name?: string } | null }[]).map((l) => {
     const d = l.new_data ?? {};
-    const detail = l.action === "DECISAO_MEDIDAS" ? (d.precisa_conferencia ? "precisa de conferência" : "medidas já conferidas")
+    const detail = l.action === "ETAPAS_OBRA" ? describeChanges(d.mudancas)
+      : l.action === "NUMERO_WVETRO" ? String(d.numero ?? "sem número")
+      : l.action === "DECISAO_MEDIDAS" ? (d.precisa_conferencia ? "precisa de conferência" : "medidas já conferidas")
       : l.action === "CONFERENCIA_CONCLUIDA" ? [RESULT_LABEL[String(d.resultado)] ?? null, d.observacoes ? String(d.observacoes) : null].filter(Boolean).join(" · ")
       : d.observacoes ? String(d.observacoes) : null;
     return { action: ACTION_LABEL[l.action] ?? l.action, at: l.created_at, who: l.profile?.full_name ?? null, detail: detail || null };

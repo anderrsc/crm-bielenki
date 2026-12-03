@@ -469,7 +469,7 @@ export async function createManualPurchase(formData:FormData) {
   const db=await createClient();let payload:unknown;try{payload=JSON.parse(String(formData.get("payload")))}catch{redirect("/compras/nova?erro=Dados da compra inválidos");}
   const {data,error}=await db.rpc("create_manual_purchase",{p_payload:payload});if(error)redirect(`/compras/nova?erro=${encodeURIComponent(error.message)}`);
   await savePurchaseCodesAndAttachment(db,String(data),payload);
-  revalidatePath("/compras");revalidatePath("/financeiro");redirect(`/compras/${data}`);
+  revalidatePath("/compras");revalidatePath("/financeiro");revalidatePath("/producao/chegadas");redirect(`/compras/${data}?nova=1`);
 }
 
 /** Códigos dos itens (nota/orçamento do fornecedor) e o arquivo lido pela IA ficam na compra. Falha aqui não desfaz a compra. */
@@ -493,14 +493,16 @@ async function savePurchaseCodesAndAttachment(db:Awaited<ReturnType<typeof creat
 export async function createWindowQuote(formData:FormData){
   normalizeRegistrationForm(formData);
   const db=await createClient();const draft=quoteDraftFrom(formData);const keep=draft?`&rascunho=${draft.id}`:"";let payload:unknown;try{payload=JSON.parse(String(formData.get("payload")||"{}"));}catch{redirect(`/orcamentos/esquadrias?erro=Dados inválidos${keep}`);}
-  const parsed=z.object({client_id:z.string().uuid(),discount:z.number().nonnegative(),freight:z.number().nonnegative(),notes:z.string(),valid_until:z.string(),installation_deadline:z.string(),installation_duration_minutes:z.number().int().min(1).max(14400).nullable().optional(),hide_unit_prices:z.boolean().optional(),items:z.array(z.object({product:text,line:z.string(),measurements:text,glass:z.string(),accessories:z.string(),color:z.string(),quantity:z.number().positive(),unit_price:z.number().nonnegative()})).min(1)}).safeParse(payload);
+  const parsed=z.object({client_id:z.string().uuid(),discount:z.number().nonnegative(),freight:z.number().nonnegative(),notes:z.string(),valid_until:z.string(),installation_deadline:z.string(),installation_duration_minutes:z.number().int().min(1).max(14400).nullable().optional(),hide_unit_prices:z.boolean().optional(),wvetro_number:z.string().trim().max(30).optional(),items:z.array(z.object({product:text,line:z.string(),measurements:text,glass:z.string(),accessories:z.string(),color:z.string(),quantity:z.number().positive(),unit_price:z.number().nonnegative()})).min(1)}).safeParse(payload);
   if(!parsed.success)redirect(`/orcamentos/esquadrias?erro=Revise os itens do orçamento${keep}`);
-  const {hide_unit_prices:hideUnitPrices,...windowPayload}=parsed.data;
+  const {hide_unit_prices:hideUnitPrices,wvetro_number:wvetroNumber,...windowPayload}=parsed.data;
   const already=await quoteFromDraft(db,draft);if(already)redirect(`/orcamentos/${already}?rascunho-salvo=${draft!.id}`);
   const {data,error}=await db.rpc("create_window_quote",{p_payload:windowPayload});if(error)redirect(`/orcamentos/esquadrias?erro=${encodeURIComponent(error.message)}${keep}`);
   const saved=data?await finishQuoteDraft(db,draft,"esquadrias",String(data)):"";
   // Proposta importada do WVetro com o total repartido: a impressão mostra só itens e total.
   if(data&&hideUnitPrices)await db.from("quotes").update({hide_unit_prices:true}).eq("id",String(data));
+  // Número da obra no WVetro: o pedido o herda na aprovação.
+  if(data&&wvetroNumber)await db.from("quotes").update({wvetro_number:wvetroNumber}).eq("id",String(data));
   if(data){const attachments=await saveDraftQuoteAttachments(String(data),formData);if(attachments.error)redirect(`/orcamentos/${data}?erro=${encodeURIComponent('Orçamento salvo. '+attachments.error)}${saved}`);}
   if(data)await setSellerToCurrentUser(db,String(data));
   if(data)await schedulePdfPregeneration(db,String(data));

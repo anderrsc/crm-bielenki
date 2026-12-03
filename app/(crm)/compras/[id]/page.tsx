@@ -14,7 +14,7 @@ import { undoStockReceipt, undoStockReceipts } from "@/app/(crm)/undo-actions";
 type Po = { id: string; attachment_path?: string | null; attachment_name?: string | null; order_number: string; status: string; total: number; paid_amount: number; open_amount: number; ordered_at: string | null; expected_at: string | null; received_at: string | null; notes: string | null; supplier_id: string; order_id: string | null; supplier: { name: string } | null; order: { id: string; order_number: string; client: { name: string } | null } | null };
 type Item = { id: string; code?: string | null; description: string; category: string | null; unit: string; purchased_quantity: number; received_quantity: number; pending_quantity: number; unit_price: number; total: number };
 
-export default async function PurchasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string; aviso?: string }> }) {
+export default async function PurchasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string; aviso?: string; nova?: string }> }) {
   const { id } = await params;
   const search = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
@@ -50,6 +50,11 @@ export default async function PurchasePage({ params, searchParams }: { params: P
     {search.erro && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{search.erro.slice(0, 200)}</p>}
     {search.aviso && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm font-medium text-amber-900">{search.aviso.slice(0, 120)}</p>}
     {search.ok && <p className="rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">{search.ok.slice(0, 80)}</p>}
+    {pending && !cancelled && <section aria-label="Aviso para a produção" className={`card flex flex-wrap items-center gap-3 p-4 ${search.nova ? "border-emerald-300 bg-emerald-50" : ""}`}>
+      <p className="min-w-56 flex-1 text-sm">{search.nova && <b className="block text-emerald-800">Compra salva.</b>}A produção acompanha esta compra em <Link className="font-semibold underline" href="/producao/chegadas">Materiais a chegar</Link>, sem valores.
+        {!po.expected_at && <span className="block font-semibold text-amber-800">Sem previsão de entrega: preencha em “Corrigir esta compra” para a produção saber quando chega.</span>}</p>
+      <a className="button" href={`/api/chegadas/pdf?compra=${po.id}`}>PDF para a produção</a>
+    </section>}
     <section className="card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="text-xs font-semibold text-forest">Compra</p><h1 className="mt-1 text-2xl font-semibold">{po.order_number}</h1>
@@ -96,7 +101,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
         {canEdit.data === true && !cancelled && <div className="mb-1 flex justify-end"><CheckAll name="movement_ids" label="Marcar / desmarcar todas" /></div>}
         <ul className="divide-y divide-sand text-sm">{movList.filter((m) => m.movement_type === "entrada").map((m) => <li key={m.id} className="flex items-center gap-3 py-2">
           {canEdit.data === true && !cancelled ? <input type="checkbox" name="movement_ids" value={m.id} disabled={undone.has(m.id)} aria-label={`Selecionar ${m.item?.description}`} /> : null}
-          <span className="flex-1">{shortDate(m.created_at)} · {m.item?.description} · {Number(m.quantity)} {m.item?.unit} · {m.location?.name ?? "—"}</span>
+          <span className="flex-1">{shortDate(m.created_at)} · {m.item?.description} · {Number(m.quantity)} {m.item?.unit} · {m.location?.name ?? "—"}{m.notes?.startsWith("Chegada confirmada") && <span className="block text-xs text-ink/55">{m.notes}</span>}</span>
           {undone.has(m.id) && <span className="rounded-lg bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">Desfeita</span>}
         </li>)}</ul>
         {canEdit.data === true && !cancelled && <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-sand pt-3">
