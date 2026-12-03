@@ -52,7 +52,7 @@ test("item digitado na ficha continua lá depois de fechar a tela", () => {
 });
 
 test("pelo QR não há login: pede só o nome e mostra a ficha", async () => {
-  open.mockResolvedValue({ sheet: { client: { name: "Maria", phone: null, address: "Rua A", neighborhood: null, city: null, state: null }, saleNumber: null, items: extras().items, media: [{ id: "v1", kind: "video", name: "obra.mp4", url: "https://arquivos.test/obra.mp4" }] } });
+  open.mockResolvedValue({ sheet: { client: { name: "Maria", phone: null, address: "Rua A", neighborhood: null, city: null, state: null }, saleNumber: null, measure: null, items: extras().items, media: [{ id: "v1", kind: "video", name: "obra.mp4", url: "https://arquivos.test/obra.mp4" }] } });
   render(<SheetQr token="abc" />);
   expect(screen.queryByText("Maria")).toBeNull();
   fireEvent.change(screen.getByLabelText("Seu nome"), { target: { value: "Carlos" } });
@@ -60,4 +60,13 @@ test("pelo QR não há login: pede só o nome e mostra a ficha", async () => {
   expect(await screen.findByText("Maria")).toBeTruthy();
   expect(open).toHaveBeenCalledWith("abc", "Carlos");
   expect(screen.getByText("obra.mp4")).toBeTruthy();
+});
+test("o QR da folha de medida mostra a visita e o atalho para o sistema", async () => {
+  open.mockResolvedValue({ sheet: { client: { name: "João", phone: null, address: null, neighborhood: null, city: null, state: null }, saleNumber: null, items: [], media: [], measure: { id: "m1", number: "MED-2026-00001", when: "seg., 07/12, 08:10", responsible: "Ana", service: "Calhas", notes: "Portão azul", orderNumber: null } } });
+  render(<SheetQr token="abc" />);
+  fireEvent.change(screen.getByLabelText("Seu nome"), { target: { value: "Carlos" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ver a ficha" }));
+  expect(await screen.findByText("Folha de medida · MED-2026-00001")).toBeTruthy();
+  expect(screen.getByText("Portão azul", { exact: false })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Abrir no sistema (precisa de login)" }).getAttribute("href")).toBe("/medicoes/m1");
 });
