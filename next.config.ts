@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
       deploymentId: process.env.RAILWAY_GIT_COMMIT_SHA || process.env.DEPLOY_ID || undefined,
       async headers() { return [{ source: "/:path*", headers: securityHeaders }]; },
       experimental: { serverActions: { bodySizeLimit: "12mb" } },
-      outputFileTracingIncludes: { "/*": ["./public/catalogo/pecas/*.png", "./public/catalogo/obra/*.png", "./public/brand/*.svg", "./public/avisos/*.png", "./public/fonts/*"] },
+      outputFileTracingIncludes: { "/*": ["./public/catalogo/pecas/*.png", "./public/catalogo/obra/*.png", "./public/brand/*.svg", "./public/brand/*.png", "./public/avisos/*.png", "./public/fonts/*"] },
       serverExternalPackages: ["@sparticuz/chromium-min", "puppeteer-core"],
 };
       

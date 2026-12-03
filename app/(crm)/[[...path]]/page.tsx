@@ -42,6 +42,7 @@ import { GlobalSearch } from "@/components/global-search";
 import { PipelinePage } from "@/components/pipeline-page";
 import { ReportsPage } from "@/components/reports-page";
 import { OrderMaterialsPage } from "@/components/order-materials-page";
+import { ContractPage, ContractTemplatePage } from "@/components/contract-page";
 import { InstallationChecklistPage } from "@/components/installation-checklist-page";
 import { InstallationBoard } from "@/components/installation-board";
 import { GutterPricesPage } from "@/components/gutter-prices-page";
@@ -219,6 +220,8 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     catch { return <AgendaPage initialEvents={[]} initialError="Não foi possível carregar a agenda. Verifique a conexão e as migrações." />; }
   }
   if (path[0] === "obras" && !path[1]) { const s = search as { q?: string; situacao?: string; erro?: string }; return <>{s.erro && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{s.erro}</p>}<WorksBoard search={s.q} situation={s.situacao} /></>; }
+  if (path[0] === "pedidos" && path[1] && path[2] === "contrato" && !path[3]) { const s = search as { ok?: string; erro?: string }; return <ContractPage orderId={path[1]} ok={s.ok} error={s.erro} />; }
+  if (path[0] === "contratos" && path[1] === "modelo" && !path[2]) { const s = search as { ok?: string; erro?: string }; return <ContractTemplatePage ok={s.ok} error={s.erro} />; }
   if (path[0] === "busca") return <GlobalSearch query={search.q} />;
   if (path[0] === "pipeline") return <PipelinePage error={search.erro} created={(search as { criado?: string }).criado === "1"} filters={search as never} />;
   if (path[0] === "relatorios") return <ReportsPage start={(search as { inicio?: string }).inicio} end={(search as { fim?: string }).fim} />;

@@ -16,7 +16,7 @@ function upTo999(n: number): string {
 
 const SCALES: Array<[string, string]> = [["", ""], ["mil", "mil"], ["milhão", "milhões"], ["bilhão", "bilhões"]];
 
-function integerWords(n: number): string {
+export function integerWords(n: number): string {
   if (n === 0) return "zero";
   const groups: number[] = [];
   for (let v = n; v > 0; v = Math.floor(v / 1000)) groups.push(v % 1000);

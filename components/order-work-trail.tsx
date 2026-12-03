@@ -21,7 +21,7 @@ export function OrderWorkTrail({ data }: { data: WorkTrailData }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="font-semibold">Trilha da obra</h2>
           <p className="text-xs text-ink/55">{progress.done} de {progress.total} etapas resolvidas{progress.next ? ` · próxima: ${progress.next.title}` : ""}{progress.next && situation ? ` · ${situation}` : ""}</p></div>
-        <Link href="/obras" className="button-ghost">Quadro de obras</Link>
+        <div className="flex flex-wrap gap-2">{data.canContract && <Link href={`/pedidos/${data.orderId}/contrato`} className="button">Contrato</Link>}<Link href="/obras" className="button-ghost">Quadro de obras</Link></div>
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-sand" role="progressbar" aria-label="Andamento da obra" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
         <div className="h-full bg-emerald-600" style={{ width: `${(progress.done / progress.total) * 100}%` }} />

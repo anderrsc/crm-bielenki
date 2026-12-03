@@ -15,6 +15,7 @@
     "/pedidos",
     "/agenda",
     "/obras",
+    "/contratos/modelo",
     "/equipes",
     "/equipes/rastreamento",
     "/equipes/rastreamento?painel=1",
