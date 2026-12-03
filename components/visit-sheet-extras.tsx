@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { OsMediaUpload } from "./os-media-upload";
+import { createClient } from "@/lib/supabase/client";
+import { confirmAction } from "@/components/ui-feedback/confirm";
 import type { SheetExtras, SheetItem } from "@/lib/visit-sheet-data";
 
 const OPTIONS = [["itens", "Itens do orçamento (sem valores)"], ["fotos", "Fotos"], ["videos", "Vídeos"], ["qr", "QR code"]] as const;
@@ -48,6 +50,7 @@ export function SheetOptions({ extras, choices: [saved, update], clientId }: { e
     {photos.length > 0 && saved.opts.fotos && <div><p className="label">Toque na foto para incluir ou tirar</p>
       <div className="flex flex-wrap gap-2">{photos.map(m => { const on = saved.photos[m.id] ?? m.selected; return <button key={m.id} type="button" aria-pressed={on} aria-label={m.name} title={m.name} onClick={() => update(s => ({ ...s, photos: { ...s.photos, [m.id]: !on } }))} className={`h-20 w-20 overflow-hidden rounded-lg border-2 ${on ? "border-brand-strong" : "border-sand opacity-40"}`}>
         {m.url ? <img src={m.url} alt="" className="h-full w-full object-cover" /> : <span className="text-xs">{m.name}</span>}</button>; })}</div></div>}
+    {extras.recordUrl && <p className="text-sm text-ink/60">O QR abre sem login e pede só o nome. Vale 90 dias. <button type="button" className="font-semibold underline" onClick={() => { void confirmAction({ message: "Cancelar o QR? As folhas já impressas param de abrir e um QR novo é criado.", confirmLabel: "Cancelar o QR" }).then(async ok => { if (!ok) return; await createClient().rpc("sheet_qr_revoke", { p_client_id: clientId, p_sale_id: extras.saleId }); router.refresh(); }); }}>Cancelar o QR</button></p>}
     {extras.canAttach
       ? <div>{extras.orderId ? <OsMediaUpload companyId={extras.companyId} orderId={extras.orderId} /> : <OsMediaUpload companyId={extras.companyId} clientId={clientId} />}</div>
       : <p className="text-sm text-ink/60">Somente o escritório anexa fotos e vídeos.</p>}
@@ -73,10 +76,10 @@ export function SheetItems({ extras, choices: [saved, update] }: { extras: Sheet
 
 export function SheetMediaBlock({ extras, choices: [saved] }: { extras: SheetExtras; choices: Choices }) {
   const photos = saved.opts.fotos ? extras.media.filter(m => m.kind === "foto" && m.url && (saved.photos[m.id] ?? m.selected)) : [];
-  const videos = saved.opts.videos ? extras.media.filter(m => m.kind === "video") : [];
+  const videos = saved.opts.videos ? extras.media.filter(m => m.kind === "video" && m.qr) : [];
   if (!photos.length && !videos.length) return null;
   return <section className="measure-media">
     {photos.length > 0 && <><p className="measure-card-label">FOTOS</p><div className="measure-photos">{photos.map(m => <figure key={m.id}><img src={m.url!} alt={m.name} /></figure>)}</div></>}
-    {videos.length > 0 && <><p className="measure-card-label">VÍDEOS · aponte a câmera para assistir (pede o login do sistema)</p><div className="measure-videos">{videos.map(m => <figure key={m.id}><img src={m.qr} alt={`QR code do vídeo ${m.name}`} /><figcaption>{m.name}</figcaption></figure>)}</div></>}
+    {videos.length > 0 && <><p className="measure-card-label">VÍDEOS · aponte a câmera para assistir</p><div className="measure-videos">{videos.map(m => <figure key={m.id}><img src={m.qr} alt={`QR code do vídeo ${m.name}`} /><figcaption>{m.name}</figcaption></figure>)}</div></>}
   </section>;
 }

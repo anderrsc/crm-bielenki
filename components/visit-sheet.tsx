@@ -46,7 +46,7 @@ const QTY_OPTIONS = [1, 5, 10, 20, 50, 100];
 export function VisitSheet({ clientId, client, company, backHref = "/medicoes", extras }: VisitSheetData) {
   const choices = useSheetChoices(`ficha:${clientId ?? "branco"}:${extras?.saleId ?? ""}:${extras?.quoteId ?? ""}`);
   const opts = choices[0].opts;
-  const showQr = Boolean(extras && opts.qr);
+  const showQr = Boolean(extras?.recordQr && opts.qr);
   const [qty, setQty] = useState(1);
   const [showQty, setShowQty] = useState(false);
   const red = "var(--red-500)";
@@ -124,7 +124,7 @@ export function VisitSheet({ clientId, client, company, backHref = "/medicoes", 
             <p><span>✉</span> {company.email || "calhasmarcosluiz@gmail.com"}</p>
             <p><span>◎</span> {company.website || "@calhasmarquinhos"}</p>
           </div>
-          {showQr && <figure className="measure-qr"><img src={extras!.recordQr} alt="QR code da ficha" /><figcaption>{extras!.saleId ? "Abrir a venda" : "Abrir o cadastro"}</figcaption></figure>}
+          {showQr && <figure className="measure-qr"><img src={extras!.recordQr!} alt="QR code da ficha" /><figcaption>Abrir a ficha</figcaption></figure>}
         </header>
 
         <div className="measure-red-line" />

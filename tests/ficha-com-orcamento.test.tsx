@@ -2,18 +2,21 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { VisitSheet } from "@/components/visit-sheet";
+import { SheetQr } from "@/components/sheet-qr";
 import { sheetItems, type SheetExtras } from "@/lib/visit-sheet-data";
 
+const open = vi.fn();
+vi.mock("@/app/q/f/[token]/actions", () => ({ openSheet: (...args: unknown[]) => open(...args) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
 const extras = (): SheetExtras => ({
-  companyId: "empresa", recordUrl: "https://crm.test/vendas/v1", recordQr: "data:image/png;base64,AA==", saleId: "v1", saleNumber: "VEN-2026-00001",
+  companyId: "empresa", recordUrl: "https://crm.test/q/f/abc", recordQr: "data:image/png;base64,AA==", saleId: "v1", saleNumber: "VEN-2026-00001",
   orderId: "p1", quoteId: "q1", quotes: [{ id: "q1", label: "ORC-1 · aprovado" }], canAttach: false, warning: null,
   items: sheetItems([{ product: "Janela", description: "Suprema | 1200 x 1000 | Temperado 8 mm | Branco", unit: "un", quantity: 2 }], [], false),
   media: [
     { id: "f1", kind: "foto", name: "fachada.jpg", url: "https://arquivos.test/fachada.jpg", selected: true },
-    { id: "v1", kind: "video", name: "obra.mp4", url: "https://crm.test/api/fichas/video/v1", qr: "data:image/png;base64,AA==", selected: true },
+    { id: "v1", kind: "video", name: "obra.mp4", url: "https://crm.test/q/f/abc#v-v1", qr: "data:image/png;base64,AA==", selected: true },
   ],
 });
 const sheet = () => render(<VisitSheet clientId="c1" client={{ name: "Maria", phone: "47999990000", whatsapp: null, neighborhood: "Rau", city: "Jaraguá do Sul", state: "SC", address: "Rua A" }} company={{}} extras={extras()} />);
@@ -46,4 +49,15 @@ test("item digitado na ficha continua lá depois de fechar a tela", () => {
   cleanup();
   sheet();
   expect((screen.getByLabelText("Descrição e medidas") as HTMLInputElement).value).toBe("Porta 900 x 2100");
+});
+
+test("pelo QR não há login: pede só o nome e mostra a ficha", async () => {
+  open.mockResolvedValue({ sheet: { client: { name: "Maria", phone: null, address: "Rua A", neighborhood: null, city: null, state: null }, saleNumber: null, items: extras().items, media: [{ id: "v1", kind: "video", name: "obra.mp4", url: "https://arquivos.test/obra.mp4" }] } });
+  render(<SheetQr token="abc" />);
+  expect(screen.queryByText("Maria")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Seu nome"), { target: { value: "Carlos" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ver a ficha" }));
+  expect(await screen.findByText("Maria")).toBeTruthy();
+  expect(open).toHaveBeenCalledWith("abc", "Carlos");
+  expect(screen.getByText("obra.mp4")).toBeTruthy();
 });

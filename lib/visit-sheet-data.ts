@@ -6,8 +6,9 @@ export type SheetItem = { key: string; name: string; details: string[]; quantity
 export type SheetMedia = { id: string; kind: "foto" | "video"; name: string; url: string | null; qr?: string; selected: boolean };
 export type SheetExtras = {
   companyId: string;
-  recordUrl: string;
-  recordQr: string;
+  /** Link sem login impresso no QR; nulo se não deu para criar. */
+  recordUrl: string | null;
+  recordQr: string | null;
   saleId: string | null;
   saleNumber: string | null;
   orderId: string | null;
@@ -83,17 +84,18 @@ export async function loadSheetExtras(db: SupabaseClient, input: { clientId: str
   const internal = ((attachments.data ?? []) as File[]).filter(f => IMAGE.test(f.original_name));
   const images = office.filter(f => f.content_type?.startsWith("image/"));
   const [officeUrls, photoUrls, internalUrls] = await Promise.all([sign("os-media", images), sign("measurement-photos", photos), sign("quote-internal-attachments", internal)]);
-  const site = siteUrl.replace(/\/$/, "");
+  // QR sem login (pede só o nome): link secreto da ficha, o mesmo para todos os QR da folha.
+  const link = await db.rpc("sheet_qr_link", { p_client_id: clientId, p_sale_id: sale?.id ?? null, p_quote_id: quote?.id ?? null });
+  const recordUrl = link.data ? `${siteUrl.replace(/\/$/, "")}/q/f/${link.data}` : null;
   const videos = await Promise.all(office.filter(f => f.content_type?.startsWith("video/")).map(async (f): Promise<SheetMedia> => {
-    const url = `${site}/api/fichas/video/${f.id}`;
-    return { id: f.id, kind: "video", name: f.original_name, url, qr: await QRCode.toDataURL(url, { margin: 1, width: 200 }), selected: true };
+    const url = recordUrl ? `${recordUrl}#v-${f.id}` : null;
+    return { id: f.id, kind: "video", name: f.original_name, url, qr: url ? await QRCode.toDataURL(url, { margin: 1, width: 200 }) : undefined, selected: true };
   }));
   const photo = (f: File, urls: Map<string, string>, selected: boolean): SheetMedia => ({ id: f.id, kind: "foto", name: f.original_name, url: urls.get(f.file_path) ?? null, selected });
-  const recordUrl = sale ? `${site}/vendas/${sale.id}` : `${site}/clientes/${clientId}`;
-  const failed = [quotesResult, itemsResult, gutterResult, officeMedia, measurePhotos].some(r => r.error);
+  const failed = [quotesResult, itemsResult, gutterResult, officeMedia, measurePhotos, link].some(r => r.error);
 
   return {
-    companyId, recordUrl, recordQr: await QRCode.toDataURL(recordUrl, { margin: 1, width: 240 }),
+    companyId, recordUrl, recordQr: recordUrl ? await QRCode.toDataURL(recordUrl, { margin: 1, width: 240 }) : null,
     saleId: sale?.id ?? null, saleNumber: sale?.sale_number ?? null, orderId, quoteId: quote?.id ?? null,
     quotes: quotes.map(q => ({ id: q.id, label: `${q.quote_number} · ${q.status}` })),
     items: sheetItems((itemsResult.data ?? []) as QuoteRow[], ((gutterResult.data as { items?: GutterRow[] } | null)?.items) ?? [], Boolean(gutterResult.data)),

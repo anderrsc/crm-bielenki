@@ -43,6 +43,25 @@ test("quem nao e do escritorio nao anexa, e cada arquivo tem um dono so", async 
   await expect(db.query("insert into os_media(company_id,file_path,original_name,content_type) values($1,'x/y','a.jpg','image/jpeg')", [company])).rejects.toThrow(/os_media_um_dono/);
 });
 
+test("o QR abre sem login com o nome, sem valores, e deixa de abrir quando cancelado", async () => {
+  const type = (await row("select id from sale_types where company_id=$1 and name ilike 'Esquadrias%' limit 1", [company])).id;
+  const quote = (await row("insert into quotes(company_id,quote_number,client_id,sale_type_id,subtotal) values($1,'ORC-QR',$2,$3,987) returning id", [company, client, type])).id;
+  await db.query("insert into quote_items(company_id,quote_id,product,description,unit,quantity,unit_price) values($1,$2,'Janela','Suprema | 1200 x 1000','un',1,987)", [company, quote]);
+  const token = (await asUser(manager, () => row("select sheet_qr_link($1,null,$2) t", [client, quote]))).t as string;
+  expect((await asUser(manager, () => row("select sheet_qr_link($1,null,$2) t", [client, quote]))).t).toBe(token);
+  await expect(asUser(manager, () => row("select sheet_qr_open($1,'Carlos')", [token]))).rejects.toThrow(/permission denied/);
+  const open = async (name: string) => (await row("select sheet_qr_open($1,$2) s", [token, name])).s;
+  await expect(open(" ")).rejects.toThrow(/NOME_INVALIDO/);
+  const sheet = await open("Carlos  Souza");
+  expect(sheet.client.name).toBe("Cliente Ficha");
+  expect(sheet.items).toEqual([expect.objectContaining({ product: "Janela" })]);
+  expect(sheet.media).toHaveLength(1);
+  expect(JSON.stringify(sheet)).not.toMatch(/price|total|subtotal|:987/i);
+  expect((await row("select viewer from sheet_qr_views")).viewer).toBe("Carlos Souza");
+  await asUser(manager, () => row("select sheet_qr_revoke($1)", [client]));
+  await expect(open("Carlos")).rejects.toThrow(/LINK_INVALIDO/);
+});
+
 test("a migration pode rodar de novo", async () => {
   await db.exec(readFileSync(`supabase/migrations/${FILE}`, "utf8"));
 });
