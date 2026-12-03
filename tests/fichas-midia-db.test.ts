@@ -62,6 +62,21 @@ test("o QR abre sem login com o nome, sem valores, e deixa de abrir quando cance
   await expect(open("Carlos")).rejects.toThrow(/LINK_INVALIDO/);
 });
 
-test("a migration pode rodar de novo", async () => {
+test("o QR da folha de medida tambem abre sem login e so mostra aquela medicao", async () => {
+  const measure = (await row("insert into measurements(company_id,client_id,measurement_number,notes) values($1,$2,'MED-QR','Portao azul') returning id", [company, client])).id;
+  const token = (await asUser(manager, () => row("select sheet_qr_measure_link($1) t", [measure]))).t as string;
+  expect((await asUser(manager, () => row("select sheet_qr_measure_link($1) t", [measure]))).t).toBe(token);
+  const sheet = (await row("select sheet_qr_open($1,'Carlos') s", [token])).s;
+  expect(sheet.client.name).toBe("Cliente Ficha");
+  expect(sheet.measure).toMatchObject({ number: "MED-QR", notes: "Portao azul" });
+  expect(sheet.items).toEqual([]);
+  expect(sheet.media).toEqual([]);
+  expect(JSON.stringify(sheet)).not.toMatch(/price|total|subtotal/i);
+  await asUser(manager, () => row("select sheet_qr_measure_revoke($1)", [measure]));
+  await expect(row("select sheet_qr_open($1,'Carlos')", [token])).rejects.toThrow(/LINK_INVALIDO/);
+});
+
+test("as migrations podem rodar de novo", async () => {
   await db.exec(readFileSync(`supabase/migrations/${FILE}`, "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261210110000_folha_medicao_sem_login.sql", "utf8"));
 });

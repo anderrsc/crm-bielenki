@@ -291,7 +291,9 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
       const [measure, companyRes] = await Promise.all([db.from("v_measurements_board").select("*").eq("id", path[1]).maybeSingle(), selectOwnProfile(db, "company:companies(trade_name,name)")]);
       if (!measure.data) return notFound();
       const company = (companyRes.data?.company ?? {}) as { trade_name?: string; name?: string };
-      const qr = await QRCode.toDataURL(`${(process.env.NEXT_PUBLIC_SITE_URL || "https://crm.bielenki.com.br").replace(/\/$/, "")}/medicoes/${path[1]}`, { margin: 1, width: 240 });
+      // QR sem login (pede só o nome): link secreto desta medição.
+      const link = await db.rpc("sheet_qr_measure_link", { p_measurement_id: path[1] });
+      const qr = link.data ? await QRCode.toDataURL(`${(process.env.NEXT_PUBLIC_SITE_URL || "https://crm.bielenki.com.br").replace(/\/$/, "")}/q/f/${link.data}`, { margin: 1, width: 240 }) : null;
       return <MeasurementSheet row={measure.data as unknown as MeasureRow} qr={qr} company={company.trade_name || company.name || "Marquinhos Calhas e Esquadrias"} />;
     }
     return <MeasurementFile id={path[1]} error={search.erro} ok={(search as { ok?: string }).ok} />;

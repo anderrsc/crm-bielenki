@@ -1,15 +1,19 @@
 "use server";
 // Ficha aberta pelo QR (sem login): pede só o nome. O banco confere o link e não devolve valores.
 import { factoryAdmin, validToken } from "@/lib/factory-os-server";
+import { KIND_LABEL, measureWhen } from "@/lib/measurements";
 import { sheetItems, type GutterRow, type QuoteRow, type SheetItem } from "@/lib/visit-sheet-data";
 
 export type PublicSheet = {
   client: { name: string; phone: string | null; address: string | null; neighborhood: string | null; city: string | null; state: string | null };
   saleNumber: string | null;
+  /** Só na folha de medida. */
+  measure: { id: string; number: string; when: string | null; responsible: string | null; service: string; notes: string | null; orderNumber: string | null } | null;
   items: SheetItem[];
   media: { id: string; kind: "foto" | "video"; name: string; url: string }[];
 };
 type State = {
+  measure?: { id: string; number: string; scheduled_at: string | null; responsible: string | null; service_kind: keyof typeof KIND_LABEL | null; service_type: string | null; notes: string | null; order_number: string | null };
   client: PublicSheet["client"]; sale_number: string | null; items: QuoteRow[]; gutter: GutterRow[]; is_gutter: boolean;
   media: { id: string; path: string; name: string; type: string }[]; photos: { id: string; path: string; name: string }[];
 };
@@ -32,6 +36,11 @@ export async function openSheet(token: string, name: string): Promise<{ sheet?: 
   return {
     sheet: {
       client: state.client, saleNumber: state.sale_number,
+      measure: state.measure ? {
+        id: state.measure.id, number: state.measure.number, when: state.measure.scheduled_at ? measureWhen(state.measure.scheduled_at) : null,
+        responsible: state.measure.responsible, notes: state.measure.notes, orderNumber: state.measure.order_number,
+        service: [state.measure.service_kind ? KIND_LABEL[state.measure.service_kind] : null, state.measure.service_type].filter(Boolean).join(" · "),
+      } : null,
       items: sheetItems(state.items, state.gutter, state.is_gutter),
       media: [
         ...state.media.map(m => ({ id: m.id, kind: m.type.startsWith("video/") ? "video" as const : "foto" as const, name: m.name, url: office.get(m.path) ?? "" })),

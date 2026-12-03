@@ -39,11 +39,16 @@ export function SheetQr({ token }: { token: string }) {
   const photos = sheet.media.filter(m => m.kind === "foto"), videos = sheet.media.filter(m => m.kind === "video");
   return <main className="mx-auto max-w-2xl space-y-4 p-4">
     <section className="card p-5">
-      <p className="detail-kind">{sheet.saleNumber ? `Ficha de conferência · ${sheet.saleNumber}` : "Ficha de visita"}</p>
+      <p className="detail-kind">{sheet.measure ? `Folha de medida · ${sheet.measure.number}` : sheet.saleNumber ? `Ficha de conferência · ${sheet.saleNumber}` : "Ficha de visita"}</p>
       <h1 className="text-xl font-semibold">{client.name}</h1>
       {client.phone && <a className="block underline" href={`tel:${client.phone.replace(/[^\d+]/g, "")}`}>{client.phone}</a>}
       {address && <a className="block underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}>{address}</a>}
     </section>
+    {sheet.measure && <section className="card space-y-1 p-5 text-sm">
+      {([["Dia e horário", sheet.measure.when], ["Medidor", sheet.measure.responsible], ["Serviço", sheet.measure.service], ["Pedido", sheet.measure.orderNumber]] as const).map(([label, value]) => value ? <p key={label}><b>{label}:</b> {value}</p> : null)}
+      {sheet.measure.notes && <p className="whitespace-pre-wrap"><b>Observações:</b> {sheet.measure.notes}</p>}
+      <a className="button-ghost mt-3" href={`/medicoes/${sheet.measure.id}`}>Abrir no sistema (precisa de login)</a>
+    </section>}
     {sheet.items.length > 0 && <section className="card p-5"><h2 className="font-semibold">Itens</h2>
       <ul className="mt-2 divide-y divide-sand">{sheet.items.map(item => <li key={item.key} className="flex justify-between gap-3 py-2 text-sm">
         <div><b>{item.name}</b>{item.details.length > 0 && <span className="block">{item.details.join(" · ")}</span>}</div><span className="shrink-0 font-semibold">{item.quantity}</span></li>)}</ul></section>}
