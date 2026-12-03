@@ -179,6 +179,34 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
     #fff;
   background-size: 100% 15.65mm;
 }
+/* Ficha com orçamento sem valores, fotos, vídeos e QR (pode passar de uma folha). */
+.measure-header.has-qr { grid-template-columns: 32mm minmax(0, 1fr) 48mm 24mm; }
+.measure-qr { text-align: center; font-size: 8px; }
+.measure-qr img { width: 22mm; height: 22mm; margin: 0 auto; }
+.measure-title { font-size: 14px; font-weight: 800; margin: 0 0 2mm; }
+.measure-items table { width: 100%; border-collapse: collapse; margin-top: 2mm; font-size: 11px; }
+.measure-items th, .measure-items td { border: 1px solid #d8d8d8; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+.measure-sheet .measure-items th { background: #f1f1f1; color: #111; font-size: 9px; font-weight: 800; white-space: nowrap; }
+.measure-sheet.is-long .measure-date { position: static; text-align: right; margin: 0 0 1mm; }
+.measure-items tr { break-inside: avoid; }
+.measure-items td:first-child { width: 10mm; }
+.measure-item-input { width: 100%; min-width: 0; border-bottom: 1px dashed #bbb; background: transparent; }
+.measure-sheet.is-long .measure-lines { flex: 1 0 auto; min-height: 90mm; }
+.measure-media { margin-top: 3mm; }
+.measure-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3mm; margin: 1mm 0 3mm; }
+.measure-photos figure, .measure-videos figure { break-inside: avoid; }
+.measure-photos img { width: 100%; height: 62mm; object-fit: contain; border: 1px solid #d8d8d8; border-radius: 6px; }
+.measure-videos { display: flex; flex-wrap: wrap; gap: 4mm; margin-top: 1mm; }
+.measure-videos figure { width: 32mm; text-align: center; font-size: 8px; overflow-wrap: anywhere; }
+.measure-videos img { width: 28mm; height: 28mm; margin: 0 auto; }
+
+@page measure-long { size: A4 portrait; margin: 8mm 0; }
+@media print {
+  body:has(.measure-sheet.is-long) { page: measure-long; }
+  .measure-sheet.is-long { display: block; height: auto; break-inside: auto; padding-top: 2mm; padding-bottom: 0; }
+  .measure-sheet.is-long .measure-lines { height: 90mm; min-height: 0; }
+}
+
 @page measure {
   size: A4 portrait;
   /* Keep margins inside the sheet so the browser has no header/footer area. */

@@ -77,7 +77,7 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
       <p className="mt-3 text-sm text-ink/60">Confira as medidas da obra com o orçamento antes de liberar a produção.</p>
       <div className="mt-4 flex flex-wrap gap-3">
         {quote && <Link href={`/orcamentos/${quote.id}`} className="button-ghost">Ver peças e medidas do orçamento</Link>}
-        {access["clients:select"] && <Link href={`/clientes/${sale.client_id}/ficha-visita`} className="button-ghost">Emitir ficha de conferência</Link>}
+        {access["clients:select"] && <Link href={`/clientes/${sale.client_id}/ficha-visita?venda=${sale.id}`} className="button-ghost">Emitir ficha de conferência</Link>}
       </div>
       {measurements.length > 0 && <ul className="mt-5 divide-y">{measurements.map(measurement => <li key={measurement.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-semibold">{measurement.measurement_number || "Medição vinculada"}</p><p className="mt-1 text-xs text-ink/55">{measurement.scheduled_at ? shortDate(measurement.scheduled_at) : "Sem agendamento"}</p></div><StatusBadge value={measurement.status} /><Link href={`/medicoes/${measurement.id}`} className="button-ghost">Abrir medição</Link></li>)}</ul>}
       {measurementStep && order && (access["order_checklist_items:update"] ? <form className="mt-5 border-t pt-5">

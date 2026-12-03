@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { VisitSheet } from "@/components/visit-sheet";
+import { sheetItems, type SheetExtras } from "@/lib/visit-sheet-data";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
+afterEach(() => { cleanup(); window.localStorage.clear(); });
+
+const extras = (): SheetExtras => ({
+  companyId: "empresa", recordUrl: "https://crm.test/vendas/v1", recordQr: "data:image/png;base64,AA==", saleId: "v1", saleNumber: "VEN-2026-00001",
+  orderId: "p1", quoteId: "q1", quotes: [{ id: "q1", label: "ORC-1 · aprovado" }], canAttach: false, warning: null,
+  items: sheetItems([{ product: "Janela", description: "Suprema | 1200 x 1000 | Temperado 8 mm | Branco", unit: "un", quantity: 2 }], [], false),
+  media: [
+    { id: "f1", kind: "foto", name: "fachada.jpg", url: "https://arquivos.test/fachada.jpg", selected: true },
+    { id: "v1", kind: "video", name: "obra.mp4", url: "https://crm.test/api/fichas/video/v1", qr: "data:image/png;base64,AA==", selected: true },
+  ],
+});
+const sheet = () => render(<VisitSheet clientId="c1" client={{ name: "Maria", phone: "47999990000", whatsapp: null, neighborhood: "Rau", city: "Jaraguá do Sul", state: "SC", address: "Rua A" }} company={{}} extras={extras()} />);
+
+test("os itens saem como no orçamento, sem nenhum valor", () => {
+  const calhas = sheetItems([{ product: "Condutor", description: "Condutores | 3 polegadas", unit: "un", quantity: 6, item_type: "acessorio" }],
+    [{ product: "Calha de Beiral", thickness: "0.50 mm", cut: "200", color: "Preto", quantity: 2, meters: 5.5 }], true);
+  expect(calhas.map(i => [i.name, i.details.join(), i.quantity])).toEqual([["Calha de Beiral 0.50 mm c/200 Preto", "", "2 × 5,5 m"], ["Condutor", "3 polegadas", "6"]]);
+  const view = sheet();
+  expect(view.container.textContent).toContain("Suprema · 1200 x 1000 · Temperado 8 mm · Branco");
+  expect(view.container.textContent).not.toContain("R$");
+});
+
+test("a ficha de conferência mostra QR, fotos e vídeos, e cada um pode ser tirado", () => {
+  sheet();
+  expect(screen.getByText("Ficha de conferência · VEN-2026-00001")).toBeTruthy();
+  expect(screen.getByAltText("QR code da ficha")).toBeTruthy();
+  expect(screen.getByAltText("fachada.jpg")).toBeTruthy();
+  expect(screen.getByAltText("QR code do vídeo obra.mp4")).toBeTruthy();
+  for (const label of ["Fotos", "Vídeos", "QR code"]) fireEvent.click(screen.getByLabelText(label));
+  expect(screen.queryByAltText("fachada.jpg")).toBeNull();
+  expect(screen.queryByAltText("QR code do vídeo obra.mp4")).toBeNull();
+  expect(screen.queryByAltText("QR code da ficha")).toBeNull();
+});
+
+test("item digitado na ficha continua lá depois de fechar a tela", () => {
+  sheet();
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar item" }));
+  fireEvent.change(screen.getByLabelText("Descrição e medidas"), { target: { value: "Porta 900 x 2100" } });
+  cleanup();
+  sheet();
+  expect((screen.getByLabelText("Descrição e medidas") as HTMLInputElement).value).toBe("Porta 900 x 2100");
+});

@@ -97,7 +97,7 @@ with expected_columns(table_name, column_name) as (
     ('orders', 'blocked_reason,client_id,company_id,created_at,current_responsible_id,cut_notes,cut_released_at,cut_released_by,cut_responsible_id,expected_cost,id,install_notified_at,installation_status,installer_id,installer_name,next_action,next_action_date,notes,op_stage,op_stage_at,operational_status,order_number,os_print_sent_at,os_printed_at,os_printed_by,os_priority,os_queued_at,os_removed_at,production_status,purchase_status,sale_id,sale_type_id,updated_at,wvetro_number,wvetro_previous_numbers'),
     ('os_alert_phones', 'active,company_id,created_at,id,label,phone'),
     ('os_closings', 'company_id,confirmed_at,confirmed_by,finished_at,id,installed_at,order_id,reminded_at,service_id,stage,without_reply'),
-    ('os_media', 'company_id,content_type,created_at,file_path,id,order_id,original_name,service_id,uploaded_by'),
+    ('os_media', 'client_id,company_id,content_type,created_at,file_path,id,order_id,original_name,service_id,uploaded_by'),
     ('os_messages', 'body,claimed_at,client_name,company_id,created_at,decided_by,error,id,kind,order_id,phone,reference,sent_at,service_id,source_key,status'),
     ('os_qr_links', 'company_id,created_at,created_by,id,kind,order_id,revoked_at,service_id,token'),
     ('outbound_messages', 'attempts,automation_type,body,client_id,company_id,conversation_id,created_at,dedupe_key,error_message,external_id,id,payload,phone,scheduled_at,sent_at,status,template_id,updated_at'),
