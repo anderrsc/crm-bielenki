@@ -25,7 +25,7 @@ async function loadDashboard(aba: string) {
   const date = todayISO();
   const geral = aba === "geral";
   const none = Promise.resolve({ data: null });
-  const [summaryRes, execRes, actionsRes, alertsRes, reportRes, upcomingRes, ordersCountRes, stagesRes] = await Promise.all([
+  const [summaryRes, execRes, actionsRes, alertsRes, reportRes, upcomingRes, ordersCountRes, stagesRes, installsRes] = await Promise.all([
     db.rpc("dashboard_summary"),
     db.rpc("dashboard_executivo"),
     // Acoes, alertas, relatorio do ano e agenda so aparecem na aba Geral.
@@ -35,6 +35,8 @@ async function loadDashboard(aba: string) {
     geral ? db.from("v_operational_agenda").select("id,title,starts_at,status,event_type,client_name,source").gte("starts_at",date).order("starts_at").limit(30) : none,
     geral ? db.from("v_order_overview").select("id",{count:"exact",head:true}).not("operational_status","in","(finalizado,cancelado)") : none,
     geral ? db.rpc("operational_indicators") : none,
+    // Instalações de hoje: fichas e compromissos da Agenda, como na tela de Instalações.
+    db.from("v_installation_board").select("id",{count:"exact",head:true}).in("situation",["agendada","em_andamento"]).gte("scheduled_at",`${date}T00:00:00-03:00`).lte("scheduled_at",`${date}T23:59:59-03:00`),
   ]);
   return {
     ...(summaryRes.data as Record<string,unknown> ?? {}),
@@ -45,6 +47,7 @@ async function loadDashboard(aba: string) {
     upcoming: upcomingRes.data,
     activeOrders: (ordersCountRes as { count?: number | null }).count ?? 0,
     stagesData: stagesRes.data,
+    ...(typeof (installsRes as { count?: number | null }).count === "number" ? { instalacoes_hoje: (installsRes as { count: number }).count } : {}),
   };
 }
 
@@ -204,7 +207,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
               {d?.actions?.length ? d.actions.map((x: Record<string,string>) => (
                 <Link href={`/pedidos/${x.id}`} key={x.id} className="grid gap-2 p-4 transition hover:bg-cream/50 sm:grid-cols-[1fr_1.5fr_auto] sm:items-center">
                   <div><p className="text-xs text-ink/40">{x.order_number}</p><p className="font-semibold">{x.client_name}</p></div>
-                  <div><p className="text-xs text-ink/40">Próxima ação</p><p className="text-sm">{x.next_action || "Definir próxima ação"}</p></div>
+                  <div><p className="text-xs text-ink/40">Próxima ação</p><p className="text-sm">{x.etapa_acao || x.etapa || "Definir próxima ação"}</p></div>
                   <span className="text-xs font-semibold text-ink/55">{shortDate(x.next_action_date)}</span>
                 </Link>
               )) : <div className="p-10 text-center text-sm text-ink/45">Nenhum pedido ativo.</div>}
