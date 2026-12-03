@@ -12,6 +12,7 @@ export function LiveSearchForm({ children, className, action, query = "", delay 
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composing = useRef(false);
+  const typedEarly = useRef(false);
   const [pending, startTransition] = useTransition();
   const cancel = () => { if (timer.current !== null) clearTimeout(timer.current); timer.current = null; };
 
@@ -31,9 +32,21 @@ export function LiveSearchForm({ children, className, action, query = "", delay 
     if (!action || pathname !== action) cancel();
   }, [pathname, action]);
 
+  // Quem digita antes de a página terminar de carregar não dispara onChange.
+  // Precisa rodar antes do efeito abaixo, que realinha o campo sem foco.
   useEffect(() => {
     const input = form.current?.elements.namedItem("q") as HTMLInputElement | null;
-    if (input && document.activeElement !== input) input.value = query;
+    if (!input || input.value === input.defaultValue) return;
+    typedEarly.current = true;
+    schedule();
+    // Só na primeira montagem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const input = form.current?.elements.namedItem("q") as HTMLInputElement | null;
+    if (input && !typedEarly.current && document.activeElement !== input) input.value = query;
+    typedEarly.current = false;
   }, [query, pathname]);
 
   const search = () => {

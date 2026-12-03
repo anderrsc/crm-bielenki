@@ -43,7 +43,8 @@ jwt-secret = "crm-bielenki-test-secret-com-pelo-menos-32-caracteres"
 server-port = 54330
 EOF
 "$POSTGREST_BIN" "$WORK/postgrest.conf" > "$WORK/postgrest.log" 2>&1 & PIDS+=($!)
-for i in $(seq 1 30); do curl -s -o /dev/null "$POSTGREST_URL" && break; sleep 1; done
+for i in $(seq 1 30); do curl -sf -o /dev/null "$POSTGREST_URL" && break; sleep 1; done
+curl -sf -o /dev/null "$POSTGREST_URL" || { echo "PostgREST nao ficou pronto:"; cat "$WORK/postgrest.log"; exit 1; }
 
 echo "==> fake Supabase + admin de teste"
 export CRM_E2E_TEST_MODE=1

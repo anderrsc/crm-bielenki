@@ -57,6 +57,11 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
+      # As portas dos servidores de teste caem na faixa que o Linux sorteia para
+      # conexões de saída; sem reservar, às vezes o PostgREST achava a sua ocupada.
+      - name: Reservar as portas dos testes
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54321,54323,54330
+
       - name: Baixar código
         uses: actions/checkout@v4
 

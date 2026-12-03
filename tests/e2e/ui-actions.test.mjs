@@ -203,8 +203,17 @@ test("pesquisa automática: encontra estoque fora da página, mantém foco e lim
     await page.goto(`${BASE}/estoque`, { waitUntil: "networkidle0" });
     assert.equal(await page.evaluate(n => document.querySelector('main tbody')?.innerText.includes(n), name), false, 'alvo deve começar fora da página');
     const selector = 'main input[name=q]';
-    await page.type(selector, name, { delay: 10 });
-    await page.waitForFunction(n => new URL(location.href).searchParams.get('q') === n && document.querySelector('main tbody')?.innerText.includes(n), {}, name);
+    const searches = [];
+    const record = r => { const u = new URL(r.url()); if (u.pathname === '/estoque') searches.push(`${r.status()} q=${u.searchParams.get('q')}`); };
+    page.on('response', record);
+    try {
+      await page.type(selector, name, { delay: 10 });
+      await page.waitForFunction(n => new URL(location.href).searchParams.get('q') === n && document.querySelector('main tbody')?.innerText.includes(n), {}, name);
+    } catch (error) {
+      // Falha intermitente: registra o que a tela mostrava para achar a causa.
+      const screen = await page.evaluate(s => ({ url: location.pathname + location.search, campo: document.querySelector(s)?.value, buscando: document.querySelector(s)?.form?.getAttribute('aria-busy'), foco: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName, lista: document.querySelector('main tbody')?.innerText.slice(0, 200) ?? document.querySelector('main')?.innerText.slice(0, 600) }), selector);
+      throw new Error(`pesquisa não atualizou: ${JSON.stringify({ ...screen, respostas: searches })}`, { cause: error });
+    } finally { page.off('response', record); }
     assert.equal(await page.$eval(selector, el => document.activeElement === el), true, 'campo mantém foco após atualizar');
     await page.click(selector, { count: 3 }); await page.keyboard.press('Backspace');
     assert.equal(await page.$eval(selector, el => el.value), '', 'teste deve selecionar e apagar todo o texto');

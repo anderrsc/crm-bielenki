@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { LiveSearchForm } from '@/components/live-search-form';
 const navigation = vi.hoisted(() => ({ replace: vi.fn(), pathname: '/estoque' }));
@@ -19,6 +21,27 @@ test('digitar busca sem Enter e agrupa digitação rápida em uma única navega�
   expect(navigation.replace).not.toHaveBeenCalled(); tick(1);
   expect(navigation.replace).toHaveBeenCalledExactlyOnceWith('/estoque?q=calha', { scroll: false });
   expect(document.activeElement).toBe(input);
+});
+test.each([['com foco', true], ['sem foco', false]])('pesquisa o que foi digitado antes de a página terminar de carregar (%s)', async (_caso, focado) => {
+  const host = document.body.appendChild(document.createElement('div'));
+  host.innerHTML = renderToString(field());
+  const input = host.querySelector('input')!;
+  if (focado) input.focus();
+  input.value = 'calha';
+  const root = await act(() => hydrateRoot(host, field()));
+  tick();
+  expect(navigation.replace).toHaveBeenCalledExactlyOnceWith('/estoque?q=calha', { scroll: false });
+  expect(input.value).toBe('calha');
+  act(() => root.unmount()); host.remove();
+});
+test('abrir a página sem digitar não navega', async () => {
+  window.history.replaceState({}, '', '/estoque?q=rufo');
+  const host = document.body.appendChild(document.createElement('div'));
+  host.innerHTML = renderToString(field('rufo'));
+  const root = await act(() => hydrateRoot(host, field('rufo')));
+  tick();
+  expect(navigation.replace).not.toHaveBeenCalled();
+  act(() => root.unmount()); host.remove();
 });
 test('busca preserva filtros e volta à primeira página', () => {
   window.history.replaceState({}, '', '/estoque?pagina=4&status=ativo&aba=saldo');
