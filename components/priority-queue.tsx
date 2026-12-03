@@ -23,7 +23,7 @@ export async function PriorityQueue() {
     db.from("conversations").select("last_inbound_at,last_message_at,status,archived_at").eq("channel", "whatsapp").not("last_inbound_at", "is", null).gte("last_inbound_at", week).limit(1000),
     db.from("v_order_pending").select("order_id", { count: "exact", head: true }),
     db.from("quotes").select("id", { count: "exact", head: true }).eq("status", "enviado").is("sale_id", null).lte("sent_at", threeDays),
-    db.from("measurements").select("id", { count: "exact", head: true }).is("completed_at", null).not("status", "in", "(concluida,cancelada)").gte("scheduled_at", dayStart).lte("scheduled_at", dayEnd),
+    db.from("measurements").select("id", { count: "exact", head: true }).is("completed_at", null).not("status", "in", "(medicao_concluida,cancelado)").gte("scheduled_at", dayStart).lte("scheduled_at", dayEnd),
     db.from("installations").select("id", { count: "exact", head: true }).is("completed_at", null).not("status", "in", "(concluida,cancelada)").gte("scheduled_at", dayStart).lte("scheduled_at", dayEnd),
     // Mesma consulta do quadro de /producao, para o painel contar o que a coluna mostra.
     db.from("production_orders").select("flow_type,current_step,status,order:orders(op_stage)").neq("status", "cancelado").order("created_at", { ascending: false }).limit(150),

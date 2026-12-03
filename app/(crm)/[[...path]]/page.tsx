@@ -72,6 +72,11 @@ import { type LogoConfig } from "@/components/company-identity";
 const CompanyIdentityEditor = dynamic(() => import("@/components/company-identity").then((m) => m.CompanyIdentityEditor));
 import { type DocumentTemplate } from "@/components/templates-page";
 import { draftOwner } from "@/lib/quote-draft-server";
+import { MeasurementBoard } from "@/components/measurement-board";
+import { MeasurementFile } from "@/components/measurement-file";
+import { MeasurementSheet } from "@/components/measurement-sheet";
+import type { MeasureRow } from "@/lib/measurements";
+import QRCode from "qrcode";
 const TemplatesPage = dynamic(() => import("@/components/templates-page").then((m) => m.TemplatesPage));
 
 export default async function CatchAll({ params, searchParams }: { params: Promise<{ path?: string[] }>; searchParams: Promise<{ q?: string; erro?: string; criado?: string }> }) {
@@ -251,6 +256,28 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
       company = (res.data?.company ?? {}) as VisitSheetData["company"];
     }
     return <VisitSheet company={company} backHref="/medicoes" />;
+  }
+  if (path[0] === "medicoes" && !path[1]) {
+    const closed = (search as { situacao?: string }).situacao === "encerradas";
+    let rows: MeasureRow[] = []; let error: string | undefined;
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      const db = await getRequestClient();
+      const base = db.from("v_measurements_board").select("*");
+      const result = await (closed ? base.eq("stage", "encerrada").order("created_at", { ascending: false }).limit(200) : base.neq("stage", "encerrada").order("created_at").limit(500));
+      rows = (result.data ?? []) as unknown as MeasureRow[]; error = result.error?.message;
+    }
+    return <MeasurementBoard rows={rows} closed={closed} error={error} />;
+  }
+  if (path[0] === "medicoes" && path[1] && path[1] !== "novo" && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    if (path[2] === "ficha") {
+      const db = await getRequestClient();
+      const [measure, companyRes] = await Promise.all([db.from("v_measurements_board").select("*").eq("id", path[1]).maybeSingle(), selectOwnProfile(db, "company:companies(trade_name,name)")]);
+      if (!measure.data) return notFound();
+      const company = (companyRes.data?.company ?? {}) as { trade_name?: string; name?: string };
+      const qr = await QRCode.toDataURL(`${(process.env.NEXT_PUBLIC_SITE_URL || "https://crm.bielenki.com.br").replace(/\/$/, "")}/medicoes/${path[1]}`, { margin: 1, width: 240 });
+      return <MeasurementSheet row={measure.data as unknown as MeasureRow} qr={qr} company={company.trade_name || company.name || "Marquinhos Calhas e Esquadrias"} />;
+    }
+    return <MeasurementFile id={path[1]} error={search.erro} ok={(search as { ok?: string }).ok} />;
   }
   if (path[0] === "orcamentos" && path[1] === "calhas") {
     let prices:GutterPrice[]=[];let clients:QuoteClient[]=[];let rates:Awaited<ReturnType<typeof loadGutterQuoteRates>>={matrix:[],paints:[]};
