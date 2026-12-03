@@ -183,6 +183,10 @@ export async function updateAgendaEventStatus(id: string, status: string, source
   if (source === "operational_events") {
     const { data: service } = await db.from("service_orders").select("id").eq("agenda_event_id", id).limit(1).maybeSingle();
     if (service && (status === "concluido" || status === "cancelado")) return { error: "Esta visita é de um serviço: conclua ou cancele pela tela do Serviço." };
+    if (status === "concluido" || status === "cancelado") {
+      const { data: check } = await db.from("order_measure_checks").select("id").eq("agenda_event_id", id).in("status", ["pendente", "agendada"]).limit(1).maybeSingle();
+      if (check) return { error: "Esta é a conferência de medidas de um pedido: abra em Medições e informe o resultado." };
+    }
   }
   const values: Record<string, unknown> = { status: next };
   if (source === "measurements") values.completed_at = status === "concluido" ? new Date().toISOString() : null;
@@ -196,6 +200,7 @@ export async function updateAgendaEventStatus(id: string, status: string, source
   }
   revalidatePath("/agenda");
   revalidatePath("/pendencias");
+  revalidatePath("/medicoes", "layout");
   return {};
 }
 
@@ -338,6 +343,7 @@ export async function schedulePendingService(input: { id: string; day: string; p
 
 function revalidateMove() {
   revalidatePath("/agenda");
+  revalidatePath("/medicoes", "layout");
   revalidatePath("/pendencias");
   return {};
 }
@@ -368,6 +374,8 @@ export async function getAgendaEventDetails(id:string,source:AgendaSource):Promi
   if(error||!r)throw new Error('Compromisso indisponível ou sem permissão.');
   clientId=r.client_id;address=r.address;phone=r.phone;notes=r.notes;
   if(r.order_id){relatedHref=`/pedidos/${r.order_id}`;relatedLabel='Abrir pedido'}else if(r.quote_id){relatedHref=`/orcamentos/${r.quote_id}`;relatedLabel='Abrir orçamento'}
+  const {data:measure}=await db.from('measurements').select('id').eq('event_id',id).eq('company_id',companyId).maybeSingle();
+  if(measure){relatedHref=`/medicoes/${measure.id}`;relatedLabel='Abrir medição'}
  }
  let clientName:string|null=null;
  if(clientId){
