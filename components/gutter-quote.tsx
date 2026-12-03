@@ -11,7 +11,8 @@ import {
   type GutterPrice, type QuoteClient, type FabricatedCategory, type OtherCategory,
 } from "@/lib/gutters";
 import { automaticPaintItems, automaticPaintPrefix, fabricatedMeterPrice, paintMeterPrice, type GutterQuoteRates } from "@/lib/gutter-quote-pricing";
-import { money, addDaysISO, todayISO, DEFAULT_QUOTE_VALIDITY_DAYS } from "@/lib/utils";
+import { money, addDaysISO, todayISO } from "@/lib/utils";
+import { PICKUP_NOTE_MARK, SYSTEM_TEXT_DEFAULTS, quoteDefaults, type QuoteDefaults } from "@/lib/system-texts";
 import { Copy, Database, FileUp, Plus, Save, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useQuoteAutosave } from "@/lib/quote-draft";
@@ -91,9 +92,6 @@ const CAT_BADGE: Record<string, string> = {
 
 /* Tabela de retirada na empresa: sempre 25% abaixo da tabela (com instalação), pintura inclusive. */
 export const PICKUP_FACTOR = 0.75;
-const PICKUP_DEADLINE = "Sem instalação (retirada)";
-export const PICKUP_NOTE_MARK = "Orçamento pela tabela de retirada na empresa";
-export const PICKUP_NOTE = `${PICKUP_NOTE_MARK}: os valores já consideram 25% de desconto sobre a tabela padrão e não incluem instalação, mão de obra no local nem frete. O material deve ser retirado em nossa sede, em data e horário combinados após a confirmação do pedido. Recomendamos conferir as peças e medidas no ato da retirada; o transporte e a instalação ficam sob responsabilidade do cliente.`;
 const tableValue = (value: number | undefined, factor: number) => Math.round(Number(value ?? 0) * factor * 100) / 100;
 
 const blankFabricated = (category: FabricatedCategory, prices: GutterPrice[], rates: GutterQuoteRates, factor = 1): GutterQuoteItem => {
@@ -210,6 +208,7 @@ export function GutterQuote({
   initial,
   error,
   userId = "",
+  defaults = quoteDefaults(SYSTEM_TEXT_DEFAULTS, "calhas"),
 }: {
   prices: GutterPrice[];
   rates: GutterQuoteRates;
@@ -217,6 +216,8 @@ export function GutterQuote({
   initial?: GutterQuoteInitial;
   error?: string;
   userId?: string;
+  /** Textos padrão (Configurações › Textos padrão). */
+  defaults?: QuoteDefaults;
 }) {
   const hasSavedPaint = initial?.special_items?.some(item => item.product.startsWith(automaticPaintPrefix));
   const [items, setItems] = useState<GutterQuoteItem[]>(() =>
@@ -248,7 +249,7 @@ export function GutterQuote({
   const [hideUnitPrices, setHideUnitPrices] = useState(initial?.hide_unit_prices ?? true);
   const [hideTravelPrice, setHideTravelPrice] = useState(initial?.hide_travel_price ?? true);
   const [clientId, setClientId] = useState(initial?.client_id ?? "");
-  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? defaults.observacoes);
   const [pickup, setPickup] = useState(() => (initial?.notes ?? "").includes(PICKUP_NOTE_MARK));
   const factor = pickup ? PICKUP_FACTOR : 1;
 
@@ -272,15 +273,15 @@ export function GutterQuote({
     }));
     setNotes(curr => {
       const without = curr.split("\n").filter(line => !line.includes(PICKUP_NOTE_MARK)).join("\n").trim();
-      return nextPickup ? [PICKUP_NOTE, without].filter(Boolean).join("\n") : without;
+      return nextPickup ? [defaults.observacaoRetirada, without].filter(Boolean).join("\n") : without;
     });
-    setInstallationDeadline(curr => nextPickup ? PICKUP_DEADLINE : curr === PICKUP_DEADLINE ? "Até 15 dias" : curr);
+    setInstallationDeadline(curr => nextPickup ? defaults.prazoRetirada : curr === defaults.prazoRetirada ? defaults.prazo : curr);
     setPickup(nextPickup);
   };
 
-  const [validUntil, setValidUntil] = useState(initial?.valid_until ?? addDaysISO(todayISO(), DEFAULT_QUOTE_VALIDITY_DAYS));
+  const [validUntil, setValidUntil] = useState(initial?.valid_until ?? addDaysISO(todayISO(), defaults.validadeDias));
   const [installationDeadline, setInstallationDeadline] = useState(
-    initial?.installation_deadline ?? "Até 15 dias"
+    initial?.installation_deadline ?? defaults.prazo
   );
   const [installationDuration,setInstallationDuration]=useState<number|null>(initial?.installation_duration_minutes??null);
 
@@ -666,7 +667,7 @@ export function GutterQuote({
               <label className="label">Prazo de instalação</label>
               <input type="text" className="field" value={installationDeadline}
                 onChange={e => setInstallationDeadline(e.target.value)}
-                placeholder="Ex: Até 15 dias após aprovação" />
+                placeholder="Ex: A combinar" />
             </div>
             <InstallationDurationInput value={installationDuration} onChange={setInstallationDuration}/>
             {saveProblem && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{saveProblem}</p>}

@@ -9,6 +9,7 @@ import { getBrowser, acquirePdfSlot } from "@/lib/generate-quote-pdf";
 import { channelById, channelCredentials } from "@/lib/whatsapp/channels";
 import { getOrCreateConversation } from "@/lib/whatsapp/inbox-store";
 import { sendOutcomeUnknown, sendWhatsAppMedia } from "@/lib/whatsapp/send";
+import { SYSTEM_TEXT_DEFAULTS, fillTemplate, greeting, loadSystemTexts, type SystemTexts } from "@/lib/system-texts";
 import { whatsappTarget } from "@/lib/whatsapp/phone";
 import { loadReceiptData, type ReceiptBundle } from "./receipt-data";
 import { brl, receiptFooterTemplate, receiptStatus, renderReceiptHtml, type ReceiptAssets } from "./receipt-html";
@@ -70,17 +71,20 @@ export function receiptFileName(bundle: ReceiptBundle) {
   return `Recibo-${bundle.data.receiptNumber}-${name}.pdf`;
 }
 
-export function receiptCaption(bundle: ReceiptBundle) {
+export function receiptCaption(bundle: ReceiptBundle, texts: SystemTexts = SYSTEM_TEXT_DEFAULTS) {
   const d = bundle.data;
   const first = d.client.name.trim().split(/\s+/)[0];
-  const hello = first && !/^(cliente|contato)$/i.test(first) ? `Olá, ${first}!` : "Olá!";
-  const ref = d.orderNumber ? ` referente ao pedido nº ${d.orderNumber}` : d.saleNumber ? ` referente à venda nº ${d.saleNumber}` : d.reference ? ` referente a: ${d.reference}` : "";
+  const name = first && !/^(cliente|contato)$/i.test(first) ? first : "";
+  const ref = d.orderNumber ? `referente ao pedido nº ${d.orderNumber}` : d.saleNumber ? `referente à venda nº ${d.saleNumber}` : d.reference ? `referente a: ${d.reference}` : "";
   const [y, m, day] = d.paidAt.split("-");
   const status = receiptStatus(d.balance, d.hasOrder);
   const tail = status.cls === "quitado"
-    ? `${status.label}. Muito obrigado pela confiança! 🙏`
+    ? `${status.label}. ${texts.msg_recibo_agradecimento}`
     : `Saldo restante: *R$ ${brl(d.balance)}*.`;
-  return `${hello} Aqui é da ${d.company.name}.\n\nConfirmamos o recebimento de *R$ ${brl(d.amount)}* via ${d.method} em ${day}/${m}/${y}${ref}.\n\nSegue o seu recibo nº ${d.receiptNumber}. ${tail}`;
+  return fillTemplate(texts.msg_recibo, {
+    saudacao: greeting(name), nome: name, empresa: d.company.name, valor: `R$ ${brl(d.amount)}`,
+    forma: d.method, data: `${day}/${m}/${y}`, referencia: ref, recibo: String(d.receiptNumber), situacao: tail,
+  });
 }
 
 /** Envio pode ter saído (sem resposta, resposta incompleta, erro do servidor do WhatsApp): não reenvia sozinho. */
@@ -145,7 +149,7 @@ async function processOne(db: Db, r: ReceiptRow): Promise<string> {
     channelById(db, conversation.channel_id),
   ]);
   const credentials = channelCredentials(cfg, channel && channel.company_id === r.company_id ? channel : null, { companyPhoneNumberId: bundle.whatsappPhoneNumberId });
-  const caption = receiptCaption(bundle);
+  const caption = receiptCaption(bundle, await loadSystemTexts(db, r.company_id));
 
   // Registra no Atendimento antes de enviar (o PDF abre na conversa) e marca a tentativa no recibo.
   const messageId = crypto.randomUUID();

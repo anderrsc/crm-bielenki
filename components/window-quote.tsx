@@ -6,7 +6,8 @@ import { useQuoteAutosave } from "@/lib/quote-draft";
 import { DraftNoticeBanner, DraftStatusLine, UnfinishedQuotes } from "@/components/quote-draft-ui";
 import { DraftQuoteAttachments } from "./quote-attachments";
 import { createWindowQuote } from "@/app/(crm)/actions";
-import { money, addDaysISO, todayISO, DEFAULT_QUOTE_VALIDITY_DAYS } from "@/lib/utils";
+import { money, addDaysISO, todayISO } from "@/lib/utils";
+import { SYSTEM_TEXT_DEFAULTS, quoteDefaults, type QuoteDefaults } from "@/lib/system-texts";
 import { confirmAction } from "@/components/ui-feedback/confirm";
 import { Plus, Save, Scale, Trash2 } from "lucide-react";
 import { useMemo,useState } from "react";
@@ -18,10 +19,10 @@ type Client={id:string;name:string};
 type Item={product:string;line:string;measurements:string;glass:string;accessories:string;color:string;quantity:number;unit_price:number};
 type Imported={numero:string|null;total:number|null;metragens:(number|null)[];count:number;via:"texto"|"ia"};
 const blank=():Item=>({product:"Janela",line:"Suprema",measurements:"",glass:"",accessories:"",color:"Branco",quantity:1,unit_price:0});
-export function WindowQuote({clients,error,userId=""}:{clients:Client[];error?:string;userId?:string}){
+export function WindowQuote({clients,error,userId="",defaults=quoteDefaults(SYSTEM_TEXT_DEFAULTS,"esquadrias")}:{clients:Client[];error?:string;userId?:string;defaults?:QuoteDefaults}){
  const [installationDuration,setInstallationDuration]=useState<number|null>(null);
  const [wvetroNumber,setWvetroNumber]=useState("");
- const [clientId,setClientId]=useState("");const [items,setItems]=useState<Item[]>([blank()]);const [discount,setDiscount]=useState(0);const [freight,setFreight]=useState(0);const [notes,setNotes]=useState("");const [validUntil,setValidUntil]=useState(addDaysISO(todayISO(),DEFAULT_QUOTE_VALIDITY_DAYS));const [deadline,setDeadline]=useState("Até 30 dias após conferência final das medidas");const [hideUnitPrices,setHideUnitPrices]=useState(false);const [imported,setImported]=useState<Imported|null>(null);const [files,setFiles]=useState<File[]>([]);const [attached,setAttached]=useState<string[]>([]);
+ const [clientId,setClientId]=useState("");const [items,setItems]=useState<Item[]>([blank()]);const [discount,setDiscount]=useState(0);const [freight,setFreight]=useState(0);const [notes,setNotes]=useState(defaults.observacoes);const [validUntil,setValidUntil]=useState(addDaysISO(todayISO(),defaults.validadeDias));const [deadline,setDeadline]=useState(defaults.prazo);const [hideUnitPrices,setHideUnitPrices]=useState(false);const [imported,setImported]=useState<Imported|null>(null);const [files,setFiles]=useState<File[]>([]);const [attached,setAttached]=useState<string[]>([]);
  const subtotal=useMemo(()=>items.reduce((sum,item)=>sum+item.quantity*item.unit_price,0),[items]);const total=Math.max(0,subtotal-discount+freight);const update=<K extends keyof Item>(index:number,key:K,value:Item[K])=>setItems(current=>current.map((item,i)=>i===index?{...item,[key]:value}:item));const payload=JSON.stringify({client_id:clientId,discount,freight,notes,valid_until:validUntil,installation_deadline:deadline,installation_duration_minutes:installationDuration,hide_unit_prices:!!imported||hideUnitPrices,wvetro_number:wvetroNumber.trim(),items});
  // Proposta do WVetro: troca os itens pelos da proposta (pergunta se já havia algo preenchido).
  const applyProposal=async(r:ProposalRead)=>{
