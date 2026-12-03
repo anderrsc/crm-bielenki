@@ -43,6 +43,7 @@ import { PipelinePage } from "@/components/pipeline-page";
 import { ReportsPage } from "@/components/reports-page";
 import { OrderMaterialsPage } from "@/components/order-materials-page";
 import { InstallationChecklistPage } from "@/components/installation-checklist-page";
+import { InstallationBoard } from "@/components/installation-board";
 import { GutterPricesPage } from "@/components/gutter-prices-page";
 import { PricingCenter } from "@/components/pricing-center";
 import type { GutterPrice, QuoteClient } from "@/lib/gutters";
@@ -226,6 +227,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
   if (path[0] === "producao" && path[1] && path[1] !== "materiais-do-pedido") return <ProductionFlowPage id={path[1]} error={search.erro} aviso={(search as { aviso?: string }).aviso} />;
   if (path[0] === "producao") { const p = search as { tipo?: string; aviso?: string; funcionario?: string; de?: string; ate?: string; atrasados?: string }; return <ProductionFlowPage filter={p.tipo} error={search.erro} search={search.q} aviso={p.aviso} person={p.funcionario} from={p.de} to={p.ate} late={p.atrasados === "1"} />; }
   if (path[0] === "instalacoes" && path[1]) return <InstallationChecklistPage id={path[1]} error={search.erro} saved={(search as { salvo?: string }).salvo === "1"}  aviso={(search as { aviso?: string }).aviso} />;
+  if (path[0] === "instalacoes") return <InstallationBoard done={(search as { situacao?: string }).situacao === "encerradas"} />;
   if (path[0] === "clientes" && path[1] === "novo") {let sources:{id:string;name:string}[]=[];if(process.env.NEXT_PUBLIC_SUPABASE_URL){const db=await getRequestClient();const result=await db.from("lead_sources").select("id,name").eq("active",true).order("sort_order");sources=result.data??[];}return <ClientForm error={search.erro} sources={sources}/>;}
   if (path[0] === "clientes" && path[1] && path[2] === "editar") {if(!process.env.NEXT_PUBLIC_SUPABASE_URL)return notFound();const db=await getRequestClient();const [clientResult,sourceResult]=await Promise.all([db.from("clients").select("id,name,tax_id,phone,email,address,neighborhood,postal_code,city,state,notes,lead_source_id").eq("id",path[1]).single(),db.from("lead_sources").select("id,name").eq("active",true).order("sort_order")]);if(!clientResult.data)return notFound();return <ClientForm error={search.erro} sources={sourceResult.data??[]} client={clientResult.data}/>;}
   if (path[0] === "vendas" && path[1] === "nova") {
