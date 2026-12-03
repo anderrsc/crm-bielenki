@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 // Real PostgreSQL engine, isolated in memory. Only Supabase platform services
 // (Auth and Storage) are represented locally; business functions are unmodified.
-export async function createTestDatabase() {
+export async function createTestDatabase(options: { before?: string } = {}) {
   const db = new PGlite({ extensions: { pgcrypto } });
   // Mesmo fuso do banco de produção (migração 20261112130000): current_date em horário de Brasília.
   await db.exec("set timezone to 'America/Sao_Paulo'");
@@ -21,6 +21,8 @@ export async function createTestDatabase() {
   for (const file of readdirSync('supabase/migrations').sort()) {
     // pg_cron/pg_net require hosted Supabase; cleanup is production-specific.
     if (file.startsWith('006_') || file.startsWith('039_')) continue;
+    // `before` para o banco logo antes de uma migração, para testá-la sobre dados já existentes.
+    if (options.before && file >= options.before) continue;
     let sql = readFileSync(`supabase/migrations/${file}`, 'utf8');
     try { await db.exec(sql); }
     catch (error) { await db.close(); throw new Error(`Migration ${file}: ${String(error)}`); }

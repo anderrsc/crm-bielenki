@@ -187,9 +187,14 @@ begin
   if pg_trigger_depth() > 1 then return null; end if;
   perform set_config('crm.measure_sync', '1', true);
   if new.event_id is not null then
-    update public.operational_events set starts_at = coalesce(new.scheduled_at, starts_at),
+    -- Só o que mudou vai para a Agenda: campo vazio na medição não apaga o do compromisso.
+    update public.operational_events set
+      starts_at = case when new.scheduled_at is distinct from old.scheduled_at then coalesce(new.scheduled_at, starts_at) else starts_at end,
       status = case when new.status is distinct from old.status then crm_private.event_status_of_measurement(new.status) else status end,
-      responsible_id = new.responsible_id, address = new.address, phone = new.phone, updated_at = now()
+      responsible_id = case when new.responsible_id is distinct from old.responsible_id then new.responsible_id else responsible_id end,
+      address = case when new.address is distinct from old.address then new.address else address end,
+      phone = case when new.phone is distinct from old.phone then new.phone else phone end,
+      updated_at = now()
     where id = new.event_id;
   end if;
   if new.check_id is not null and new.scheduled_at is not null then
@@ -310,8 +315,9 @@ create policy measurement_photo_storage_remove on storage.objects for delete to 
 alter table public.measurements disable trigger measurements_pipeline_sync;
 update public.measurements set scheduled_by = created_by, scheduled_set_at = created_at where scheduled_at is not null and scheduled_by is null;
 select crm_private.measurement_from_check(c) from public.order_measure_checks c where c.status in ('pendente','agendada') order by c.created_at;
+-- Compromisso já encerrado fica de fora: se a conferência dele segue em aberto, a medição
+-- criada acima continua pendente até alguém informar o resultado.
 select crm_private.measurement_from_event(e) from public.operational_events e
-  where e.event_type = 'medicao' and (e.status not in ('concluido','cancelado')
-    or exists(select 1 from public.order_measure_checks c where c.agenda_event_id = e.id and c.status in ('pendente','agendada')))
+  where e.event_type = 'medicao' and e.status not in ('concluido','cancelado')
   order by e.created_at;
 alter table public.measurements enable trigger measurements_pipeline_sync;
