@@ -242,3 +242,32 @@ test("orcamento aprovado nao mostra Editar nem Excluir", async () => {
   const buttons = await page.$$eval("a, button", (els) => els.map((e) => e.innerText.trim()));
   assert.ok(!buttons.includes("Editar") && !buttons.includes("Excluir"));
 });
+
+test("orcamento salva sozinho: volta depois de recarregar, aparece na lista e sai dela ao salvar", { timeout: 120000 }, async () => {
+  await page.goto(`${BASE}/orcamentos/calhas`, { waitUntil: "networkidle0" });
+  await selectByText(page, "select.field", CLIENT);
+  await setNumberByLabel("Metros", 7);
+  const saved = () => page.waitForFunction(() => document.body.innerText.includes("Salvo automaticamente"), { timeout: 20000 });
+  await saved();
+  const draftId = new URL(page.url()).searchParams.get("rascunho");
+  assert.ok(draftId, "a tela nao ganhou o endereco do rascunho");
+  const stored = async () => (await db.query("select data, saved_quote_id from quote_drafts where id=$1", [draftId])).rows[0];
+  assert.equal((await stored())?.data.items[0].meters, 7, "rascunho nao chegou ao sistema");
+  const restored = () => page.waitForFunction(() => [...document.querySelectorAll("label")].find((l) => l.textContent.trim() === "Metros")?.parentElement.querySelector("input").value === "7", { timeout: 20000 });
+  await page.reload({ waitUntil: "networkidle0" });
+  await restored();
+  // Outro computador (ou navegador limpo): volta pelo que esta no sistema.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: "networkidle0" });
+  await restored();
+  await page.goto(`${BASE}/orcamentos`, { waitUntil: "networkidle0" });
+  await page.waitForFunction((n) => document.querySelector('[aria-label="Orçamentos não finalizados"]')?.textContent.includes(n), { timeout: 20000 }, CLIENT);
+  await page.goto(`${BASE}/orcamentos/calhas?rascunho=${draftId}`, { waitUntil: "networkidle0" });
+  await restored();
+  await clickAndWait(page, "Salvar orçamento");
+  await noProblem("salvar orcamento recuperado");
+  const quoteId = new URL(page.url()).pathname.split("/").pop();
+  assert.match(quoteId, /^[0-9a-f-]{36}$/);
+  assert.equal((await stored())?.saved_quote_id, quoteId, "rascunho continuou aberto depois de salvar");
+  await page.waitForFunction((id) => !Object.keys(localStorage).some((k) => k.endsWith(id)), { timeout: 20000 }, draftId);
+});

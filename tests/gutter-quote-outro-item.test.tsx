@@ -8,7 +8,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 
 import { GutterQuote } from '@/components/gutter-quote';
 
-afterEach(cleanup);
+// O orçamento salva sozinho: sem limpar, o segundo teste recuperaria o rascunho do primeiro.
+afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); });
 const valorUnitario = () => screen.getByText('Valor unitário (R$)').parentElement!.querySelector('input') as HTMLInputElement;
 const campoProduto = () => [...document.querySelectorAll('select')].find(s => [...s.options].some(o => o.value === '__outro_item__')) as HTMLSelectElement;
 

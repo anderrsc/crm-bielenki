@@ -23,6 +23,7 @@ import { AiRateLimitError, consumeAiQuota } from "@/lib/ai/rate-limit";
 import { ensureQuotePdfCached, requestContextFromHeaders } from "@/lib/quote-pdf-cache";
 import { todayISO } from "@/lib/utils";
 import { parseBRNumber } from "@/lib/br-number";
+import { finishQuoteDraft, quoteDraftFrom, quoteFromDraft } from "@/lib/quote-draft-server";
 
 const text = z.string().trim().min(1);
 
@@ -241,21 +242,26 @@ const gutterQuotePayloadSchema = z.object({
 
 export async function saveGutterQuote(formData: FormData) {
   const db = await createClient();
+  const draft = quoteDraftFrom(formData);
+  const keep = draft ? `&rascunho=${draft.id}` : "";
   let payload: unknown;
-  try { payload = JSON.parse(String(formData.get("payload"))); } catch { redirect("/orcamentos/calhas?erro=Dados inválidos"); }
+  try { payload = JSON.parse(String(formData.get("payload"))); } catch { redirect(`/orcamentos/calhas?erro=Dados inválidos${keep}`); }
   const validUntil = String(formData.get("valid_until") || "").trim() || null;
   const installationDeadline = String(formData.get("installation_deadline") || "").trim() || null;
   const parsed = gutterQuotePayloadSchema.safeParse(payload);
-  if (!parsed.success) redirect("/orcamentos/calhas?erro=Revise os itens do orçamento");
+  if (!parsed.success) redirect(`/orcamentos/calhas?erro=Revise os itens do orçamento${keep}`);
+  const already = await quoteFromDraft(db, draft);
+  if (already) redirect(`/orcamentos/${already}?rascunho-salvo=${draft!.id}`);
   const { data, error } = await db.rpc("save_gutter_quote_complete", {
     p_payload: { ...parsed.data, valid_until: validUntil, installation_deadline: installationDeadline },
     p_quote_id: null,
   });
-  if (error || !data) redirect(`/orcamentos/calhas?erro=${encodeURIComponent(error?.message ?? "Não foi possível salvar o orçamento")}`);
-  if(data){const attachments=await saveDraftQuoteAttachments(String(data),formData);if(attachments.error)redirect(`/orcamentos/${data}?erro=${encodeURIComponent('Orçamento salvo. '+attachments.error)}`);}
+  if (error || !data) redirect(`/orcamentos/calhas?erro=${encodeURIComponent(error?.message ?? "Não foi possível salvar o orçamento")}${keep}`);
+  const saved = await finishQuoteDraft(db, draft, "calhas", String(data));
+  if(data){const attachments=await saveDraftQuoteAttachments(String(data),formData);if(attachments.error)redirect(`/orcamentos/${data}?erro=${encodeURIComponent('Orçamento salvo. '+attachments.error)}${saved}`);}
 
   if (data) await schedulePdfPregeneration(db, data);
-  revalidatePath("/orcamentos"); redirect(`/orcamentos/${data}`);
+  revalidatePath("/orcamentos"); redirect(`/orcamentos/${data}${saved.replace("&", "?")}`);
 }
 
 export async function reversePayment(formData:FormData){const db=await createClient();const requested=safeBack(formData.get("_back"),"/financeiro");const back=requested.startsWith("/financeiro")?requested:"/financeiro";const id=String(formData.get("payment_id")||"");if(!z.string().uuid().safeParse(id).success)redirect(`${q(back)}erro=Pagamento inválido`);const {error}=await db.rpc("reverse_payment",{p_payment_id:id,p_notes:String(formData.get("notes")||"Estorno manual")});if(error)redirect(`${q(back)}erro=${encodeURIComponent(error.message)}`);refreshPaymentViews(back);redirect(`${q(back)}ok=Pagamento+estornado`);}
@@ -263,6 +269,7 @@ export async function reversePayment(formData:FormData){const db=await createCli
 export async function updateGutterQuote(formData: FormData) {
   const db=await createClient();const quoteId=String(formData.get("quote_id")||"");let payload:unknown;
   if(!z.string().uuid().safeParse(quoteId).success)redirect("/orcamentos?erro=Orçamento inválido");
+  const draft=quoteDraftFrom(formData);
   try{payload=JSON.parse(String(formData.get("payload")||"{}"));}catch{redirect(`/orcamentos/${quoteId}/editar?erro=Dados inválidos`);}
   const validUntil=String(formData.get("valid_until")||"");const installationDeadline=String(formData.get("installation_deadline")||"");
   if(typeof payload!=="object"||!payload)redirect(`/orcamentos/${quoteId}/editar?erro=Dados inválidos`);
@@ -274,9 +281,10 @@ export async function updateGutterQuote(formData: FormData) {
     p_payload: { ...parsed.data, valid_until: validUntil.trim(), installation_deadline: installationDeadline },
   });
   if (error || !data) redirect(`/orcamentos/${quoteId}/editar?erro=${encodeURIComponent(error?.message ?? "Não foi possível salvar o orçamento")}`);
-  if(data){const attachments=await saveDraftQuoteAttachments(String(data),formData);if(attachments.error)redirect(`/orcamentos/${data}?erro=${encodeURIComponent('Orçamento salvo. '+attachments.error)}`);}
+  const saved=await finishQuoteDraft(db,draft,"calhas",quoteId);
+  if(data){const attachments=await saveDraftQuoteAttachments(String(data),formData);if(attachments.error)redirect(`/orcamentos/${data}?erro=${encodeURIComponent('Orçamento salvo. '+attachments.error)}${saved}`);}
   if (data) await schedulePdfPregeneration(db, String(data));
-  revalidatePath("/orcamentos");redirect(`/orcamentos/${data}`);
+  revalidatePath("/orcamentos");redirect(`/orcamentos/${data}${saved.replace("&","?")}`);
 }
 
 // Copia vira do usuario que duplicou: vendedor = primeiro nome dele.
@@ -484,17 +492,19 @@ async function savePurchaseCodesAndAttachment(db:Awaited<ReturnType<typeof creat
 
 export async function createWindowQuote(formData:FormData){
   normalizeRegistrationForm(formData);
-  const db=await createClient();let payload:unknown;try{payload=JSON.parse(String(formData.get("payload")||"{}"));}catch{redirect("/orcamentos/esquadrias?erro=Dados inválidos");}
+  const db=await createClient();const draft=quoteDraftFrom(formData);const keep=draft?`&rascunho=${draft.id}`:"";let payload:unknown;try{payload=JSON.parse(String(formData.get("payload")||"{}"));}catch{redirect(`/orcamentos/esquadrias?erro=Dados inválidos${keep}`);}
   const parsed=z.object({client_id:z.string().uuid(),discount:z.number().nonnegative(),freight:z.number().nonnegative(),notes:z.string(),valid_until:z.string(),installation_deadline:z.string(),installation_duration_minutes:z.number().int().min(1).max(14400).nullable().optional(),hide_unit_prices:z.boolean().optional(),items:z.array(z.object({product:text,line:z.string(),measurements:text,glass:z.string(),accessories:z.string(),color:z.string(),quantity:z.number().positive(),unit_price:z.number().nonnegative()})).min(1)}).safeParse(payload);
-  if(!parsed.success)redirect("/orcamentos/esquadrias?erro=Revise os itens do orçamento");
+  if(!parsed.success)redirect(`/orcamentos/esquadrias?erro=Revise os itens do orçamento${keep}`);
   const {hide_unit_prices:hideUnitPrices,...windowPayload}=parsed.data;
-  const {data,error}=await db.rpc("create_window_quote",{p_payload:windowPayload});if(error)redirect(`/orcamentos/esquadrias?erro=${encodeURIComponent(error.message)}`);
+  const already=await quoteFromDraft(db,draft);if(already)redirect(`/orcamentos/${already}?rascunho-salvo=${draft!.id}`);
+  const {data,error}=await db.rpc("create_window_quote",{p_payload:windowPayload});if(error)redirect(`/orcamentos/esquadrias?erro=${encodeURIComponent(error.message)}${keep}`);
+  const saved=data?await finishQuoteDraft(db,draft,"esquadrias",String(data)):"";
   // Proposta importada do WVetro com o total repartido: a impressão mostra só itens e total.
   if(data&&hideUnitPrices)await db.from("quotes").update({hide_unit_prices:true}).eq("id",String(data));
-  if(data){const attachments=await saveDraftQuoteAttachments(String(data),formData);if(attachments.error)redirect(`/orcamentos/${data}?erro=${encodeURIComponent('Orçamento salvo. '+attachments.error)}`);}
+  if(data){const attachments=await saveDraftQuoteAttachments(String(data),formData);if(attachments.error)redirect(`/orcamentos/${data}?erro=${encodeURIComponent('Orçamento salvo. '+attachments.error)}${saved}`);}
   if(data)await setSellerToCurrentUser(db,String(data));
   if(data)await schedulePdfPregeneration(db,String(data));
-  revalidatePath("/orcamentos");redirect(`/orcamentos/${data}`);
+  revalidatePath("/orcamentos");redirect(`/orcamentos/${data}${saved.replace("&","?")}`);
 }
 
 export async function saveLeadSource(formData:FormData) {

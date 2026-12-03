@@ -71,6 +71,7 @@ import { getAgendaEvents, getPendingServices } from "@/app/(crm)/agenda-actions"
 import { type LogoConfig } from "@/components/company-identity";
 const CompanyIdentityEditor = dynamic(() => import("@/components/company-identity").then((m) => m.CompanyIdentityEditor));
 import { type DocumentTemplate } from "@/components/templates-page";
+import { draftOwner } from "@/lib/quote-draft-server";
 const TemplatesPage = dynamic(() => import("@/components/templates-page").then((m) => m.TemplatesPage));
 
 export default async function CatchAll({ params, searchParams }: { params: Promise<{ path?: string[] }>; searchParams: Promise<{ q?: string; erro?: string; criado?: string }> }) {
@@ -254,22 +255,22 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
   if (path[0] === "orcamentos" && path[1] === "calhas") {
     let prices:GutterPrice[]=[];let clients:QuoteClient[]=[];let rates:Awaited<ReturnType<typeof loadGutterQuoteRates>>={matrix:[],paints:[]};
     if(process.env.NEXT_PUBLIC_SUPABASE_URL){const db=await getRequestClient();const [priceResult,rateResult,clientResult]=await Promise.all([loadActiveGutterPrices(db),loadGutterQuoteRates(db),db.from("clients").select("id,name").eq("status","ativo").order("name").order("id").limit(30)]);prices=priceResult;rates=rateResult;clients=(clientResult.data as QuoteClient[])??[];}
-    return <GutterQuote prices={prices} rates={rates} clients={clients} error={search.erro}/>;
+    return <GutterQuote prices={prices} rates={rates} clients={clients} error={search.erro} userId={await draftOwner()}/>;
   }
-  if(path[0]==="orcamentos"&&path[1]==="esquadrias"){let clients:{id:string;name:string}[]=[];if(process.env.NEXT_PUBLIC_SUPABASE_URL){const db=await getRequestClient();const result=await db.from("clients").select("id,name").eq("status","ativo").order("name").order("id").limit(30);clients=result.data??[];}return <WindowQuote clients={clients} error={search.erro}/>;}
+  if(path[0]==="orcamentos"&&path[1]==="esquadrias"){let clients:{id:string;name:string}[]=[];if(process.env.NEXT_PUBLIC_SUPABASE_URL){const db=await getRequestClient();const result=await db.from("clients").select("id,name").eq("status","ativo").order("name").order("id").limit(30);clients=result.data??[];}return <WindowQuote clients={clients} error={search.erro} userId={await draftOwner()}/>;}
   if(path[0]==="orcamentos"&&path[1]&&path[2]==="editar"){
     const triageDb=await getRequestClient();
-    const {data:triageQuote}=await triageDb.from("quotes").select("id,quote_number,status,triage_session_id,notes,client:clients(name)").eq("id",path[1]).maybeSingle();
+    const {data:triageQuote}=await triageDb.from("quotes").select("id,quote_number,status,triage_session_id,notes,updated_at,client:clients(name)").eq("id",path[1]).maybeSingle();
     if(triageQuote?.triage_session_id && triageQuote.status==="rascunho"){
       const {data:triageSource}=await triageDb.from("triage_sessions").select("resumo_executivo,dados_coletados").eq("id",triageQuote.triage_session_id).maybeSingle();
       const {data:items}=await triageDb.from("quote_items").select("id,product,description,quantity,unit_price").eq("quote_id",triageQuote.id);
       const client=Array.isArray(triageQuote.client)?triageQuote.client[0]:triageQuote.client;
-      return <TriageDraftEditor quoteId={triageQuote.id} number={triageQuote.quote_number} clientName={client?.name??"Cliente"} notes={[triageSource?.resumo_executivo,JSON.stringify(triageSource?.dados_coletados??{},null,2)].filter(Boolean).join("\n")} initial={items??[]}/>;
+      return <TriageDraftEditor quoteId={triageQuote.id} number={triageQuote.quote_number} clientName={client?.name??"Cliente"} notes={[triageSource?.resumo_executivo,JSON.stringify(triageSource?.dados_coletados??{},null,2)].filter(Boolean).join("\n")} initial={items??[]} userId={await draftOwner()} updatedAt={triageQuote.updated_at}/>;
     }
     const db=await getRequestClient();const [quoteResult,gutterResult,priceResult,rateResult,clientResult,specialResult]=await Promise.all([db.from("quotes").select("*").eq("id",path[1]).single(),db.from("gutter_quotes").select("items:gutter_quote_items(product,thickness,cut,color,category,quantity,meters,unit_price)").eq("quote_id",path[1]).single(),loadActiveGutterPrices(db),loadGutterQuoteRates(db),db.from("clients").select("id,name").eq("status","ativo").order("name").order("id").limit(30),db.from("quote_items").select("product,description,unit,quantity,unit_price,item_type").eq("quote_id",path[1]).neq("item_type","calha").neq("item_type","esquadria")]);
     if(!quoteResult.data||!gutterResult.data||quoteResult.data.status==="aprovado")return notFound();
     const initial={...quoteResult.data,notes:quoteResult.data.notes??"",valid_until:quoteResult.data.valid_until??"",installation_deadline:quoteResult.data.installation_deadline??"",hide_unit_prices:quoteResult.data.hide_unit_prices??false,hide_travel_price:quoteResult.data.hide_travel_price??true,items:(gutterResult.data as unknown as {items:GutterQuoteInitial["items"]}).items,special_items:(specialResult.data??[]) as GutterQuoteInitial["special_items"]} as GutterQuoteInitial;
-    return <GutterQuote prices={priceResult} rates={rateResult} clients={(clientResult.data as QuoteClient[])??[]} initial={initial} error={search.erro}/>;
+    return <GutterQuote prices={priceResult} rates={rateResult} clients={(clientResult.data as QuoteClient[])??[]} initial={initial} error={search.erro} userId={await draftOwner()}/>;
   }
   if (path[0] === "orcamentos" && path[1] && path[1] !== "novo") {
     await scheduleQuotePdfPrewarm(path[1]);
@@ -335,7 +336,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
       sellers = ((p.data ?? []) as { id: string; full_name: string }[]).map((x) => ({ id: x.id, name: x.full_name }));
       saleTypes = (t.data ?? []) as { id: string; name: string }[];
     }
-    return <QuoteWorkspace rows={rows} error={error} query={search.q} page={page} hasMore={hasMore} status={quoteStatus} filters={search as never} sellers={sellers} saleTypes={saleTypes} />;
+    return <QuoteWorkspace rows={rows} error={error} query={search.q} page={page} hasMore={hasMore} status={quoteStatus} filters={search as never} sellers={sellers} saleTypes={saleTypes} userId={await draftOwner()} />;
   }
   const ordersTabs = path[0] === "pedidos" ? (() => {
     const done = (search as { situacao?: string }).situacao === "finalizados";
