@@ -12,6 +12,7 @@ import { toggleChecklistItem } from "@/app/(crm)/actions";
 import { OrderOperationCard } from "./order-operation-card";
 import { loadOrderOperation, type OrderOperationData } from "@/lib/order-operation";
 import { OrderAluminumCost } from "./aluminum-cost-summary";
+import { isEsquadria } from "@/lib/order-os";
 
 export async function SaleDetail({ id, error, received, notice }: { id: string; error?: string; received?: boolean; notice?: string }) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return <MissingSale />;
@@ -51,7 +52,7 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
         {canPay && pendingEntries.length === 1 && payment(pendingEntries[0], true)}
         {canPay && pendingEntries.length > 1 && <a className="button" href="#contas-da-venda">Registrar pagamento</a>}
         {hasMeasurements && <a className="button-ghost" href="#conferencia-medidas"><Ruler size={16} /> Conferir medidas</a>}
-        {order && !/^esquadria/i.test((order as { sale_type?: { name?: string } | null }).sale_type?.name ?? "") && <Link className="button-ghost" href={`/ordens-servico/fabrica/${order.id}`}><Printer size={16} /> Ordem de serviço</Link>}
+        {order && !isEsquadria((order as { sale_type?: { name?: string } | null }).sale_type?.name) && <Link className="button-ghost" href={`/ordens-servico/fabrica/${order.id}`}><Printer size={16} /> Ordem de serviço</Link>}
         {order && <Link className="button-ghost" href={`/pedidos/${order.id}`}><ClipboardCheck size={16} /> Abrir pedido</Link>}
         {order && <Link className="button-ghost" href={`/servicos/novo?pedido=${order.id}`}>Abrir serviço ou manutenção</Link>}
         {quote && <Link className="button-ghost" href={`/orcamentos/${quote.id}`}><FileText size={16} /> Abrir orçamento</Link>}
