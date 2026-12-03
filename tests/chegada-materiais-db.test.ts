@@ -48,7 +48,8 @@ test("a produção vê o que vai chegar, de onde, quando e de qual obra, sem nen
   expect(found).toMatchObject({ supplier: "Perfis Sul", supplier_city: "Blumenau", expected_at: "2030-01-15", pending: true, last_arrival: null });
   expect(found.works).toEqual([expect.objectContaining({ client: "Cliente Obra", wvetro: "2171" })]);
   expect(found.items).toEqual([expect.objectContaining({ description: "Marco 25 preto", unit: "barra", quantity: 6, received: 0, pending: 6 })]);
-  expect(JSON.stringify(found)).not.toMatch(/123|999|price|total|paid|amount|cost/i);
+  // Os ids são sorteados e às vezes trazem "123" ou "999": ficam fora da procura por valores.
+  expect(JSON.stringify(found).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "")).not.toMatch(/123|999|price|total|paid|amount|cost/i);
   // A produção continua sem permissão sobre a compra em si.
   expect((await as(worker, () => row("select has_table_access('purchase_orders','select') ok"))).ok).toBe(false);
 });
