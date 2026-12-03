@@ -223,7 +223,7 @@ with expected_columns(table_name, column_name) as (
   ('crm_private', 'lia_rule_guard', '', 'f56c7a68dc5ee29edcd161a2524534e0'),
   ('crm_private', 'lia_rules_sync', '', '438c340413765991b4f31369bf7ac8d3'),
   ('crm_private', 'materialize_financial_recurrence', 'p_id uuid, p_month date, p_reason text', 'cd71547ec540d56623e85765f76c81d0'),
-  ('crm_private', 'measurement_changed', '', 'ba560cbd22ca0746b06aaa739216307b'),
+  ('crm_private', 'measurement_changed', '', 'e1d82fee70a45bcc7146c382c3abc07e'),
   ('crm_private', 'measurement_check_changed', '', '96b153bd2b53b3598ff6372fb6b8ee2c'),
   ('crm_private', 'measurement_defaults', '', 'f7387e1c1cf8f410ee9bf022a1f1fcae'),
   ('crm_private', 'measurement_event_changed', '', '5e53aee65ae346a96180504deef82192'),
