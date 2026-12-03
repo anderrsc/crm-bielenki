@@ -5,7 +5,7 @@ const STAGE_COLUMNS = "stage_key,title,sort_order,status,skipped,state_source,co
 
 export type WorkTrailData = {
   orderId: string; orderNumber: string; wvetroNumber: string | null; wvetroPrevious: string[];
-  stages: WorkStage[]; paid: number | null; missingMaterial: boolean; canUpdate: boolean; canEditNumber: boolean;
+  stages: WorkStage[]; paid: number | null; missingMaterial: boolean; canUpdate: boolean; canEditNumber: boolean; canContract?: boolean;
   previous: { titulo: string; status: string; concluido_em?: string | null }[];
   history: { action: string; at: string; who: string | null; detail: string | null }[];
 };
@@ -15,7 +15,7 @@ export async function loadWorkTrail(db: SupabaseClient, orderId: string): Promis
   const items = await db.from("order_checklist_items").select(`${STAGE_COLUMNS},completed_by_profile:profiles!order_checklist_items_completed_by_fkey(full_name)`)
     .eq("order_id", orderId).not("stage_key", "is", null).order("sort_order");
   if (items.error || !items.data?.length) return null;
-  const [order, list, logs, production, itemUpdate, orderUpdate] = await Promise.all([
+  const [order, list, logs, production, itemUpdate, orderUpdate, finance] = await Promise.all([
     db.from("orders").select("order_number,wvetro_number,wvetro_previous_numbers,sale:sales(paid_amount)").eq("id", orderId).maybeSingle(),
     db.from("order_checklists").select("previous_items").eq("order_id", orderId).maybeSingle(),
     db.from("audit_logs").select("action,created_at,new_data,profile:profiles(full_name)").eq("table_name", "order_operations").eq("record_id", orderId)
@@ -23,6 +23,7 @@ export async function loadWorkTrail(db: SupabaseClient, orderId: string): Promis
     db.from("production_orders").select("materials:production_materials(required,required_quantity,received_quantity)").eq("order_id", orderId).neq("status", "cancelado"),
     db.rpc("has_table_access", { resource: "order_checklist_items", action: "update" }),
     db.rpc("has_table_access", { resource: "orders", action: "update" }),
+    db.rpc("has_table_access", { resource: "financial_entries", action: "select" }),
   ]);
   const info = order.data as unknown as { order_number: string; wvetro_number: string | null; wvetro_previous_numbers: string[] | null; sale: { paid_amount: number } | null } | null;
   const materials = ((production.data ?? []) as unknown as { materials: { required: boolean; required_quantity: number; received_quantity: number | null }[] | null }[])
@@ -33,7 +34,7 @@ export async function loadWorkTrail(db: SupabaseClient, orderId: string): Promis
       .map(({ completed_by_profile, ...s }) => ({ ...s, completed_by_name: completed_by_profile?.full_name ?? null })),
     paid: info?.sale ? Number(info.sale.paid_amount) : null,
     missingMaterial: materials.some((m) => m.required && Number(m.received_quantity ?? 0) < Number(m.required_quantity)),
-    canUpdate: itemUpdate.data === true || orderUpdate.data === true, canEditNumber: orderUpdate.data === true,
+    canUpdate: itemUpdate.data === true || orderUpdate.data === true, canEditNumber: orderUpdate.data === true, canContract: finance.data === true,
     previous: ((list.data as { previous_items?: WorkTrailData["previous"] | null } | null)?.previous_items) ?? [],
     history: ((logs.data ?? []) as unknown as { action: string; created_at: string; new_data: Record<string, unknown> | null; profile: { full_name?: string } | null }[]).map((l) => ({
       action: l.action === "NUMERO_WVETRO" ? "Atualizou o número WVetro" : "Marcou etapas", at: l.created_at, who: l.profile?.full_name ?? null,
