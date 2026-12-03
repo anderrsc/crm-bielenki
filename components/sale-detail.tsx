@@ -64,8 +64,8 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
     {operation && operation.history.length > 0 && <details className="card p-5"><summary className="cursor-pointer text-sm font-semibold">Histórico das etapas ({operation.history.length})</summary>
       <Timeline events={operation.history} />
     </details>}
-    {order && <section className="card p-5 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-ink/55">Pedido vinculado</p><h2 className="mt-1 text-xl font-semibold">{order.order_number}</h2></div><StatusBadge value={order.operational_status} /></div>
-      {order.next_action && <p className="mt-4 text-sm"><b>Próxima ação:</b> {order.next_action}</p>}
+    {order && <section className="card p-5 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-ink/55">Pedido vinculado</p><h2 className="mt-1 text-xl font-semibold">{order.order_number}</h2></div>{order.etapa ? <span className="rounded-full bg-cream px-3 py-1.5 text-xs font-semibold">{order.etapa}</span> : <StatusBadge value={order.operational_status} />}</div>
+      {(order.etapa ? order.etapa_acao : order.next_action) && <p className="mt-4 text-sm"><b>Próxima ação:</b> {order.etapa ? order.etapa_acao : order.next_action}</p>}
       {order.blocked_reason && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{order.blocked_reason}</p>}
       {access["order_checklist_items:select"] && <p className="mt-3 text-sm text-ink/55">{checklist.filter(item => item.status === "concluido").length} de {checklist.length} etapas concluídas</p>}
       <Link href={`/pedidos/${order.id}#checklist-operacional`} className="button-ghost mt-4">Acompanhar etapas do pedido</Link>
