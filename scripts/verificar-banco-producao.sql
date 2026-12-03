@@ -355,7 +355,7 @@ with expected_columns(table_name, column_name) as (
   ('public', 'duplicate_quote', 'p_quote_id uuid', '8caa5469159b593c1323519c9f93f66f'),
   ('public', 'enqueue_due_automations', '', 'b8926d4c6e10a2ba32b6362943b5efcb'),
   ('public', 'ensure_client_opportunity', 'p_client_id uuid', 'ff1ca435ff64b8c179ecf965f7fb9f13'),
-  ('public', 'factory_board', '', 'e51fad23af9e07bce8e69edf5fcd0173'),
+  ('public', 'factory_board', '', 'acc2913a7cbfc808ab35ca1d19cc590c'),
   ('public', 'factory_order_state', 'p_order_id uuid', 'bd2f59d0c75c0874e0f6f174fe948e91'),
   ('public', 'factory_qr_issue', 'p_token text, p_phase integer, p_worker text, p_kind text, p_description text, p_photos text[], p_client_key uuid', 'ac529d06f0be1ff42c079fe389f8323d'),
   ('public', 'factory_qr_state', 'p_token text', '2cebe567315ba1f1a76f36ca80a75e63'),

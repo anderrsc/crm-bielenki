@@ -191,6 +191,24 @@ test("producao pula a pintura quando o pedido nao tem nada para pintar", async (
   expect((await row("select advance_production_step($1) n", [po2])).n).toBe(4);
 });
 
+test("painel da fabrica tira o pedido que a producao ja passou para o agendamento", async () => {
+  const board = async (order: string) => (await db.query<{ phase: number }>("select phase from factory_board() where order_id=$1 order by phase", [order])).rows.map(r => r.phase);
+  const order = await newOrder([["Calha Platibanda", "Calhas | 0.5mm | 400 mm | Aluminio Natural"], ["Rufo com Pingadeira", "Rufos | 0.5mm | 200 mm | Aluminio Natural"]]);
+  await save(order, { screws: "Inox" });
+  await release(order);
+  await db.query("update production_orders set current_step=3 where order_id=$1", [order]);
+  expect(await board(order)).toEqual([1]);
+  await db.query("update production_orders set current_step=5 where order_id=$1", [order]);
+  expect(await board(order)).toEqual([]);
+  // Etapa finalizada pela fabrica continua em "Pronto na fabrica".
+  await db.query("update factory_progress set finished_at=now() where order_id=$1", [order]);
+  expect(await board(order)).toEqual([1]);
+  // A fase 2 de pedido dividido continua no painel.
+  await db.query("update factory_progress set finished_at=null where order_id=$1", [order]);
+  await save(order, { split_phases: true, screws: "Inox" });
+  expect(await board(order)).toEqual([2]);
+});
+
 test("esquadrias nao exigem OS da fabrica para liberar o corte e nao entram no painel", async () => {
   const esq = (await row("select id from sale_types where company_id=$1 and name ilike 'Esquadrias%' limit 1", [company])).id;
   const calhas = type; type = esq;
