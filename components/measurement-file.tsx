@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { OriginBack } from "@/components/origin-memory";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Camera, Printer, Trash2 } from "lucide-react";
+import { Camera, Printer, Trash2 } from "lucide-react";
 import { addMeasurementPhotos, changeMeasurementStep, removeMeasurementPhoto, saveMeasurement } from "@/app/(crm)/measurement-actions";
 import { SubmitButton } from "@/components/submit-button";
 import { isLate, measureDate, measureTime, measureWhen, SERVICE_TYPES, stageLabel, type MeasureRow } from "@/lib/measurements";
@@ -25,7 +26,7 @@ export async function MeasurementFile({ id, error, ok }: { id: string; error?: s
 
   return <div className="mx-auto max-w-4xl space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Link href="/medicoes" className="inline-flex items-center gap-2 text-sm font-semibold text-ink/60"><ArrowLeft size={16} />Medições</Link>
+      <OriginBack href="/medicoes" label="Medições" />
       <Link href={`/medicoes/${row.id}/ficha`} className="button-ghost"><Printer size={16} />Folha com QR code</Link>
     </div>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}

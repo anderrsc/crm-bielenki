@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ServiceFields } from "@/components/service-fields";
 import { InstallOffice } from "@/components/install-office";
+import { OriginBack } from "@/components/origin-memory";
 import { loadInstallOffice } from "@/lib/install-office";
 import { SERVICE_CLASSIFICATIONS, SERVICE_KINDS, SERVICE_MANUAL_STATUS, SERVICE_PRIORITY, SERVICE_STATUS, isMaintenance, mapsLink, serviceOpen } from "@/lib/service-orders";
 import { waDigits } from "@/lib/whatsapp/phone";
@@ -48,7 +49,7 @@ export default async function ServiceDetailPage({ params, searchParams }: { para
   const history = (logs.data ?? []) as unknown as { action: string; created_at: string; new_data: Record<string, unknown> | null; profile: { full_name?: string } | null }[];
 
   return <div className="mx-auto max-w-4xl space-y-5">
-    <Link href="/servicos" className="text-sm font-semibold text-forest underline">Voltar aos serviços</Link>
+    <OriginBack href="/servicos" label="Voltar aos serviços" />
     {search.erro && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">{friendlyError(search.erro)?.slice(0, 250)}</p>}
     {search.ok && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800">{search.ok.slice(0, 200)}</p>}
 

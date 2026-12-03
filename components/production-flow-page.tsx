@@ -1,5 +1,6 @@
 "use server";
 
+import { OriginBack } from "@/components/origin-memory";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { advanceProductionStep } from "@/app/(crm)/actions";
@@ -130,9 +131,7 @@ export async function ProductionFlowPage({
     return (
       <div className="mx-auto max-w-4xl">
         <div className="mb-6 flex items-center gap-3">
-          <Link href="/producao" className="text-sm font-semibold text-ink/50 hover:text-ink">
-            ← Produção
-          </Link>
+          <OriginBack href="/producao" label="Produção" />
           <span className="text-ink/25">/</span>
           <span className="text-sm font-semibold">{order.production_number}</span>
         </div>

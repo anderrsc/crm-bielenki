@@ -1,4 +1,5 @@
 import { quoteFileName } from "@/lib/quote-file-name";
+import { OriginBack } from "@/components/origin-memory";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import QRCode from "qrcode";
@@ -10,7 +11,7 @@ import { brCity, formatBrPhone } from "@/lib/whatsapp/phone";
 import type { InternalAttachment } from "@/lib/quote-attachments";
 import { AuthorSignature } from "./brand-logo";
 import Link from "next/link";
-import { ArrowLeft, Calculator, CheckCircle2, Printer, Send } from "lucide-react";
+import { Calculator, CheckCircle2, Printer, Send } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
 import { approveQuote, deleteQuote, duplicateQuote, markQuoteSent, revertQuoteApproval } from "@/app/(crm)/actions";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -308,7 +309,7 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
     <div className={printOnly ? undefined : "mx-auto max-w-5xl"}>
       {!printOnly && <div className="no-print mh-hero is-simple quote-hero detail-hero">
         <div className="mh-hero-main">
-          <Link href="/orcamentos" className="quote-hero-back"><ArrowLeft className="h-4 w-4" /> Orçamentos</Link>
+          <OriginBack href="/orcamentos" label="Orçamentos" className="quote-hero-back" />
           <h1 className="mh-greeting">{String(quote.quote_number)}</h1>
           <p className="quote-hero-client">{String(client?.name ?? "Cliente")}</p>
           <div className="quote-hero-status"><StatusBadge value={String(quote.status)} /></div>
