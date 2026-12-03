@@ -1,12 +1,13 @@
 import { statusLabel } from "@/lib/status-label";
 import Link from "next/link";
-import { ArrowLeft, Check, Circle, Clock3, ClipboardPenLine } from "lucide-react";
+import { Check, Circle, Clock3, ClipboardPenLine } from "lucide-react";
 import { deactivateClient, deleteClientRecord, toggleChecklistItem } from "@/app/(crm)/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ModuleConfig } from "@/lib/modules";
 import { getRequestClient } from "@/lib/supabase/server";
 import { money, shortDate } from "@/lib/utils";
 import { OrderProductionPhotos } from "./order-production-photos";
+import { OriginBack } from "./origin-memory";
 import { OrderWorkTrail } from "./order-work-trail";
 import { loadWorkTrail } from "@/lib/work-trail-server";
 
@@ -32,7 +33,7 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
     : "";
 
   return <div className="mx-auto max-w-6xl">
-    <Link href={`/${base ?? config.title.toLowerCase()}`} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-ink/55"><ArrowLeft className="h-4 w-4" /> Voltar</Link>
+    <div className="mb-5"><OriginBack href={`/${base ?? config.title.toLowerCase()}`} label="Voltar" /></div>
     {actionError && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
     <div className="mh-hero is-simple detail-hero">
       <div className="mh-hero-main"><p className="detail-kind">{config.singular}</p><h1 className="mh-greeting">{title}</h1></div>

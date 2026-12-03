@@ -1,9 +1,9 @@
 // Tela da compra: itens, pagamento, entrega, pedido, receber material, corrigir e cancelar.
+import { OriginBack } from "@/components/origin-memory";
 import Link from "next/link";
 import { CheckAll } from "@/components/check-all";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { ArrowLeft } from "lucide-react";
 import { getRequestClient } from "@/lib/supabase/server";
 import { money, shortDate } from "@/lib/utils";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -46,7 +46,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
   if (po.order && !orderOptions.some((o) => o.id === po.order!.id)) orderOptions.unshift({ id: po.order.id, label: `${po.order.order_number}${po.order.client?.name ? ` · ${po.order.client.name}` : ""}` });
 
   return <div className="mx-auto max-w-4xl space-y-5">
-    <Link href="/compras" className="inline-flex items-center gap-2 text-sm font-semibold text-ink/55"><ArrowLeft className="h-4 w-4" />Compras</Link>
+    <OriginBack href="/compras" label="Compras" />
     {search.erro && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{search.erro.slice(0, 200)}</p>}
     {search.aviso && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm font-medium text-amber-900">{search.aviso.slice(0, 120)}</p>}
     {search.ok && <p className="rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">{search.ok.slice(0, 80)}</p>}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Timeline } from "./timeline";
-import { ArrowLeft, CheckCircle2, ClipboardCheck, FileText, Printer, Ruler } from "lucide-react";
+import { OriginBack } from "./origin-memory";
+import { CheckCircle2, ClipboardCheck, FileText, Printer, Ruler } from "lucide-react";
 import { getRequestClient } from "@/lib/supabase/server";
 import { loadSaleWorkspace, type SaleWorkspaceData, type SaleEntry } from "@/lib/sales/workspace";
 import { money, shortDate } from "@/lib/utils";
@@ -41,7 +42,7 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
     backHref={back} label="Registrar pagamento" buttonClassName={primary ? "button" : "button-ghost"} />;
 
   return <div className="mx-auto max-w-6xl space-y-5" data-testid="sale-workspace">
-    <Link href="/vendas" className="inline-flex items-center gap-2 text-sm font-semibold text-ink/55"><ArrowLeft size={16} /> Voltar às vendas</Link>
+    <OriginBack href="/vendas" label="Voltar às vendas" />
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
     {received && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">Pagamento registrado. Os saldos da venda e do pedido foram atualizados.</p>}
     {warnings.map(warning => <p role="alert" key={warning} className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{warning} Atualize a página para tentar novamente.</p>)}

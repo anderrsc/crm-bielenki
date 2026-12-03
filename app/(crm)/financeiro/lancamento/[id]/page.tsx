@@ -1,9 +1,9 @@
 // Tela da conta (a pagar/receber): dados, baixa, vencimento, classificação, rateio,
 // pagamentos registrados e estorno, tudo no mesmo lugar.
+import { OriginBack } from "@/components/origin-memory";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { ArrowLeft } from "lucide-react";
 import { getRequestClient } from "@/lib/supabase/server";
 import { money, shortDate } from "@/lib/utils";
 import { PaymentDialog } from "@/components/payment-dialog";
@@ -62,7 +62,7 @@ export default async function FinancialEntryPage({ params, searchParams }: { par
   const origin = e.sale_id ? { href: `/vendas/${e.sale_id}`, label: "Abrir venda" } : e.purchase_order_id ? { href: `/compras/${e.purchase_order_id}`, label: "Abrir compra" } : null;
 
   return <div className="mx-auto max-w-4xl space-y-5">
-    <Link href={pagar ? "/financeiro/pagar" : "/financeiro/receber"} className="inline-flex items-center gap-2 text-sm font-semibold text-ink/55"><ArrowLeft className="h-4 w-4" />{pagar ? "Contas a pagar" : "Contas a receber"}</Link>
+    <OriginBack href={pagar ? "/financeiro/pagar" : "/financeiro/receber"} label={pagar ? "Contas a pagar" : "Contas a receber"} />
     {search.erro && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{search.erro.slice(0, 200)}</p>}
     {(search.ok || search.recebido) && <p className="rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">{search.ok ? search.ok.slice(0, 80) : "Pagamento registrado."}</p>}
 
