@@ -14,7 +14,8 @@ import { automaticPaintItems, automaticPaintPrefix, fabricatedMeterPrice, paintM
 import { money, addDaysISO, todayISO, DEFAULT_QUOTE_VALIDITY_DAYS } from "@/lib/utils";
 import { Copy, Database, FileUp, Plus, Save, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { useErrorDraft } from "@/lib/form-draft";
+import { useQuoteAutosave } from "@/lib/quote-draft";
+import { DraftNoticeBanner, DraftStatusLine, UnfinishedQuotes } from "@/components/quote-draft-ui";
 import { GutterPiecePreview } from "@/components/gutter-piece-preview";
 import { SubmitButton } from "@/components/submit-button";
 import { uniqueProductNames, normalizeProductName, isBeiralProduct, isTwoFloors, withFloors, withoutFloors } from "@/lib/gutter-catalog";
@@ -60,6 +61,7 @@ export type GutterQuoteInitial = {
   installation_duration_minutes?: number|null;
   hide_unit_prices: boolean;
   hide_travel_price: boolean;
+  updated_at?: string;
   items: GutterQuoteItem[];
   special_items?: SpecialItem[];
 };
@@ -207,12 +209,14 @@ export function GutterQuote({
   clients,
   initial,
   error,
+  userId = "",
 }: {
   prices: GutterPrice[];
   rates: GutterQuoteRates;
   clients: QuoteClient[];
   initial?: GutterQuoteInitial;
   error?: string;
+  userId?: string;
 }) {
   const hasSavedPaint = initial?.special_items?.some(item => item.product.startsWith(automaticPaintPrefix));
   const [items, setItems] = useState<GutterQuoteItem[]>(() =>
@@ -305,12 +309,6 @@ export function GutterQuote({
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  // Erro ao salvar volta com tudo o que foi digitado.
-  const rememberDraft = useErrorDraft(`quote-draft:calhas:${initial?.id ?? "novo"}`,
-    { items, specialItems, discount, freight, hideUnitPrices, hideTravelPrice, clientId, notes, pickup, validUntil, installationDeadline, installationDuration },
-    (d) => { setItems(d.items); setSpecialItems(d.specialItems); setDiscount(d.discount); setFreight(d.freight); setHideUnitPrices(d.hideUnitPrices);
-      setHideTravelPrice(d.hideTravelPrice); setClientId(d.clientId); setNotes(d.notes); setPickup(d.pickup); setValidUntil(d.validUntil); setInstallationDeadline(d.installationDeadline); setInstallationDuration(d.installationDuration??null); });
-
   /* ── Cálculos ── */
   const subtotalFab = useMemo(
     () => items.reduce((t, i) => t + i.quantity * i.meters * i.unit_price, 0),
@@ -335,6 +333,29 @@ export function GutterQuote({
     : !(discount >= 0) ? "Desconto não pode ser negativo."
     : discount > subtotal + freight ? "Desconto maior que o subtotal."
     : null;
+
+  /* Salva sozinho a cada alteração (e devolve tudo ao reabrir). */
+  const [attached, setAttached] = useState<string[]>([]);
+  const autosave = useQuoteAutosave({
+    userId, kind: "calhas", quoteId: initial?.id, baseVersion: initial?.updated_at,
+    title: clients.find(client => client.id === clientId)?.name ?? "", total,
+    data: { items, specialItems, discount, freight, hideUnitPrices, hideTravelPrice, clientId, notes, pickup, validUntil, installationDeadline, installationDuration, attached },
+    restore: (d) => {
+      if (d.items) setItems(d.items);
+      if (d.specialItems) setSpecialItems(d.specialItems);
+      if (d.discount !== undefined) setDiscount(d.discount);
+      if (d.freight !== undefined) setFreight(d.freight);
+      if (d.hideUnitPrices !== undefined) setHideUnitPrices(d.hideUnitPrices);
+      if (d.hideTravelPrice !== undefined) setHideTravelPrice(d.hideTravelPrice);
+      if (d.clientId !== undefined) setClientId(d.clientId);
+      if (d.notes !== undefined) setNotes(d.notes);
+      if (d.pickup !== undefined) setPickup(d.pickup);
+      if (d.validUntil !== undefined) setValidUntil(d.validUntil);
+      if (d.installationDeadline !== undefined) setInstallationDeadline(d.installationDeadline);
+      if (d.installationDuration !== undefined) setInstallationDuration(d.installationDuration);
+      if (d.attached) setAttached(d.attached);
+    },
+  });
 
   /* ── Edição de itens fabricados ── */
   const changeFab = (index: number, key: keyof GutterQuoteItem, value: string) =>
@@ -432,6 +453,8 @@ export function GutterQuote({
       </div>
 
       {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <DraftNoticeBanner autosave={autosave} editing={Boolean(initial)} />
+      {!initial && userId && <UnfinishedQuotes userId={userId} kind="calhas" exclude={autosave.draftId} className="mb-4" />}
 
       {!initial && (
         <div className="mb-4">
@@ -454,7 +477,9 @@ export function GutterQuote({
       )}
 
       <nav className="quote-steps" aria-label="Etapas do orçamento"><a href="#quote-client">1. Cliente</a><a href="#quote-items">2. Itens</a><a href="#quote-attachments">3. Anexos internos</a><a href="#quote-conditions">4. Condições e revisão</a></nav>
-      <form data-warn-unsaved action={initial ? updateGutterQuote : saveGutterQuote} onSubmit={rememberDraft} className="grid gap-5 xl:grid-cols-[1fr_340px]">
+      <form data-warn-unsaved={autosave.status === "falhou" || undefined} action={initial ? updateGutterQuote : saveGutterQuote} onSubmit={autosave.onSubmit} className="grid gap-5 xl:grid-cols-[1fr_340px]">
+        <input type="hidden" name="draft_id" value={autosave.draftId} />
+        <input type="hidden" name="draft_saved_at" value={autosave.savedAt} />
         {initial && <input type="hidden" name="quote_id" value={initial.id} />}
         <input type="hidden" name="payload" value={payload} />
         <input type="hidden" name="valid_until" value={validUntil} />
@@ -573,7 +598,7 @@ export function GutterQuote({
           </div>
         </div>
 
-        <div className="xl:col-start-1"><DraftQuoteAttachments /></div>
+        <div className="xl:col-start-1"><DraftQuoteAttachments draftId={autosave.draftId} names={attached} onNames={setAttached} /></div>
         {/* ── Sidebar de resumo ── */}
         <aside id="quote-conditions" className="card h-fit p-5 xl:col-start-2 xl:row-start-1 xl:sticky xl:top-24">
           <h2 className="text-lg font-semibold">Resumo</h2>
@@ -653,6 +678,7 @@ export function GutterQuote({
               <SubmitButton disabled={!clientId || total <= 0 || !!saveProblem || (items.length === 0 && specialItems.length === 0)} className="button w-full">
                 <Save className="h-4 w-4" />Salvar orçamento
               </SubmitButton>
+              <div className="mt-2"><DraftStatusLine autosave={autosave} /></div>
             </div>
           </div>
         </aside>
