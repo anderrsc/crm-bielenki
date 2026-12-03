@@ -4,6 +4,7 @@ import { getRequestClient } from "@/lib/supabase/server";
 import { deadlineFrom, spDate } from "@/lib/service-order";
 import { OsQueue, type OsRow } from "@/components/os-queue";
 import { SERVICE_KINDS } from "@/lib/service-orders";
+import { onlyOrdersWithOs, OS_SALE_TYPE } from "@/lib/order-os";
 
 const FILTERS: Record<string, string> = { fila: "Na fila", impressas: "Impressas", todas: "Todas", apagadas: "Apagadas" };
 
@@ -15,9 +16,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const term = (search.q ?? "").trim().slice(0, 80).replace(/[,()*%\\]/g, " ").trim();
   const db = await getRequestClient();
 
-  let query = db.from("orders")
-    .select("id,order_number,sale_id,created_at,os_queued_at,os_printed_at,os_print_sent_at,installer_name,installer:profiles!orders_installer_id_fkey(full_name),client:clients(name,neighborhood,city),sale_type:sale_types(name),sale:sales!inner(sale_number,operational_status)")
-    .neq("sale.operational_status", "cancelado").limit(80);
+  let query = onlyOrdersWithOs(db.from("orders")
+    .select(`id,order_number,sale_id,created_at,os_queued_at,os_printed_at,os_print_sent_at,installer_name,installer:profiles!orders_installer_id_fkey(full_name),client:clients(name,neighborhood,city),${OS_SALE_TYPE},sale:sales!inner(sale_number,operational_status)`)
+    .neq("sale.operational_status", "cancelado")).limit(80);
   // Apagadas só aparecem na própria aba.
   query = filtro === "apagadas" ? query.not("os_removed_at", "is", null) : query.is("os_removed_at", null);
   if (filtro === "apagadas") query = query.order("os_removed_at", { ascending: false });
@@ -40,8 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const { data: quotes } = saleIds.length ? await db.from("quotes").select("sale_id,approved_at,installation_deadline").in("sale_id", saleIds) : { data: [] };
   const bySale = new Map((quotes ?? []).map(q => [String(q.sale_id), q]));
 
-  // Esquadrias ainda não usam OS (o dono monta uma própria depois).
-  const mapped: OsRow[] = (data ?? []).filter(r => !/^esquadria/i.test((r as unknown as { sale_type: { name: string } | null }).sale_type?.name ?? "")).map(r => {
+  const mapped: OsRow[] = (data ?? []).map(r => {
     const x = r as unknown as { id: string; order_number: string; sale_id: string; created_at: string; os_queued_at: string | null; os_printed_at: string | null; os_print_sent_at: string | null; installer_name: string | null; installer: { full_name: string | null } | null; client: { name: string; neighborhood: string | null; city: string | null } | null; sale_type: { name: string } | null };
     const q = bySale.get(x.sale_id);
     const closed = spDate(String(q?.approved_at ?? x.created_at));

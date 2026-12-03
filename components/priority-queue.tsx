@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, ClipboardList, Factory, FileText, MessageCirc
 import { getRequestClient } from "@/lib/supabase/server";
 import { waitingLabel, waitingSince } from "@/lib/inbox-waiting";
 import { phaseOf } from "@/lib/production-phase";
+import { onlyOrdersWithOs, OS_SALE_TYPE } from "@/lib/order-os";
 import { cn } from "@/lib/utils";
 
 type Item = { key: string; icon: typeof MessageCircle; title: string; detail: string; href: string; urgent?: boolean; n: number; short: string };
@@ -19,6 +20,9 @@ export async function PriorityQueue() {
   // Início e fim do dia de hoje em Brasília: medições e instalações marcadas para hoje.
   const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const dayStart = new Date(`${ymd}T00:00:00-03:00`).toISOString(), dayEnd = new Date(`${ymd}T23:59:59-03:00`).toISOString();
+  // Conta só os pedidos que a lista de OS mostra: venda ativa e tipo de venda que usa a OS.
+  const osOrders = () => onlyOrdersWithOs(db.from("orders").select(`id,${OS_SALE_TYPE},sale:sales!inner(operational_status)`, { count: "exact", head: true })
+    .neq("sale.operational_status", "cancelado").is("os_removed_at", null).is("os_printed_at", null));
   const [convs, pending, quotes, measurements, installs, production, osQueue, osUnconfirmed, srvQueue, srvUnconfirmed] = await Promise.all([
     db.from("conversations").select("last_inbound_at,last_message_at,status,archived_at").eq("channel", "whatsapp").not("last_inbound_at", "is", null).gte("last_inbound_at", week).limit(1000),
     db.from("v_order_pending").select("order_id", { count: "exact", head: true }),
@@ -27,9 +31,8 @@ export async function PriorityQueue() {
     db.from("installations").select("id", { count: "exact", head: true }).is("completed_at", null).not("status", "in", "(concluida,cancelada)").gte("scheduled_at", dayStart).lte("scheduled_at", dayEnd),
     // Mesma consulta do quadro de /producao, para o painel contar o que a coluna mostra.
     db.from("production_orders").select("flow_type,current_step,status,order:orders(op_stage)").neq("status", "cancelado").order("created_at", { ascending: false }).limit(150),
-    // Pedidos de venda cancelada não aparecem na lista de OS, então também não são contados.
-    db.from("orders").select("id,sale:sales!inner(operational_status)", { count: "exact", head: true }).neq("sale.operational_status", "cancelado").is("os_removed_at", null).not("os_queued_at", "is", null).is("os_printed_at", null).is("os_print_sent_at", null),
-    db.from("orders").select("id,sale:sales!inner(operational_status)", { count: "exact", head: true }).neq("sale.operational_status", "cancelado").is("os_removed_at", null).not("os_print_sent_at", "is", null).is("os_printed_at", null),
+    osOrders().not("os_queued_at", "is", null).is("os_print_sent_at", null),
+    osOrders().not("os_print_sent_at", "is", null),
     db.from("service_orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("status", "in", "(concluido,cancelado)").is("os_printed_at", null).is("os_print_sent_at", null),
     db.from("service_orders").select("id", { count: "exact", head: true }).is("os_removed_at", null).not("status", "in", "(concluido,cancelado)").not("os_print_sent_at", "is", null).is("os_printed_at", null),
   ]);

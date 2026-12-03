@@ -22,6 +22,7 @@ function query(table: string) {
     not: (c: string, op: string, v: string | null) => {
       if (op === 'is') filters.push(r => !isNull(r, c));
       else if (op === 'in') filters.push(r => !String(v).slice(1, -1).split(',').includes(get(r, c)));
+      else if (op === 'ilike') { const prefix = String(v).match(/^([^%]+)%$/)?.[1].toLowerCase(); if (!prefix) throw new Error(`ilike não previsto: ${v}`); filters.push(r => get(r, c) != null && !String(get(r, c)).toLowerCase().startsWith(prefix)); }
       else throw new Error(`filtro não previsto: not ${op}`);
       return q;
     },
@@ -53,9 +54,10 @@ afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 const order = (id: string, extra: Row = {}): Row => ({
   id, order_number: id, sale_id: `v-${id}`, created_at: '2026-11-20T12:00:00Z', os_queued_at: null, os_printed_at: null, os_print_sent_at: null, os_removed_at: null,
-  client: { name: `Cliente ${id}` }, sale: { operational_status: 'pedido_aberto' }, ...extra,
+  client: { name: `Cliente ${id}` }, sale: { operational_status: 'pedido_aberto' }, sale_type: { name: 'Calhas instaladas' }, ...extra,
 });
 const at = '2026-11-27T12:00:00Z';
+const esquadria = { sale_type: { name: 'Esquadrias sob medida' } };
 
 test('painel e aba "Na fila" mostram as mesmas ordens de serviço', async () => {
   tables.orders = [
@@ -66,6 +68,9 @@ test('painel e aba "Na fila" mostram as mesmas ordens de serviço', async () => 
     order('CANCELADA-SEM-CONFIRMAR', { os_print_sent_at: at, sale: { operational_status: 'cancelado' } }),
     order('APAGADA', { os_queued_at: at, os_removed_at: at }),
     order('IMPRESSA', { os_queued_at: at, os_printed_at: at }),
+    // Esquadrias ainda não usam esta OS: nem a lista mostra, nem o painel conta (visto em 03/12: 3 x 2).
+    order('ESQUADRIA', { os_queued_at: at, ...esquadria }),
+    order('ESQUADRIA-SEM-CONFIRMAR', { os_print_sent_at: at, ...esquadria }),
   ];
   render(await OsPage({ searchParams: Promise.resolve({}) }));
   expect(screen.getAllByRole('checkbox').map(c => c.getAttribute('aria-label')).sort()).toEqual(['Selecionar ANTIGO-SEM-CONFIRMAR', 'Selecionar NOVO']);
