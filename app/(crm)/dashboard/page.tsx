@@ -31,7 +31,8 @@ async function loadDashboard(aba: string) {
     // Acoes, alertas, relatorio do ano e agenda so aparecem na aba Geral.
     geral ? db.from("v_order_overview").select("*").neq("operational_status","finalizado").order("next_action_date",{ascending:true}).limit(6) : none,
     geral ? db.from("operational_alerts").select("*").eq("resolved",false).order("created_at",{ascending:false}).limit(5) : none,
-    geral ? db.rpc("reporting_summary", {p_start: date.slice(0,4)+"-01-01", p_end:date}) : none,
+    // Tambem na aba Producao: pedidos travados e compras atrasadas saem daqui, como nos Relatorios.
+    geral || aba === "producao" ? db.rpc("reporting_summary", {p_start: date.slice(0,4)+"-01-01", p_end:date}) : none,
     geral ? db.from("v_operational_agenda").select("id,title,starts_at,status,event_type,client_name,source").gte("starts_at",date).order("starts_at").limit(30) : none,
     geral ? db.from("v_order_overview").select("id",{count:"exact",head:true}).not("operational_status","in","(finalizado,cancelado)") : none,
     geral ? db.rpc("operational_indicators") : none,
@@ -218,8 +219,8 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
             <div className="card p-5">
               <h2 className="mb-4 font-semibold">Pontos de atenção</h2>
               <div className="space-y-3">
-                <Attn icon={AlertTriangle} label="Pedidos travados"   value={d?.blocked_orders ?? 0}     href="/pedidos"   color="text-red-600 bg-red-50" />
-                <Attn icon={ShoppingCart}  label="Compras atrasadas"  value={d?.compras_pendentes ?? d?.late_purchases ?? 0}  href="/compras"  color="text-orange-600 bg-orange-50" />
+                <Attn icon={AlertTriangle} label="Pedidos travados"   value={d?.report?.blocked_orders ?? 0}     href="/pedidos"   color="text-red-600 bg-red-50" />
+                <Attn icon={ShoppingCart}  label="Compras atrasadas"  value={d?.report?.late_purchases ?? 0}  href="/compras"  color="text-orange-600 bg-orange-50" />
                 <Attn icon={ClipboardList} label="Em produção"        value={d?.em_producao ?? d?.in_production ?? 0}          href="/producao" color="text-amber-600 bg-amber-50" />
                 <Attn icon={CalendarClock} label="Follow-ups hoje"    value={d?.followups_hoje ?? d?.late_followups ?? 0}      href="/pipeline" color="text-violet-600 bg-violet-50" />
                 <Attn icon={BadgeCheck}    label="Instalações hoje"   value={d?.instalacoes_hoje ?? 0}   href="/instalacoes" color="text-sky-600 bg-sky-50" />
@@ -278,7 +279,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
             <h2 className="mb-4 font-semibold">Funil comercial</h2>
             <div className="space-y-3">
               <FunnelRow label="Leads gerados"      value={d?.leads_mes ?? 0}            total={d?.leads_mes ?? 1} color="bg-violet-500" />
-              <FunnelRow label="Orçamentos enviados" value={d?.orcamentos_mes ?? 0}       total={d?.leads_mes ?? 1} color="bg-blue-500" />
+              <FunnelRow label="Orçamentos criados"value={d?.orcamentos_mes ?? 0}       total={d?.leads_mes ?? 1} color="bg-blue-500" />
               <FunnelRow label="Vendas fechadas"    value={d?.qtd_vendas_mes ?? 0}        total={d?.leads_mes ?? 1} color="bg-emerald-500" />
             </div>
             <div className="mt-5 flex gap-3">
@@ -295,7 +296,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
           <KpiCard label="Em produção"       value={String(d?.em_producao ?? 0)}         sub="Pedidos ativos"          icon={ClipboardList} color="text-amber-700 bg-amber-50" />
           <KpiCard label="Compras pendentes" value={String(d?.compras_pendentes ?? 0)}   sub="Aguardando recebimento"  icon={ShoppingCart}  color="text-orange-700 bg-orange-50" />
           <KpiCard label="Instalações hoje"  value={String(d?.instalacoes_hoje ?? 0)}    sub="Agendadas para hoje"     icon={CalendarClock} color="text-sky-700 bg-sky-50" />
-          <KpiCard label="Pedidos travados"  value={String(d?.blocked_orders ?? 0)}      sub="Bloqueados por materiais" icon={AlertTriangle}  color="text-red-700 bg-red-50" />
+          <KpiCard label="Pedidos travados"  value={String(d?.report?.blocked_orders ?? 0)}      sub="Bloqueados por materiais" icon={AlertTriangle}  color="text-red-700 bg-red-50" />
         </section>
         <section className="mt-5 grid gap-4 sm:grid-cols-3">
           <Link href="/producao" className="card flex flex-col items-center gap-3 p-6 text-center hover:shadow-md transition hover:-translate-y-px">
