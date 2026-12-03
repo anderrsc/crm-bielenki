@@ -22,7 +22,7 @@ test('venda oferece pagamento, pedido, orçamento e conferência vinculados aos 
   expect(screen.getByRole('button', { name: 'Registrar pagamento' }).getAttribute('data-adjustment')).toBe('20,5,3');
   expect(screen.getByRole('link', { name: 'Abrir pedido' }).getAttribute('href')).toBe('/pedidos/order-1');
   expect(screen.getByRole('link', { name: 'Conferir medidas' }).getAttribute('href')).toBe('#conferencia-medidas');
-  expect(screen.getByRole('link', { name: 'Emitir ficha de conferência' }).getAttribute('href')).toBe('/clientes/client-1/ficha-visita');
+  expect(screen.getByRole('link', { name: 'Emitir ficha de conferência' }).getAttribute('href')).toBe('/clientes/client-1/ficha-visita?venda=sale-1');
   const button = screen.getByRole('button', { name: 'Confirmar medidas conferidas' });
   expect((button.closest('form')?.querySelector('[name=order_id]') as HTMLInputElement).value).toBe('order-1');
 });

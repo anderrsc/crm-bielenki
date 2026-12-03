@@ -10,6 +10,7 @@ import { DesignSystem } from "@/components/design-system";
 const QuoteWorkspace = dynamic(() => import("@/components/quote-workspace").then((m) => m.QuoteWorkspace));
 import { loadActiveGutterPrices, loadGutterQuoteRates } from "@/lib/load-gutter-prices";
 import { selectOwnProfile } from "@/lib/own-profile";
+import { loadSheetExtras } from "@/lib/visit-sheet-data";
 import { pageNumber, searchFilter } from "@/lib/query";
 
 // Coluna de ordenacao das listas genericas que nao tem created_at.
@@ -250,15 +251,19 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return notFound();
     const db = await getRequestClient();
     const [clientRes, companyRes] = await Promise.all([
-      db.from("clients").select("name,phone,whatsapp,neighborhood,city,state,address").eq("id", path[1]).single(),
+      db.from("clients").select("company_id,name,phone,whatsapp,neighborhood,city,state,address").eq("id", path[1]).single(),
       selectOwnProfile(db, "company_id,company:companies(trade_name,name,tax_id,phone,whatsapp,email,website,address,neighborhood,city,state,logo_url,primary_color)"),
     ]);
     if (!clientRes.data) return notFound();
-    // Ficha de visita emitida: o cliente entra no pipeline (sem duplicar).
-    const { error: pipelineError } = await db.rpc("ensure_client_opportunity", { p_client_id: path[1] });
-    if (pipelineError) console.error("Pipeline automático (ficha de visita):", pipelineError.message);
+    const sheet = search as { venda?: string; orcamento?: string };
+    // Ficha de visita emitida: o cliente entra no pipeline (sem duplicar). Conferência de venda não é nova oportunidade.
+    if (!sheet.venda) {
+      const { error: pipelineError } = await db.rpc("ensure_client_opportunity", { p_client_id: path[1] });
+      if (pipelineError) console.error("Pipeline automático (ficha de visita):", pipelineError.message);
+    }
+    const extras = await loadSheetExtras(db, { clientId: path[1], companyId: String(clientRes.data.company_id), saleId: sheet.venda, quoteId: sheet.orcamento, siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://crm.bielenki.com.br" });
     const company = (companyRes.data?.company ?? {}) as VisitSheetData["company"];
-    return <VisitSheet clientId={path[1]} client={clientRes.data} company={company} backHref={`/clientes/${path[1]}`} />;
+    return <VisitSheet key={`${extras.saleId}:${extras.quoteId}`} clientId={path[1]} client={clientRes.data} company={company} extras={extras} backHref={extras.saleId ? `/vendas/${extras.saleId}` : `/clientes/${path[1]}`} />;
   }
   if (path[0] === "medicoes" && path[1] === "ficha-em-branco") {
     let company: VisitSheetData["company"] = {};
