@@ -239,7 +239,7 @@ with expected_columns(table_name, column_name) as (
   ('crm_private', 'operations_tick', '', 'd0f1ff2d94f47eaa6b248754ee81fa6a'),
   ('crm_private', 'order_checklist_changed', '', '47d1b030991484fe1d95373e1427cc43'),
   ('crm_private', 'order_for_operation', 'p_order uuid', '2c5b32aae35f89f958707286095ed9e5'),
-  ('crm_private', 'order_install_at', 'p_order uuid', '4d89dd86f493ef9faba2ca4bfd84a0db'),
+  ('crm_private', 'order_install_at', 'p_order uuid', '62a7688b78809c793af9ff8499d6c9ec'),
   ('crm_private', 'order_op_log', 'p_order uuid, p_company uuid, p_action text, p_old jsonb, p_new jsonb', 'd8fef06af9ec5154f4720c55b7eaee47'),
   ('crm_private', 'os_balance', 'p_order uuid, p_service uuid', 'e4663f0ae8b34c9fdbd208671bb2d757'),
   ('crm_private', 'os_claim', 'p_id uuid, p_company uuid, p_profile uuid, p_body text', '8a5c15968089186db48e683bf5295288'),

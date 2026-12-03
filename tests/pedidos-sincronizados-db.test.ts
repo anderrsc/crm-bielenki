@@ -54,6 +54,11 @@ test("pedidos antigos ganham o que ja aconteceu no checklist, sem fechar sozinho
   expect(await marked(done)).not.toContain("Pedido finalizado");
 });
 
+test("a lista de pedidos abre para a equipe e para as rotinas do servidor, nunca sem login", async () => {
+  const can = async (role: string) => (await row("select has_function_privilege($1,'crm_private.order_install_at(uuid)','execute') ok", [role])).ok;
+  expect([await can("authenticated"), await can("service_role"), await can("anon")]).toEqual([true, true, false]);
+});
+
 test("etapa acompanha medidas, producao e instalacao", async () => {
   const order = await newOrder();
   expect((await overview(order)).etapa).toBe("Definir conferência de medidas");

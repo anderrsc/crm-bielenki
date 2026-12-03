@@ -13,10 +13,12 @@ language sql stable security definer set search_path = public as $$
     select i.scheduled_at from public.installations i
       where i.order_id = p_order and i.scheduled_at is not null and i.status not in ('concluida','cancelada')
   ) x
-  where exists(select 1 from public.orders o where o.id = p_order and o.company_id = public.current_company_id())
+  -- Sem usuário é rotina do servidor (service_role); com usuário, só a própria empresa.
+  where exists(select 1 from public.orders o where o.id = p_order and (auth.uid() is null or o.company_id = public.current_company_id()))
 $$;
 revoke all on function crm_private.order_install_at(uuid) from public, anon;
-grant execute on function crm_private.order_install_at(uuid) to authenticated;
+grant usage on schema crm_private to authenticated, service_role;
+grant execute on function crm_private.order_install_at(uuid) to authenticated, service_role;
 
 -- Etapa e próxima ação calculadas do que realmente aconteceu (colunas novas no fim da visão).
 create or replace view public.v_order_overview with (security_invoker = true) as
