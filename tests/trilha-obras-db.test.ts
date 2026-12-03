@@ -4,7 +4,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { createTestDatabase } from "./helpers/database";
 
 // Trilha das obras de esquadrias aplicada sobre dados como os de produção, e o uso dela depois.
-const FILE = "20261208100000_trilha_de_obras.sql";
+const FILE = "20261208120000_trilha_de_obras.sql";
 const sql = readFileSync(`supabase/migrations/${FILE}`, "utf8");
 const manager = "00000000-0000-4000-8000-0000000000e1", outsider = "00000000-0000-4000-8000-0000000000e2";
 let db: PGlite, company: string, client: string;
