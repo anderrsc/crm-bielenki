@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyError } from "@/lib/friendly-error";
 import { deliverOsMessage, osAdmin, paymentMessage, type OsMessage } from "@/lib/os-messages";
+import { loadSystemTexts } from "@/lib/system-texts";
 
 const PAGE = "/ordens-servico/pos-instalacao";
 const uuid = z.uuid();
@@ -66,7 +67,7 @@ export async function preparePaymentMessage(form: FormData) {
   const row = ((board ?? []) as { id: string; client_name: string; reference: string; balance: number }[]).find(r => r.id === closing);
   if (error || !row) back("erro", "Acompanhamento não encontrado.");
   const chosen = uuid.safeParse(account).success ? (await db.from("receiving_accounts").select("name,pix_key,holder_name").eq("id", account).maybeSingle()).data : null;
-  const body = paymentMessage({ client: row!.client_name, reference: row!.reference, amount: Number(row!.balance), account: chosen });
+  const body = paymentMessage({ client: row!.client_name, reference: row!.reference, amount: Number(row!.balance), account: chosen }, (await loadSystemTexts(db)).msg_pagamento);
   const added = await db.rpc("os_add_payment_message", { p_closing_id: closing, p_body: body });
   back(added.error ? "erro" : "ok", added.error ? friendlyError(added.error.message) ?? "Não foi possível." : "Mensagem de pagamento pronta para você conferir e enviar.");
 }

@@ -5,6 +5,7 @@ import { sendOutcomeUnknown, sendWhatsAppText } from "@/lib/whatsapp/send";
 import { channelCredentials, defaultChannel } from "@/lib/whatsapp/channels";
 import { waDigits } from "@/lib/whatsapp/phone";
 import { money } from "@/lib/utils";
+import { SYSTEM_TEXT_DEFAULTS, fillTemplate, greeting } from "@/lib/system-texts";
 
 export type OsMessage = { id: string; company_id: string; kind: string; client_name: string; phone: string | null; reference: string; body: string };
 export const MESSAGE_KINDS: Record<string, string> = { concluido: "Serviço concluído", nao_concluido: "Não concluído", pagamento: "Dados do pagamento" };
@@ -14,11 +15,11 @@ export function osAdmin() {
   return url && key ? createAdmin(url, key, { auth: { persistSession: false } }) : null;
 }
 
-export function paymentMessage(p: { client: string; reference: string; amount: number; account: { pix_key: string | null; holder_name: string | null; name: string } | null }) {
+export function paymentMessage(p: { client: string; reference: string; amount: number; account: { pix_key: string | null; holder_name: string | null; name: string } | null }, template = SYSTEM_TEXT_DEFAULTS.msg_pagamento) {
   const first = p.client.trim().split(/\s+/)[0];
-  const hello = first && !/^contato$/i.test(first) ? `Olá, ${first}!` : "Olá!";
-  const pix = p.account?.pix_key ? `\nChave Pix: ${p.account.pix_key}${p.account.holder_name ? `\nTitular: ${p.account.holder_name}` : ""}` : "";
-  return `${hello} Obrigado pela confirmação.\n\nSegue o pagamento final do ${p.reference}:\nValor: ${money(p.amount)}${pix}\n\nApós o pagamento, envie o comprovante por aqui, por gentileza.`;
+  const name = first && !/^contato$/i.test(first) ? first : "";
+  const pix = p.account?.pix_key ? `Chave Pix: ${p.account.pix_key}${p.account.holder_name ? `\nTitular: ${p.account.holder_name}` : ""}` : "";
+  return fillTemplate(template, { saudacao: greeting(name), nome: name, referencia: p.reference, valor: money(p.amount), pix });
 }
 
 /** Envia uma mensagem já travada ("enviando") pelo número principal, registra no Atendimento e grava o resultado. */

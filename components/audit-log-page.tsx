@@ -23,7 +23,7 @@ export const TABLE_LABELS: Record<string, string> = {
   gutter_prices: "Tabela de calhas", gutter_quotes: "Orçamentos de calha", gutter_quote_items: "Itens do orçamento de calha",
   installation_checklists: "Checklists de instalação", installations: "Instalações", lead_sources: "Origens", leads: "Funil",
   material_categories: "Categorias de material", materials: "Estoque (materiais)", measurement_checklists: "Checklists de medição",
-  measurement_items: "Itens da medição", measurements: "Medições", message_templates: "Modelos de mensagem",
+  measurement_items: "Itens da medição", measurements: "Medições", message_templates: "Modelos de mensagem", system_texts: "Textos padrão",
   order_aluminum_costs: "Custo do alumínio por pedido", order_checklist_items: "Itens do checklist do pedido",
   order_checklists: "Checklists do pedido", order_consumables: "Consumíveis do pedido", order_items: "Itens do pedido",
   order_labor_costs: "Mão de obra do pedido", order_measure_checks: "Conferência de medidas", order_operations: "Etapas do pedido",

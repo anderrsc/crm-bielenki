@@ -53,6 +53,7 @@
     "/configuracoes",
     "/configuracoes/funcionarios",
     "/configuracoes/cargos",
+    "/configuracoes/textos",
     "/configuracoes/identidade",
     "/configuracoes/templates",
     "/configuracoes/origens-lead",

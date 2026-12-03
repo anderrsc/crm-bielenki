@@ -1,4 +1,5 @@
 // Pix "copia e cola" (BR Code estático do Banco Central) e a mensagem de cobrança.
+import { SYSTEM_TEXT_DEFAULTS, fillTemplate } from "@/lib/system-texts";
 
 const field = (id: string, value: string) => `${id}${String(value.length).padStart(2, "0")}${value}`;
 
@@ -60,16 +61,10 @@ export function pixCopiaECola(input: { key: string; name: string; city: string; 
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-export function pixChargeMessage(input: { firstName?: string | null; amount: number; percent: number | null; what: string; key: string; holder: string }): string {
+export function pixChargeMessage(input: { firstName?: string | null; amount: number; percent: number | null; what: string; key: string; holder: string }, template = SYSTEM_TEXT_DEFAULTS.msg_pix): string {
   const parte = input.percent === 50 ? "da entrada (50%)" : input.percent === 100 ? "do valor total" : "";
-  const saud = input.firstName ? `${input.firstName}, segue` : "Segue";
-  return [
-    `${saud} os dados para o Pix ${parte}${input.what ? ` referente a ${input.what}` : ""}:`.replace(/\s+:/, ":").replace(/Pix\s+referente/, "Pix referente"),
-    "",
-    `Valor: ${brl(input.amount)}`,
-    `Chave Pix: ${input.key}`,
-    `Favorecido: ${input.holder}`,
-    "",
-    "Logo abaixo vai o código Pix copia e cola, já com o valor. Depois é só me enviar o comprovante por aqui.",
-  ].join("\n");
+  return fillTemplate(template, {
+    nome: input.firstName ?? "", referencia: [parte, input.what && `referente a ${input.what}`].filter(Boolean).join(" "),
+    valor: brl(input.amount), chave: input.key, favorecido: input.holder,
+  });
 }

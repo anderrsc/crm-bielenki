@@ -20,12 +20,17 @@ export function ConfirmButton({
   message = "Tem certeza que deseja excluir? Esta ação não pode ser desfeita.",
   className,
   title,
+  name,
+  value,
   children,
 }: {
   formAction?: (fd: FormData) => Promise<void>;
   message?: string;
   className?: string;
   title?: string;
+  /** Vai junto no formulário quando este botão envia. */
+  name?: string;
+  value?: string;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -39,6 +44,8 @@ export function ConfirmButton({
       formAction={formAction as never}
       className={className}
       title={title}
+      name={name}
+      value={value}
       onClick={(e) => {
         // Pergunta no diálogo do sistema; se confirmar, envia o mesmo formulário por este botão.
         e.preventDefault();

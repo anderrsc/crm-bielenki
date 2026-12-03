@@ -314,7 +314,6 @@ export async function updateCompanyIdentity(formData: FormData) {
     website: String(formData.get("website") ?? "").trim(),
     primary_color: String(formData.get("primary_color") ?? "#234d3c"),
     accent_color: String(formData.get("accent_color") ?? "#b9d349"),
-    quote_footer: String(formData.get("quote_footer") ?? "").trim(),
     whatsapp_phone_number_id: String(formData.get("whatsapp_phone_number_id") ?? "").trim() || null,
   };
   if (!values.name) redirect("/configuracoes?erro=Informe a razão social");

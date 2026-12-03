@@ -20,7 +20,7 @@ export const todayISO = () =>
     new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 /** Soma dias a uma data AAAA-MM-DD (sem depender do fuso). */
-// Validade padrão do orçamento: 10 dias corridos (pode ser alterada no orçamento).
+// Validade padrão do orçamento: 10 dias corridos (muda em Configurações › Textos padrão e em cada orçamento).
 export const DEFAULT_QUOTE_VALIDITY_DAYS = 10;
 
 export const addDaysISO = (iso: string, days: number) => {

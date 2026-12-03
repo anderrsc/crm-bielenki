@@ -7,6 +7,8 @@ import { Check, QrCode, Send, X } from "lucide-react";
 import { sendInboxMessage } from "@/app/(crm)/atendimento-actions";
 import { listReceivingAccounts, type ReceivingAccount } from "@/app/(crm)/receiving-accounts-actions";
 import { pixChargeMessage, pixCopiaECola } from "@/lib/pix";
+import { SYSTEM_TEXT_DEFAULTS } from "@/lib/system-texts";
+import { getPixTemplate } from "@/app/(crm)/system-text-actions";
 import { cancelPixCharge, confirmPixCharge, listPixCharges, recordPixCharge, type PixChargeRow } from "@/app/(crm)/pix-charge-actions";
 import { confirmAction } from "@/components/ui-feedback/confirm";
 
@@ -23,6 +25,7 @@ export function PixCharge({ conversationId, clientId, clientName, contas, orcame
   const [open, setOpen] = useState(false);
   const [accounts, setAccounts] = useState<ReceivingAccount[] | null>(null);
   const [accountId, setAccountId] = useState("");
+  const [template, setTemplate] = useState<string | null>(null);
   const bases: Base[] = useMemo(() => [
     ...contas.filter((c) => c.aberto > 0).map((c) => ({ key: `c:${c.id}`, label: `Em aberto: ${c.descricao}`, what: c.descricao, value: c.aberto, entryId: c.id })),
     ...orcamentos.filter((o) => o.total > 0).map((o) => ({ key: `o:${o.id}`, label: `Orçamento ${o.numero}`, what: `orçamento ${o.numero}`, value: o.total, quoteId: o.id })),
@@ -45,6 +48,10 @@ export function PixCharge({ conversationId, clientId, clientName, contas, orcame
       if (withPix[0]) setAccountId(withPix[0].id);
     });
   }, [open, accounts]);
+  useEffect(() => {
+    if (!open || template !== null) return;
+    getPixTemplate().then(setTemplate).catch(() => setTemplate(SYSTEM_TEXT_DEFAULTS.msg_pix));
+  }, [open, template]);
   useEffect(() => { if (!baseKey && bases[0]) setBaseKey(bases[0].key); }, [bases, baseKey]);
 
   const base = bases.find((b) => b.key === baseKey);
@@ -52,7 +59,7 @@ export function PixCharge({ conversationId, clientId, clientName, contas, orcame
   const num = (s: string) => parseBRNumber(s) ?? 0;
   const amount = percent ? Math.round(((base?.value ?? 0) * percent) / 100 * 100) / 100 : num(custom);
   const firstName = clientName.trim().split(/\s+/)[0] || null;
-  const message = account && amount > 0 ? pixChargeMessage({ firstName, amount, percent, what: base?.what ?? "", key: account.pix_key!, holder: account.holder_name || account.name }) : "";
+  const message = account && amount > 0 && template !== null ? pixChargeMessage({ firstName, amount, percent, what: base?.what ?? "", key: account.pix_key!, holder: account.holder_name || account.name }, template) : "";
   const code = account && amount > 0 ? pixCopiaECola({ key: account.pix_key!, name: account.holder_name || account.name, city: account.holder_city || "Jaragua do Sul", amount }) : "";
 
   function enviar() {

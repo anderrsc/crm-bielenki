@@ -22,7 +22,8 @@ import { formatBrPhone } from "@/lib/whatsapp/phone";
 import { QuickReplies } from "@/components/quick-replies";
 import { ReceivingAccountSelect } from "@/components/receiving-account-select";
 import { PixCharge } from "@/components/pix-charge";
-import { fillQuickReply, QUOTE_MESSAGE, quickReplyQuery } from "@/lib/quick-replies";
+import { fillQuickReply, quickReplyQuery } from "@/lib/quick-replies";
+import { quoteMessage } from "@/lib/quote-message";
 import { inboxClock, inboxDay, inboxDayLabel, inboxListTime } from "@/lib/whatsapp/inbox-display";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -719,7 +720,7 @@ function Conversa({ detail, aiActive, officialWindow, visible, labels, onBack, o
           </div>
         )}
         <div className="wa-composer-row">
-          <InboxAttachments conversationId={c.id} quotes={detail.panel?.orcamentos??[]} onChanged={onChanged} onQuoteSent={()=>setTexto(fillQuickReply(QUOTE_MESSAGE, c.clientName || c.name))}/>
+          <InboxAttachments conversationId={c.id} quotes={detail.panel?.orcamentos??[]} onChanged={onChanged} onQuoteSent={()=>{void quoteMessage().then(body=>setTexto(fillQuickReply(body, c.clientName || c.name)))}}/>
           <QuickReplies
             query={quickReplyQuery(texto)} open={atalhos} onOpen={() => setAtalhos(true)}
             onClose={() => { setAtalhos(false); if (quickReplyQuery(texto) !== null) setTexto(""); }}

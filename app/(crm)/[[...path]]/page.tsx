@@ -81,6 +81,8 @@ import { MeasurementFile } from "@/components/measurement-file";
 import { MeasurementSheet } from "@/components/measurement-sheet";
 import type { MeasureRow } from "@/lib/measurements";
 import QRCode from "qrcode";
+import { loadSystemTexts, quoteDefaults, SYSTEM_TEXT_DEFAULTS } from "@/lib/system-texts";
+import { SystemTextsPage } from "@/components/system-texts-page";
 const TemplatesPage = dynamic(() => import("@/components/templates-page").then((m) => m.TemplatesPage));
 
 export default async function CatchAll({ params, searchParams }: { params: Promise<{ path?: string[] }>; searchParams: Promise<{ q?: string; erro?: string; criado?: string }> }) {
@@ -97,6 +99,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     const s = search as { aba?: string; espessura?: string; salvo?: string; q?: string };
     return <PricingCenter tab={s.aba as never} thickness={s.espessura} q={s.q} error={search.erro} saved={s.salvo === "1"} backHref="/dashboard" selfHref="/tabela-calhas" />;
   }
+  if (path[0] === "configuracoes" && path[1] === "textos") { const s = search as { salvo?: string; grupo?: string }; return <SystemTextsPage saved={s.salvo} open={s.grupo} error={search.erro} />; }
   if (path[0] === "configuracoes" && path[1] === "origens-lead") return <LeadSourcesPage error={search.erro} saved={(search as { salvo?: string }).salvo === "1"} />;
   if (path[0] === "configuracoes" && path[1] === "identidade") {
     let company: LogoConfig = {};
@@ -289,11 +292,11 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     return <MeasurementFile id={path[1]} error={search.erro} ok={(search as { ok?: string }).ok} />;
   }
   if (path[0] === "orcamentos" && path[1] === "calhas") {
-    let prices:GutterPrice[]=[];let clients:QuoteClient[]=[];let rates:Awaited<ReturnType<typeof loadGutterQuoteRates>>={matrix:[],paints:[]};
-    if(process.env.NEXT_PUBLIC_SUPABASE_URL){const db=await getRequestClient();const [priceResult,rateResult,clientResult]=await Promise.all([loadActiveGutterPrices(db),loadGutterQuoteRates(db),db.from("clients").select("id,name").eq("status","ativo").order("name").order("id").limit(30)]);prices=priceResult;rates=rateResult;clients=(clientResult.data as QuoteClient[])??[];}
-    return <GutterQuote prices={prices} rates={rates} clients={clients} error={search.erro} userId={await draftOwner()}/>;
+    let prices:GutterPrice[]=[];let clients:QuoteClient[]=[];let rates:Awaited<ReturnType<typeof loadGutterQuoteRates>>={matrix:[],paints:[]};let texts=SYSTEM_TEXT_DEFAULTS;
+    if(process.env.NEXT_PUBLIC_SUPABASE_URL){const db=await getRequestClient();const [priceResult,rateResult,clientResult,textResult]=await Promise.all([loadActiveGutterPrices(db),loadGutterQuoteRates(db),db.from("clients").select("id,name").eq("status","ativo").order("name").order("id").limit(30),loadSystemTexts(db)]);prices=priceResult;rates=rateResult;clients=(clientResult.data as QuoteClient[])??[];texts=textResult;}
+    return <GutterQuote prices={prices} rates={rates} clients={clients} error={search.erro} userId={await draftOwner()} defaults={quoteDefaults(texts,"calhas")}/>;
   }
-  if(path[0]==="orcamentos"&&path[1]==="esquadrias"){let clients:{id:string;name:string}[]=[];if(process.env.NEXT_PUBLIC_SUPABASE_URL){const db=await getRequestClient();const result=await db.from("clients").select("id,name").eq("status","ativo").order("name").order("id").limit(30);clients=result.data??[];}return <WindowQuote clients={clients} error={search.erro} userId={await draftOwner()}/>;}
+  if(path[0]==="orcamentos"&&path[1]==="esquadrias"){let clients:{id:string;name:string}[]=[];let texts=SYSTEM_TEXT_DEFAULTS;if(process.env.NEXT_PUBLIC_SUPABASE_URL){const db=await getRequestClient();const [result,textResult]=await Promise.all([db.from("clients").select("id,name").eq("status","ativo").order("name").order("id").limit(30),loadSystemTexts(db)]);clients=result.data??[];texts=textResult;}return <WindowQuote clients={clients} error={search.erro} userId={await draftOwner()} defaults={quoteDefaults(texts,"esquadrias")}/>;}
   if(path[0]==="orcamentos"&&path[1]&&path[2]==="editar"){
     const triageDb=await getRequestClient();
     const {data:triageQuote}=await triageDb.from("quotes").select("id,quote_number,status,triage_session_id,notes,updated_at,client:clients(name)").eq("id",path[1]).maybeSingle();
@@ -306,7 +309,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     const db=await getRequestClient();const [quoteResult,gutterResult,priceResult,rateResult,clientResult,specialResult]=await Promise.all([db.from("quotes").select("*").eq("id",path[1]).single(),db.from("gutter_quotes").select("items:gutter_quote_items(product,thickness,cut,color,category,quantity,meters,unit_price)").eq("quote_id",path[1]).single(),loadActiveGutterPrices(db),loadGutterQuoteRates(db),db.from("clients").select("id,name").eq("status","ativo").order("name").order("id").limit(30),db.from("quote_items").select("product,description,unit,quantity,unit_price,item_type").eq("quote_id",path[1]).neq("item_type","calha").neq("item_type","esquadria")]);
     if(!quoteResult.data||!gutterResult.data||quoteResult.data.status==="aprovado")return notFound();
     const initial={...quoteResult.data,notes:quoteResult.data.notes??"",valid_until:quoteResult.data.valid_until??"",installation_deadline:quoteResult.data.installation_deadline??"",hide_unit_prices:quoteResult.data.hide_unit_prices??false,hide_travel_price:quoteResult.data.hide_travel_price??true,items:(gutterResult.data as unknown as {items:GutterQuoteInitial["items"]}).items,special_items:(specialResult.data??[]) as GutterQuoteInitial["special_items"]} as GutterQuoteInitial;
-    return <GutterQuote prices={priceResult} rates={rateResult} clients={(clientResult.data as QuoteClient[])??[]} initial={initial} error={search.erro} userId={await draftOwner()}/>;
+    return <GutterQuote prices={priceResult} rates={rateResult} clients={(clientResult.data as QuoteClient[])??[]} initial={initial} error={search.erro} userId={await draftOwner()} defaults={quoteDefaults(await loadSystemTexts(db),"calhas")}/>;
   }
   if (path[0] === "orcamentos" && path[1] && path[1] !== "novo") {
     await scheduleQuotePdfPrewarm(path[1]);
