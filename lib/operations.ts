@@ -123,7 +123,11 @@ export async function runOperations(db: ReturnType<typeof operationsDb>, cfg: { 
     // Só avisa (não reconfigura sozinho: o segredo do cabeçalho fica no servidor da Evolution).
     try { await checkWebhookConfig(db, ch, c); } catch (e) { console.error('Conferência do webhook:', ch.id, e instanceof Error ? e.message : e); }
     try {
-      const r = await syncRecentEvolutionMessages(db, ch.company_id, c.evolutionUrl, c.evolutionKey, c.evolutionInstance, ch.id, { maxPages: 5 });
+      // O webhook entrega as mensagens; aqui só cobre falhas. A cada minuto confere as 50 mais
+      // novas e, a cada 30 min, as últimas 400 (antes eram 2.000 por minuto: era o maior tráfego
+      // de saída do Supabase).
+      const deep = new Date().getUTCMinutes() % 30 === 0;
+      const r = await syncRecentEvolutionMessages(db, ch.company_id, c.evolutionUrl, c.evolutionKey, c.evolutionInstance, ch.id, { maxPages: 1, pageSize: deep ? 400 : 50 });
       const now = new Date().toISOString();
       await db.from('whatsapp_channels').update({ last_sync_at: now }).eq('id', ch.id);
       if (ch.is_default) await db.from('ai_agent_config').update({ inbox_reconciled_at: now }).eq('company_id', ch.company_id);
