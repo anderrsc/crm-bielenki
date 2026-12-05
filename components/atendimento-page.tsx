@@ -105,7 +105,7 @@ export function AtendimentoPage({ initial, initialError, initialOpen, initialNum
   // Sem internet no aparelho: mostra desconectado na hora e volta a reconectar quando a rede volta.
   useEffect(() => {
     const off = () => setConnection("Desconectado · sem internet");
-    const on = () => setConnection("Reconectando · atualização a cada 15s");
+    const on = () => setConnection("Reconectando · atualização a cada 30s");
     if (typeof navigator !== "undefined" && navigator.onLine === false) off();
     window.addEventListener("offline", off); window.addEventListener("online", on);
     return () => { window.removeEventListener("offline", off); window.removeEventListener("online", on); };
@@ -164,9 +164,10 @@ export function AtendimentoPage({ initial, initialError, initialOpen, initialNum
       if (selected.current) void refreshDetail(selected.current);
     };
     refresh();
-    // A assinatura pode continuar conectada e perder um evento: reconcilia também nesse caso.
+    // Com o tempo real ligado, a lista só é conferida a cada 5 min (ele já traz cada mudança);
+    // sem ele, a cada 30 s. Cada recarga busca 300 conversas: era tráfego alto no Supabase.
     let ticks = 0;
-    const timer = setInterval(() => { if (!live.current || ++ticks % 2 === 0) refresh(); }, 15000);
+    const timer = setInterval(() => { if (live.current ? ++ticks % 20 === 0 : ++ticks % 2 === 0) refresh(); }, 15000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("online", refresh);
     window.addEventListener("focus", refresh);
@@ -238,7 +239,7 @@ export function AtendimentoPage({ initial, initialError, initialOpen, initialNum
     let first = true;
     channel.subscribe(status => {
       live.current = status === "SUBSCRIBED";
-      setConnection(status === "SUBSCRIBED" ? "Em tempo real" : status === "CLOSED" ? "Desconectado · atualização a cada 15s" : "Reconectando · atualização a cada 15s");
+      setConnection(status === "SUBSCRIBED" ? "Em tempo real" : status === "CLOSED" ? "Desconectado · atualização a cada 30s" : "Reconectando · atualização a cada 30s");
       // Reconexao: pode ter perdido eventos, entao recarrega uma vez.
       if (status === "SUBSCRIBED") { if (!first) { listSoon(0); if (selected.current) detailSoon(selected.current); } first = false; }
     });

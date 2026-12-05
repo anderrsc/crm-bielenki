@@ -134,6 +134,9 @@ describe('importa o histórico', () => {
       expect(await syncRecentEvolutionMessages(db as never, 'c1', 'https://evolution.example.com', 'test-key', 'crm')).toMatchObject({ inserted: 1 });
       expect(await syncRecentEvolutionMessages(db as never, 'c1', 'https://evolution.example.com', 'test-key', 'crm')).toMatchObject({ inserted: 0 });
       expect(JSON.parse((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ where: {}, page: 1, offset: 400 });
+      // Conferência de cada minuto lê só as mais novas (menos tráfego de saída do Supabase).
+      await syncRecentEvolutionMessages(db as never, 'c1', 'https://evolution.example.com', 'test-key', 'crm', null, { maxPages: 1, pageSize: 50 });
+      expect(JSON.parse((fetcher.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body as string)).toEqual({ where: {}, page: 1, offset: 50 });
       expect(t.messages).toHaveLength(2);
       expect(t.conversations[0]).toMatchObject({ ai_paused: false, assigned_to: 'vendedor', unread_count: 3, last_message_preview: 'nova' });
     } finally { vi.unstubAllGlobals(); }

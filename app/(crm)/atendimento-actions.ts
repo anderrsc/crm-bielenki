@@ -117,7 +117,7 @@ async function refreshInboxMessages(db: Awaited<ReturnType<typeof context>>["db"
     if (cfg?.wpp_provider !== "evolution") return 0;
     const key = cfg.evolution_api_key ? decryptSecret(cfg.evolution_api_key) : "";
     if (!cfg.evolution_api_url || !key) throw new Error("Configure a conexão do WhatsApp na Central de IA.");
-    try { return (await syncRecentEvolutionMessages(db, companyId, cfg.evolution_api_url, key, cfg.evolution_instance || "crm", null, { maxPages: 10 })).inserted; }
+    try { return (await syncRecentEvolutionMessages(db, companyId, cfg.evolution_api_url, key, cfg.evolution_instance || "crm", null, { maxPages: 1 })).inserted; }
     catch (e) { throw new Error(evolutionErrorMessage(e)); }
   }
   let inserted = 0; const errors: string[] = [];
@@ -125,7 +125,7 @@ async function refreshInboxMessages(db: Awaited<ReturnType<typeof context>>["db"
     const c = channelCredentials(cfg, ch);
     if (!c.evolutionUrl || !c.evolutionKey || !c.evolutionInstance) { errors.push(`${ch.name}: configure a conexão na Central de IA.`); continue; }
     try {
-      inserted += (await syncRecentEvolutionMessages(admin, companyId, c.evolutionUrl, c.evolutionKey, c.evolutionInstance, ch.id, { maxPages: 10 })).inserted;
+      inserted += (await syncRecentEvolutionMessages(admin, companyId, c.evolutionUrl, c.evolutionKey, c.evolutionInstance, ch.id, { maxPages: 1 })).inserted;
       await admin.from("whatsapp_channels").update({ last_sync_at: new Date().toISOString() }).eq("id", ch.id);
     } catch (e) { errors.push(`${ch.name}: ${evolutionErrorMessage(e)}`); }
   }
@@ -150,12 +150,13 @@ export async function loadInbox(): Promise<{ items: InboxItem[]; error?: string;
     // Liga conversas a clientes e atualiza os nomes da agenda DEPOIS de responder:
     // a lista abre na hora e os nomes novos chegam na proxima atualizacao (tempo real).
     after(async () => {
-      // Reserva atomica no banco: so um servidor sincroniza a cada 10 min.
+      // Reserva atomica no banco: so um servidor sincroniza a cada 30 min (o agendador de 1 min
+      // ja confere as mensagens novas; isto so liga clientes e atualiza nomes da agenda).
       const admin = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-      const since = new Date(Date.now() - 10 * 60_000).toISOString();
+      const since = new Date(Date.now() - 30 * 60_000).toISOString();
       const { data: claimed, error } = await admin.from("ai_agent_config").update({ inbox_synced_at: new Date().toISOString() })
         .eq("company_id", companyId).or(`inbox_synced_at.is.null,inbox_synced_at.lt.${since}`).select("company_id");
-      if (error ? Date.now() - (agendaSyncedAt.get(companyId) ?? 0) < 10 * 60_000 : !claimed?.length) return;
+      if (error ? Date.now() - (agendaSyncedAt.get(companyId) ?? 0) < 30 * 60_000 : !claimed?.length) return;
       await Promise.all([autoLinkClients(db, companyId).catch(() => 0), refreshAgendaNames(db, companyId, true).catch(() => 0),
         refreshInboxMessages(db, companyId).catch(() => 0)]);
       agendaSyncedAt.set(companyId, Date.now());

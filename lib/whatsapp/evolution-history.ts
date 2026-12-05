@@ -12,13 +12,13 @@ export const HISTORY_PAGE_SIZE = 400;
 type EvoRecord = { key?: Record<string, unknown>; pushName?: string | null; message?: Record<string, unknown> | null; messageTimestamp?: number | string; contextInfo?: unknown };
 type EvoPage = { messages?: { total?: number; pages?: number; currentPage?: number; records?: EvoRecord[] } };
 
-export async function fetchEvolutionMessages(base: string, apiKey: string, instance: string, page: number): Promise<EvoPage> {
+export async function fetchEvolutionMessages(base: string, apiKey: string, instance: string, page: number, pageSize = HISTORY_PAGE_SIZE): Promise<EvoPage> {
   const url = safeExternalUrl(base);
   if (!url) throw new Error("Endereço da Evolution inválido.");
   const response = await fetch(`${url}/chat/findMessages/${encodeURIComponent(instance)}`, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(25_000),
     headers: { apikey: apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ where: {}, page, offset: HISTORY_PAGE_SIZE }),
+    body: JSON.stringify({ where: {}, page, offset: pageSize }),
   });
   if (!response.ok) throw new Error(`Evolution HTTP ${response.status} ao ler o histórico.`);
   return response.json();
@@ -27,11 +27,13 @@ export async function fetchEvolutionMessages(base: string, apiKey: string, insta
 const preview = (body: string) => extractSignature(body).body.replace(/\s+/g, " ").trim().slice(0, 120);
 
 /** Recuperação curta para a abertura/atualização do Atendimento; nunca executa a IA. */
-export async function syncRecentEvolutionMessages(db: SupabaseClient, companyId: string, base: string, key: string, instance: string, channelId?: string | null, opts: { maxPages?: number } = {}) {
+export async function syncRecentEvolutionMessages(db: SupabaseClient, companyId: string, base: string, key: string, instance: string, channelId?: string | null, opts: { maxPages?: number; pageSize?: number } = {}) {
   const maxPages = Math.max(1, Math.min(opts.maxPages ?? 1, 20));
+  // Página menor = menos mensagens conferidas no banco (tráfego de saída do Supabase).
+  const pageSize = Math.max(20, Math.min(opts.pageSize ?? HISTORY_PAGE_SIZE, HISTORY_PAGE_SIZE));
   let inserted = 0, conversations = 0, pages = 0;
   // Descobre o total de páginas buscando a primeira (mais usada como âncora).
-  const firstFetch = await fetchEvolutionMessages(base, key, instance, 1);
+  const firstFetch = await fetchEvolutionMessages(base, key, instance, 1, pageSize);
   const totalPages = Number(firstFetch.messages?.pages ?? 1);
   // A ordem das páginas muda conforme a versão da Evolution: na 2.3 a página 1 traz as mais
   // novas. Descobre pela própria página 1 e lê sempre a partir das mais novas.
@@ -39,7 +41,7 @@ export async function syncRecentEvolutionMessages(db: SupabaseClient, companyId:
   for (let i = 0; i < maxPages; i++) {
     const n = newestFirst ? 1 + i : totalPages - i;
     if (n < 1 || n > totalPages) break;
-    const page = n === 1 ? firstFetch : await fetchEvolutionMessages(base, key, instance, n);
+    const page = n === 1 ? firstFetch : await fetchEvolutionMessages(base, key, instance, n, pageSize);
     const records = page.messages?.records ?? [];
     const r = await importHistoryPage(db, companyId, records, channelId, { pauseNew: false });
     inserted += r.inserted; conversations += r.conversations; pages++;
