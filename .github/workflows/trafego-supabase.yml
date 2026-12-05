@@ -1,0 +1,41 @@
+name: Tráfego do Supabase (diagnóstico)
+
+# Só leitura: mostra quais consultas mais devolvem dados (o que vira tráfego de saída) e o
+# tamanho do Storage. Usa o mesmo SUPABASE_DB_URL das migrations.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Instalar cliente do Postgres
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Consultas e Storage
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          psql "$DATABASE_URL" -X -P pager=off -v ON_ERROR_STOP=0 <<'SQL'
+          \echo '== desde quando as estatísticas contam'
+          select stats_reset from pg_stat_statements_info;
+          \echo '== consultas que mais devolveram linhas (rows) — top 30'
+          select calls, rows, round(rows::numeric/greatest(calls,1),1) as linhas_por_chamada,
+                 round(total_exec_time::numeric/1000) as seg_total, left(regexp_replace(query, '\s+', ' ', 'g'), 260) as consulta
+            from pg_stat_statements
+           where query not ilike '%pg_stat_statements%'
+           order by rows desc limit 30;
+          \echo '== consultas mais chamadas — top 25'
+          select calls, rows, left(regexp_replace(query, '\s+', ' ', 'g'), 220) as consulta
+            from pg_stat_statements order by calls desc limit 25;
+          \echo '== Storage por bucket'
+          select bucket_id, count(*) arquivos, pg_size_pretty(sum(coalesce((metadata->>'size')::bigint,0))) tamanho
+            from storage.objects group by 1 order by sum(coalesce((metadata->>'size')::bigint,0)) desc;
+          \echo '== tabelas no Realtime'
+          select schemaname, tablename from pg_publication_tables where pubname = 'supabase_realtime';
+          \echo '== maiores tabelas'
+          select relname, pg_size_pretty(pg_total_relation_size(relid)) from pg_statio_user_tables order by pg_total_relation_size(relid) desc limit 12;
+          SQL
