@@ -1,7 +1,6 @@
 "use server";
 import { scheduleReceipt } from "@/lib/receipts/process";
 import { notifyInstalled } from "@/lib/whatsapp/notify-installed";
-import { sendOsAlert } from "@/lib/factory-os-server";
 import { validIsoDate } from "@/lib/valid-date";
 import { friendlyError } from "@/lib/friendly-error";
 import { correctClientPhone } from "@/lib/client-phone";
@@ -1032,15 +1031,8 @@ export async function advanceProductionStep(formData: FormData) {
   if (error) redirect(`${back}?erro=${encodeURIComponent(error.message)}`);
   // Etapa "Instalacao" concluida: avisa o cliente pelo WhatsApp (uma vez por pedido).
   let aviso = "";
-  const { data: po } = await db.from("production_orders").select("company_id,order_id,flow_type,current_step").eq("id", productionOrderId).maybeSingle();
-  // A RPC devolve a etapa efetivamente alcançada na transação; não inferir a partir do formulário.
-  const milestone = po?.flow_type !== "esquadrias" && nextStep === 3 ? "Pronto para dobrar"
-    : po?.flow_type !== "esquadrias" && nextStep === 5 ? "Pronto para agendar instalação"
-    : po?.flow_type === "esquadrias" && nextStep === 10 ? "Produção de esquadrias concluída" : null;
-  if (po?.order_id && milestone) {
-    const { data: order } = await db.from("orders").select("order_number").eq("id", po.order_id).eq("company_id", po.company_id).maybeSingle();
-    if (order) after(() => sendOsAlert(po.company_id, [`Produção — ${milestone}`, `Pedido: ${order.order_number}`], `/pedidos/${po.order_id}`).catch(e => console.error("Aviso operacional:", e)));
-  }
+  const { data: po } = await db.from("production_orders").select("order_id,flow_type,current_step").eq("id", productionOrderId).maybeSingle();
+  // Avisos internos são enfileirados pelo banco, inclusive quando a origem é a OS por QR.
   if (po && po.flow_type !== "esquadrias" && nextStep === 7) aviso = await notifyInstalled(po.order_id);
   revalidatePath("/producao");
   redirect(`${back}${aviso ? `?aviso=${aviso}` : ""}`);
