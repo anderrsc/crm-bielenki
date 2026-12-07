@@ -287,7 +287,7 @@ export function LiaInterna() {
       <button
         onClick={() => setOpen(o => !o)}
         className={cn(
-          "fixed bottom-20 right-4 z-40 md:bottom-6 md:right-6",
+          "lia-launcher fixed bottom-20 right-4 z-40 md:bottom-6 md:right-6",
           "flex items-center gap-2 px-4 py-2.5 rounded-full shadow-lg",
           "font-medium text-sm",
           "hover:opacity-90 active:scale-95 transition-all duration-150",
