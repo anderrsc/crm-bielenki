@@ -20,6 +20,9 @@ test('venda oferece pagamento, pedido, orçamento e conferência vinculados aos 
   expect(screen.getByRole('button', { name: 'Registrar pagamento' }).getAttribute('data-entry')).toBe('entry-1');
   expect(screen.getByRole('button', { name: 'Registrar pagamento' }).getAttribute('data-back')).toBe('/vendas/sale-1');
   expect(screen.getByRole('button', { name: 'Registrar pagamento' }).getAttribute('data-adjustment')).toBe('20,5,3');
+  const details = screen.getByText('Mais ações e documentos').closest('details');
+  expect(details?.open).toBe(false);
+  if (details) details.open = true;
   expect(screen.getByRole('link', { name: 'Abrir pedido' }).getAttribute('href')).toBe('/pedidos/order-1');
   expect(screen.getByRole('link', { name: 'Conferir medidas' }).getAttribute('href')).toBe('#conferencia-medidas');
   expect(screen.getByRole('link', { name: 'Emitir ficha de conferência' }).getAttribute('href')).toBe('/clientes/client-1/ficha-visita?venda=sale-1');
