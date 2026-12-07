@@ -590,3 +590,12 @@
   .app-topbar .mobile-command-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .app-topbar .mobile-brand img { object-fit: contain; }
 }
+
+/* Pendências: vencimento e valor continuam visíveis em telas estreitas. */
+@media screen and (max-width: 767px) {
+  .pending-row { display: grid; grid-template-columns: 40px minmax(0,1fr) 16px; grid-template-areas: "icon content arrow" ". meta arrow"; align-items: start; gap: 5px 10px; }
+  .pending-row > span:first-child { grid-area: icon; }
+  .pending-row > div:nth-child(2) { grid-area: content; }
+  .pending-row > .pending-meta { grid-area: meta; text-align: left; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pending-row > svg:last-child { grid-area: arrow; align-self: center; }
+}
