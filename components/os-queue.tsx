@@ -14,6 +14,8 @@ export type OsRow = { orderId: string; saleId: string; number: string; client: s
 const br = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10).split("-").reverse().join("/") : v ?? "");
 const when = (v: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(v));
 const keyOf = (r: OsRow) => r.serviceId ?? r.saleId;
+// O servidor de impressão limita cada categoria a 40 IDs. Não truncar lotes silenciosamente.
+const canPrintBatch=(rows:OsRow[])=>rows.filter(r=>!r.serviceId).length<=40&&rows.filter(r=>r.serviceId).length<=40;
 const printHref = (rows: OsRow[]) => {
   const sales = rows.filter(r => !r.serviceId).map(r => r.saleId), services = rows.flatMap(r => r.serviceId ?? []);
   return `/ordens-servico/imprimir?${[sales.length && `vendas=${sales.join(",")}`, services.length && `servicos=${services.join(",")}`].filter(Boolean).join("&")}`;
@@ -82,12 +84,12 @@ export function OsQueue({ rows, filtro }: { rows: OsRow[]; filtro: string }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="button" disabled={pending} onClick={() => void confirmPrinted(unconfirmed)}><CheckCircle2 size={16} /> Saíram todas impressas — confirmar</button>
         <button type="button" className="button-ghost" disabled={pending} onClick={()=>setSel(unconfirmed.map(keyOf))}>Selecionar não confirmadas</button>
-        <Link className="button-ghost" href={printHref(unconfirmed)}><Printer size={16} /> Não saíram — imprimir de novo</Link>
+        {canPrintBatch(unconfirmed)?<Link className="button-ghost" href={printHref(unconfirmed)}><Printer size={16} /> Não saíram — imprimir de novo</Link>:<span className="text-xs">Selecione até 40 pedidos e 40 serviços por impressão.</span>}
       </div>
     </div>}
     <div className="card sticky top-2 z-10 flex flex-wrap items-center gap-2 p-3">
       <span className="text-sm font-semibold">{ordered.length} selecionada(s){ordered.length>0 && !trash ? ` · ${sheets} folha(s) A4` : ""}</span>
-      <button type="button" className="button-ghost" onClick={() => setSel(firstFour)}>Marcar as 4 primeiras{orders.length && orders.length < rows.length ? " de pedidos" : ""}</button>
+      <button type="button" className="button-ghost" disabled={pending} onClick={() => setSel(firstFour)}>Marcar as 4 primeiras{orders.length && orders.length < rows.length ? " de pedidos" : ""}</button>
       {ordered.length > 0 && <button type="button" className="button-ghost" disabled={pending} onClick={() => setSel([])}>Limpar</button>}
       <button type="button" className="button-ghost" disabled={pending} onClick={()=>setSel(rows.map(keyOf))}>Selecionar todas desta lista ({rows.length})</button>
       <span className="ml-auto flex flex-wrap gap-2">
@@ -95,11 +97,12 @@ export function OsQueue({ rows, filtro }: { rows: OsRow[]; filtro: string }) {
           {ordered.length > 0 && <button type="button" className="button-ghost text-red-700" disabled={pending} onClick={() => remove(ordered, true)}><Trash2 size={16} /> Apagar selecionadas</button>}
           {selectedUnconfirmed.length>0 && <button type="button" className="button-ghost" disabled={pending} onClick={()=>void confirmPrinted(selectedUnconfirmed)}><CheckCircle2 size={16}/>Confirmar selecionadas ({selectedUnconfirmed.length})</button>}
           {ordered.some(o => o.printedAt) && <button type="button" className="button-ghost" disabled={pending} onClick={backToQueue}><RotateCcw size={16} /> Voltar para a fila</button>}
-          {ordered.length > 0
+          {ordered.length > 0 && canPrintBatch(ordered) && !pending
             ? <Link className="button" href={printHref(ordered)}><Printer size={16} /> Imprimir selecionadas</Link>
             : <span className="button pointer-events-none opacity-50"><Printer size={16} /> Imprimir selecionadas</span>}
         </>}
       </span>
+      {!trash&&!canPrintBatch(ordered)&&<p role="status" className="w-full text-xs text-amber-800">Para imprimir sem perder ordens, selecione até 40 pedidos e 40 serviços por lote.</p>}
     </div>
     {notice}
     <ul className="card divide-y">
