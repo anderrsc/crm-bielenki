@@ -13,6 +13,8 @@ export type LocalDraft = {
   saved_at: string;
   /** O servidor já tem esta mesma versão. */
   synced: boolean;
+  /** Há outra versão no servidor; não reenviar automaticamente. */
+  conflict?: boolean;
 };
 
 export const DRAFT_API = "/api/orcamentos/rascunhos";
@@ -94,4 +96,15 @@ export async function loadFiles(id: string): Promise<File[]> {
       request.onerror = () => { db.close(); resolve([]); };
     } catch { db.close(); resolve([]); }
   });
+}
+
+/** Uma resposta atrasada não pode marcar/apagar uma versão local mais recente. */
+export function acknowledgeLocal(userId:string,sent:LocalDraft,result:"ok"|"old"|"saved"):boolean {
+  const current=readLocal(userId,sent.id);
+  if(!current||current.saved_at!==sent.saved_at||JSON.stringify(current.data)!==JSON.stringify(sent.data))return false;
+  if(result==="saved"){removeLocal(userId,sent.id);return true;}
+  return writeLocal(userId,{...current,synced:result==="ok",conflict:result==="old"});
+}
+export function draftHeaders(userId:string):Record<string,string>{
+  return {"Content-Type":"application/json",...(userId&&userId!=="local"?{"X-CRM-Draft-Owner":userId}:{})};
 }
