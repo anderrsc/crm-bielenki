@@ -43,6 +43,7 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
   const hasMeasurements = Boolean(measurementStep || measurements.length);
   const measurementPending = hasMeasurements && measurementStep?.status !== "concluido";
   const nextAction = order?.etapa_acao || order?.next_action;
+  const history = [...(operation?.history ?? []),...checklist.filter(item=>item.status==="concluido"&&item.completed_at&&Number.isFinite(Date.parse(item.completed_at))).map(item=>({action:"Etapa concluída",at:item.completed_at!,who:item.executor?.full_name??null,detail:item.title}))].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
   const payment = (entry: SaleEntry, primary = false) => <PaymentDialog entryId={entry.id} openAmount={Number(entry.open_amount)}
     interestAmount={Number(entry.interest_amount ?? 0)} discountAmount={Number(entry.discount_amount ?? 0)}
     installmentCount={Number(entry.installment_count ?? 1)} firstDueDate={entry.first_installment_due_date ?? entry.due_date}
@@ -83,8 +84,9 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice.slice(0, 200)}</p>}
     {aluminumCost}
     {operation && <OrderOperationCard op={operation.op} people={operation.people} canUpdate={operation.canUpdate} isManager={operation.isManager} back={back} />}
-    {operation && operation.history.length > 0 && <details className="card p-5"><summary className="cursor-pointer text-sm font-semibold">Histórico das etapas ({operation.history.length})</summary>
-      <Timeline events={operation.history} />
+    {history.length > 0 && <details className="card p-5"><summary className="cursor-pointer text-sm font-semibold">Histórico operacional ({history.length})</summary>
+      <p className="mt-2 text-xs text-ink/60">Eventos da operação e etapas atualmente concluídas. Não substitui a auditoria completa.</p>
+      <Timeline events={history} />
     </details>}
     {order && <section className="card p-5 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-ink/55">Pedido vinculado</p><h2 className="mt-1 text-xl font-semibold">{order.order_number}</h2></div>{order.etapa ? <span className="rounded-full bg-cream px-3 py-1.5 text-xs font-semibold">{order.etapa}</span> : <StatusBadge value={order.operational_status} />}</div>
       {(order.etapa ? order.etapa_acao : order.next_action) && <p className="mt-4 text-sm"><b>Próxima ação:</b> {order.etapa ? order.etapa_acao : order.next_action}</p>}
