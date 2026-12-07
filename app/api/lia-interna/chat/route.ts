@@ -19,9 +19,9 @@ export async function POST(req: NextRequest) {
 
     const { message } = body;
     // Apenas histórico textual limitado; chamadas de ferramentas do navegador não são confiáveis.
-    const history: GeminiContent[] = Array.isArray(body.history) ? body.history.slice(-20).filter(m=>m && (m.role==="user"||m.role==="model") && Array.isArray(m.parts) && m.parts.every(p=>p && "text" in p && typeof p.text==="string")).map(m=>({role:m.role,parts:m.parts.slice(0,4).map(p=>({text:("text" in p?p.text:"").slice(0,8000)}))})) : [];
+    const history: GeminiContent[] = Array.isArray(body.history) ? body.history.slice(-20).filter(m=>m && (m.role==="user"||m.role==="model") && Array.isArray(m.parts) && m.parts.every(p=>p && typeof p==="object" && "text" in p && typeof p.text==="string")).map(m=>({role:m.role,parts:m.parts.slice(0,4).map(p=>({text:("text" in p?p.text:"").slice(0,8000)}))})) : [];
     if (typeof message!=="string" || !message.trim() || message.length>8000) {
-      return NextResponse.json({ error: "Mensagem vazia." }, { status: 400 });
+      return NextResponse.json({ error: "Informe uma mensagem de até 8.000 caracteres." }, { status: 400 });
     }
 
     const db = await createClient();
