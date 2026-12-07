@@ -18,14 +18,16 @@ const draftSchema = z.object({
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
-async function session() {
+async function session(req: NextRequest) {
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
-  return user ? db : null;
+  const owner = req.headers.get('x-crm-draft-owner');
+  // Clientes antigos continuam compatíveis; abas novas não sincronizam para outro login.
+  return user && (!owner || owner === user.id) ? db : null;
 }
 
 export async function GET(req: NextRequest) {
-  const db = await session();
+  const db = await session(req);
   if (!db) return json({ error: 'Sessão expirada' }, 401);
   const id = req.nextUrl.searchParams.get('id');
   if (id) {
@@ -39,7 +41,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const db = await session();
+  const db = await session(req);
   if (!db) return json({ error: 'Sessão expirada' }, 401);
   const text = await req.text();
   if (text.length > 400_000) return json({ error: 'Rascunho grande demais' }, 413);
@@ -52,7 +54,7 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const db = await session();
+  const db = await session(req);
   if (!db) return json({ error: 'Sessão expirada' }, 401);
   const id = req.nextUrl.searchParams.get('id') ?? '';
   if (!z.uuid().safeParse(id).success) return json({ error: 'Rascunho inválido' }, 400);

@@ -12,12 +12,14 @@ const rates = { matrix: [], paints: [] };
 const clients = [{ id: "00000000-0000-4000-8000-000000000010", name: "Maria" }];
 const sent: Record<string, any>[] = [];
 let online = true;
+let resultStatus = "ok";
+let sessionMismatch = false;
 beforeEach(() => {
-  localStorage.clear(); sent.length = 0; online = true;
+  localStorage.clear(); sent.length = 0; online = true; resultStatus="ok"; sessionMismatch=false;
   window.history.replaceState(null, "", "/orcamentos/calhas");
   vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
     if (!online) throw new Error("sem internet");
-    if (init?.method === "PUT") { sent.push(JSON.parse(String(init.body))); return new Response(JSON.stringify({ status: "ok" })); }
+    if (init?.method === "PUT") { sent.push(JSON.parse(String(init.body))); return sessionMismatch?new Response(JSON.stringify({error:"Sessão expirada"}),{status:401}):new Response(JSON.stringify({ status: resultStatus })); }
     return new Response(JSON.stringify({ draft: null, drafts: [] }));
   }));
 });
@@ -62,4 +64,27 @@ test("sair da tela envia o que ainda faltava", async () => {
   fireEvent.change(notes(view.container), { target: { value: "saindo" } });
   view.unmount();
   await waitFor(() => expect(sent.at(-1)?.data.notes).toBe("saindo"));
+});
+
+test("versão antiga não aparece como salva e permanece recuperável", async () => {
+  resultStatus="old";
+  const view=open();
+  fireEvent.change(notes(view.container),{target:{value:"alteração local"}});
+  await waitFor(()=>expect(screen.getByText(/Outra versão existe no sistema/)).toBeTruthy(),{timeout:4000});
+  expect(listLocal("u1")[0]).toMatchObject({synced:false,conflict:true,data:{notes:"alteração local"}});
+  expect(screen.queryByText(/Salvo automaticamente hoje/)).toBeNull();
+  expect((screen.getByRole("button",{name:"Salvar orçamento"}) as HTMLButtonElement).disabled).toBe(true);
+  view.unmount();
+  const again=open();
+  await waitFor(()=>expect(notes(again.container).value).toBe("alteração local"));
+  expect(screen.getByText(/Confira as duas versões/)).toBeTruthy();
+});
+test("sessão divergente preserva alterações e identifica a conta na sincronização",async()=>{
+  sessionMismatch=true;
+  const view=open();
+  fireEvent.change(notes(view.container),{target:{value:"não enviar para outra conta"}});
+  await waitFor(()=>expect(screen.getByText(/Sessão alterada/)).toBeTruthy(),{timeout:4000});
+  expect(listLocal("u1")[0]).toMatchObject({synced:false,data:{notes:"não enviar para outra conta"}});
+  const call=vi.mocked(fetch).mock.calls.find(([,init])=>init?.method==="PUT");
+  expect(call?.[1]?.headers).toMatchObject({"X-CRM-Draft-Owner":"u1"});
 });
