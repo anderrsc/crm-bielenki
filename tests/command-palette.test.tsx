@@ -33,3 +33,11 @@ test('texto livre vira busca no sistema', async () => {
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(push).toHaveBeenCalledWith('/busca?q=Jo%C3%A3o%20Silva');
 });
+
+test('atalho de toque abre a busca e botão fecha o painel', async () => {
+  render(<CommandPalette items={items} />);
+  fireEvent(window, new Event('open-command-palette'));
+  expect(await screen.findByLabelText('Comando ou busca')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Fechar comandos rápidos' }));
+  expect(screen.queryByLabelText('Comando ou busca')).toBeNull();
+});
