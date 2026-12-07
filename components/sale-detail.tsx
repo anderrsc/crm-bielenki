@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Timeline } from "./timeline";
+import { RelatedConversations } from "./related-conversations";
 import { OriginBack } from "./origin-memory";
 import { CheckCircle2, ClipboardCheck, FileText, Printer, Ruler } from "lucide-react";
 import { getRequestClient } from "@/lib/supabase/server";
@@ -21,15 +22,16 @@ export async function SaleDetail({ id, error, received, notice }: { id: string; 
   const data = await loadSaleWorkspace(db, id);
   if (!data) return <MissingSale />;
   // Consultas independentes: não bloquear uma na outra.
-  const [operation, aluminumCost, correction] = await Promise.all([
+  const [operation, aluminumCost, correction, conversations] = await Promise.all([
     data.order ? loadOrderOperation(db, data.order.id).catch(() => null) : null,
     data.order ? OrderAluminumCost({ orderId: data.order.id }).catch(() => null) : null,
     SaleCorrection({ saleId: id }),
+    data.access["clients:select"] ? RelatedConversations({db,companyId:data.sale.company_id,clientId:data.sale.client_id}).catch(()=>null) : null,
   ]);
-  return <><SaleWorkspace data={data} error={error} received={received} notice={notice} operation={operation} aluminumCost={aluminumCost} />{correction}</>;
+  return <><SaleWorkspace data={data} error={error} received={received} notice={notice} operation={operation} aluminumCost={aluminumCost} conversations={conversations} />{correction}</>;
 }
 
-export function SaleWorkspace({ data, error, received, notice, operation, aluminumCost }: { data: SaleWorkspaceData; error?: string; received?: boolean; notice?: string; operation?: OrderOperationData | null; aluminumCost?: React.ReactNode }) {
+export function SaleWorkspace({ data, error, received, notice, operation, aluminumCost, conversations }: { data: SaleWorkspaceData; error?: string; received?: boolean; notice?: string; operation?: OrderOperationData | null; aluminumCost?: React.ReactNode; conversations?: React.ReactNode }) {
   const { sale, order, quote, entries, checklist, measurements, access, warnings } = data;
   const back = `/vendas/${sale.id}`;
   const pendingEntries = entries.filter(entry => Number(entry.open_amount) > 0 && entry.status !== "cancelado");
@@ -65,6 +67,7 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
           {canPay && pendingEntries.length > 1 && <a className="button-ghost" href="#contas-da-venda">Registrar pagamento</a>}
         </div>
       </div>
+      {conversations && <div className="mt-3 flex flex-wrap gap-2">{conversations}</div>}
       <details className="mt-3 rounded-xl border bg-surface p-3">
         <summary className="cursor-pointer text-sm font-semibold text-ink">Mais ações e documentos</summary>
       <nav aria-label="Ações da venda" className="sale-hero-actions">
