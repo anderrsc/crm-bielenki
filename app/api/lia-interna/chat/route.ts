@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { decryptSecret } from "@/lib/encrypt";
 import { liaLoop } from "@/lib/lia-interna/loop";
 import type { GeminiContent } from "@/lib/lia-interna/types";
+import { resolveLiaPage } from "@/lib/lia-interna/page-context-server";
+import { parseLiaPage } from "@/lib/lia-interna/page-context";
 
 export const maxDuration = 60;
 
@@ -12,10 +14,13 @@ export async function POST(req: NextRequest) {
       session_id?: string;
       message: string;
       history?: GeminiContent[];
+      context_path?: string;
     };
 
-    const { message, history = [] } = body;
-    if (!message?.trim()) {
+    const { message } = body;
+    // Apenas histórico textual limitado; chamadas de ferramentas do navegador não são confiáveis.
+    const history: GeminiContent[] = Array.isArray(body.history) ? body.history.slice(-20).filter(m=>m && (m.role==="user"||m.role==="model") && Array.isArray(m.parts) && m.parts.every(p=>p && "text" in p && typeof p.text==="string")).map(m=>({role:m.role,parts:m.parts.slice(0,4).map(p=>({text:("text" in p?p.text:"").slice(0,8000)}))})) : [];
+    if (typeof message!=="string" || !message.trim() || message.length>8000) {
       return NextResponse.json({ error: "Mensagem vazia." }, { status: 400 });
     }
 
@@ -25,14 +30,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
-    const { data: profile } = await db.from("profiles").select("company_id").eq("id", user.id).single();
-    if (!profile?.company_id) {
+    const { data: profile } = await db.from("profiles").select("company_id,status").eq("id", user.id).single();
+    if (!profile?.company_id || profile.status !== "ativo") {
       return NextResponse.json({ error: "Empresa não identificada." }, { status: 403 });
     }
 
+    const pageContext = body.context_path ? await resolveLiaPage(db,profile.company_id,body.context_path) : null;
+    if (body.context_path && (!parseLiaPage(body.context_path)||!pageContext)) return NextResponse.json({error:"Não foi possível acessar o registro desta página. Verifique as permissões ou desative o contexto."},{status:403});
+
     const { data: cfg } = await db.from("ai_agent_config")
       .select("gemini_api_key,anthropic_api_key")
-      .maybeSingle();
+      .eq("company_id",profile.company_id).maybeSingle();
 
     const geminiKey = cfg?.gemini_api_key ? decryptSecret(cfg.gemini_api_key as string) : null;
     const anthropicKey = cfg?.anthropic_api_key ? decryptSecret(cfg.anthropic_api_key as string) : null;
@@ -54,7 +62,8 @@ export async function POST(req: NextRequest) {
         user_id: user.id,
         title: message.slice(0, 80),
       }).select("id").single();
-      sessionId = session?.id ?? crypto.randomUUID();
+      if (!session?.id) return NextResponse.json({error:"Não foi possível iniciar a sessão da Lia."},{status:503});
+      sessionId = session.id;
     } else {
       await db.from("lia_chat_sessions").update({ updated_at: new Date().toISOString() }).eq("id", sessionId);
     }
@@ -73,6 +82,7 @@ export async function POST(req: NextRequest) {
       history,
       { gemini: geminiKey, anthropic: anthropicKey },
       { companyId: profile.company_id, userId: user.id, sessionId },
+      pageContext,
     );
 
     if (result.type === "error") {
