@@ -19,7 +19,7 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
   const [{ data, error }, checklistResult, sitesResult] = await Promise.all([
     db.from(config.table).select(config.table === "clients" ? `${config.select},address,neighborhood,postal_code` : config.select).eq("id", id).single(),
     config.table === "v_order_overview"
-      ? db.from("order_checklist_items").select("id,title,status,due_date,completed_at,notes,responsible:profiles!order_checklist_items_responsible_id_fkey(full_name),sort_order").eq("order_id", id).order("sort_order")
+      ? db.from("order_checklist_items").select("id,title,status,due_date,completed_at,notes,responsible:profiles!order_checklist_items_responsible_id_fkey(full_name),executor:profiles!order_checklist_items_completed_by_fkey(full_name),sort_order").eq("order_id", id).order("sort_order")
       : Promise.resolve({ data: [], error: null }),
     config.table === "clients"
       ? db.from("client_sites").select("id,name,address,neighborhood,city,state,postal_code,location_url").eq("client_id", id).order("name")
@@ -61,22 +61,24 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
       <div className="border-b p-5"><h2 className="font-semibold">Checklist operacional</h2><p className="text-xs text-ink/45">{checklist.filter((x) => x.status === "concluido").length} de {checklist.length} etapas concluídas</p></div>
       <div className="divide-y">{checklist.length ? checklist.map((item) => <form action={toggleChecklistItem} className="flex items-center gap-4 p-4" key={String(item.id)}>
         <input type="hidden" name="id" value={String(item.id)} /><input type="hidden" name="order_id" value={id} /><input type="hidden" name="status" value={String(item.status)} />
-        <ChecklistToggle done={item.status === "concluido"} title={String(item.title)} earlier={checklist.filter((x) => x.status !== "concluido" && Number(x.sort_order) < Number(item.sort_order)).length} />
-        <div className="min-w-0 flex-1"><p className="font-semibold">{String(item.title)}</p><p className="text-xs text-ink/40">{String((item.responsible as { full_name?: string })?.full_name ?? "Sem responsável")}</p></div>
-        <span className="flex items-center gap-1 text-xs text-ink/45"><Clock3 className="h-3.5 w-3.5" />{shortDate(item.due_date as string)}</span>
+        <ChecklistToggle done={item.status === "concluido"} title={String(item.title)} />
+        <div className="min-w-0 flex-1"><p className="font-semibold">{String(item.title)}</p>
+          <p className="text-xs text-ink/60">{item.status === "concluido" ? `Concluído por: ${(item.executor as { full_name?: string })?.full_name ?? "Não registrado"}` : `Responsável: ${(item.responsible as { full_name?: string })?.full_name ?? "A definir"}`}</p>
+          {item.status === "concluido" && item.responsible && <p className="text-xs text-ink/50">Responsável: {(item.responsible as { full_name?: string }).full_name}</p>}
+        </div>
+        <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-ink/55"><span>{item.status === "concluido" ? "Conclusão" : "Previsto"}</span><span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{(item.status === "concluido" ? item.completed_at : item.due_date) ? shortDate((item.status === "concluido" ? item.completed_at : item.due_date) as string) : "—"}</span></span>
       </form>) : <p className="p-8 text-center text-sm text-ink/45">Checklist ainda não gerado.</p>}</div>
     </div>}
   </div>;
 }
 
-/** Pede confirmação só quando o toque vai dar baixa em outras etapas junto. */
-function ChecklistToggle({ done, title, earlier }: { done: boolean; title: string; earlier: number }) {
-  const className = `flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${done ? "bg-brand-strong text-white" : "border bg-surface"}`;
-  const label = `${done ? "Reabrir" : "Concluir"} etapa: ${title}`;
-  const icon = done ? <Check className="h-4 w-4" /> : <Circle className="h-4 w-4 text-ink/25" />;
-  if (done || !earlier) return <button aria-label={label} className={className}>{icon}</button>;
-  return <ConfirmButton title={label} className={className}
-    message={`Concluir "${title}" e dar baixa também ${earlier === 1 ? "na etapa anterior ainda aberta" : `nas ${earlier} etapas anteriores ainda abertas`}?`}>{icon}</ConfirmButton>;
+/** Etapas financeiras são atualizadas pelo módulo de origem. */
+function ChecklistToggle({ done, title }: { done: boolean; title: string }) {
+  const financial = ["Entrada recebida", "Cobrança final", "Pagamento recebido"].includes(title);
+  const className = `flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${done ? "bg-brand-strong text-white" : "border bg-surface"}`;
+  const label = financial ? `${title} — atualizado pelo Financeiro` : `${done ? "Reabrir" : "Concluir"} etapa: ${title}`;
+  const icon = done ? <Check className="h-4 w-4" /> : <Circle className="h-4 w-4 text-ink/40" />;
+  return <button type="submit" disabled={financial} aria-label={label} title={label} className={className}>{icon}</button>;
 }
 
 const get = (row: Record<string, unknown>, path: string) => path.split(".").reduce<unknown>((value, key) => value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined, row);
