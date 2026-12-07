@@ -146,3 +146,11 @@ test('selecionar todas usa apenas a lista exibida e limpar restaura zero',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Limpar'}));
   expect(screen.queryByRole('link',{name:/Imprimir selecionadas/})).toBeNull();
 });
+
+test('lote acima do limite de impressão avisa em vez de truncar a seleção',()=>{
+  const rows=Array.from({length:41},(_,i)=>({...order,orderId:`o${i}`,saleId:`v${i}`,number:`PED-${i}`}));
+  render(<OsQueue rows={rows} filtro="fila"/>);
+  fireEvent.click(screen.getByRole('button',{name:/Selecionar todas desta lista/}));
+  expect(screen.queryByRole('link',{name:/Imprimir selecionadas/})).toBeNull();
+  expect(screen.getByText(/Para imprimir sem perder ordens/)).toBeTruthy();
+});
