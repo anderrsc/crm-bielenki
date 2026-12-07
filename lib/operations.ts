@@ -18,6 +18,7 @@ export function operationsDb() {
 
 export async function runOperations(db: ReturnType<typeof operationsDb>, cfg: { vapid_public: string; vapid_private: string }) {
   const deadline=Date.now()+42000;
+  const productionAlerts = runProductionAlerts(db, deadline).catch(e => console.error('Fila de avisos da produção:', e instanceof Error ? e.message : e));
   let reconciled = 0;
   const { data: agents, error } = await db.from('ai_agent_config').select('*').eq('wpp_provider', 'evolution').not('evolution_api_url', 'is', null);
   if (error) throw error;
@@ -145,7 +146,7 @@ export async function runOperations(db: ReturnType<typeof operationsDb>, cfg: { 
   try { await db.rpc('check_whatsapp_disconnections'); } catch (e) { console.error('Alerta de desconexão WhatsApp:', e instanceof Error ? e.message : e); }
   // Acompanhamento comercial da Lia (24 h sem resposta, até 3 tentativas): só roda onde o dono ligou.
   // Falha aqui não pode parar o resto da rotina.
-  try { await runProductionAlerts(db, deadline); } catch (e) { console.error('Fila de avisos da produção:', e instanceof Error ? e.message : e); }
+  await productionAlerts;
   try { await runOsReminders(db); } catch (e) { console.error('Pós-instalação sem resposta:', e instanceof Error ? e.message : e); }
   try { await runLiaFollowups(db); } catch (e) { console.error('Acompanhamento da Lia:', e instanceof Error ? e.message : e); }
   const { data: reminders, error: reminderError } = await db.rpc('collect_quote_followups');
