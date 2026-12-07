@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CheckCircle2, CloudOff, History, Loader2, Trash2, TriangleAlert } from "lucide-react";
 import type { useQuoteAutosave } from "@/lib/quote-draft";
-import { DRAFT_API, listLocal, removeLocal, removeLocalById, writeLocal, type DraftKind } from "@/lib/quote-draft-store";
+import { DRAFT_API, listLocal, readLocal, removeLocal, removeLocalById, writeLocal, acknowledgeLocal, draftHeaders, type DraftKind } from "@/lib/quote-draft-store";
 import { confirmAction } from "@/components/ui-feedback/confirm";
 import { money } from "@/lib/utils";
 
@@ -19,14 +19,18 @@ export function DraftStatusLine({ autosave }: { autosave: Pick<Autosave, "status
   const [Icon, text, tone] = status === "salvando" ? [Loader2, "Salvando…", "text-ink/55"]
     : status === "salvo" ? [CheckCircle2, `Salvo automaticamente ${savedAt ? when(savedAt) : ""}`, "text-emerald-700"]
     : status === "neste-computador" ? [CloudOff, "Salvo neste computador. Envia ao sistema quando a conexão voltar.", "text-amber-700"]
+    : status === "conflito" ? [TriangleAlert, "Outra versão existe no sistema. Sua cópia local foi preservada; confira antes de continuar.", "text-amber-700"]
+    : status === "sessao" ? [CloudOff, "Sessão alterada. Rascunho preservado neste dispositivo; entre novamente na conta original e recarregue.", "text-amber-700"]
     : status === "falhou" ? [TriangleAlert, "Não consegui salvar automaticamente. Não feche a tela antes de salvar.", "text-red-700"]
     : [CheckCircle2, "Tudo o que você mudar é salvo automaticamente.", "text-ink/55"];
   return <p role="status" className={`flex items-start gap-1.5 text-xs ${tone}`}><Icon className={`mt-px h-3.5 w-3.5 shrink-0 ${status === "salvando" ? "animate-spin" : ""}`} />{text}</p>;
 }
 
 /** Aviso no topo quando o que está na tela veio de um rascunho. */
-export function DraftNoticeBanner({ autosave, editing }: { autosave: Pick<Autosave, "notice" | "remove">; editing?: boolean }) {
-  const { notice, remove } = autosave;
+export function DraftNoticeBanner({ autosave, editing }: { autosave: Pick<Autosave, "notice" | "remove" | "status" | "blocked" | "useServerCopy">; editing?: boolean }) {
+  const { notice, remove, status, blocked, useServerCopy } = autosave;
+  if(status==="conflito" || (blocked && status==="falhou")) return <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-semibold">Confira as duas versões antes de salvar.</p><p className="mt-1">O envio foi interrompido para evitar substituir outro rascunho. Revise ou copie as informações que estão nesta tela. Você pode abrir a versão do sistema em outro dispositivo ou descartar somente esta cópia local.</p><button type="button" className="button-ghost mt-3" onClick={async()=>{if(await confirmAction({message:"Descartar apenas as alterações deste dispositivo e recarregar a versão do sistema?",confirmLabel:"Usar versão do sistema"}))useServerCopy()}}>Usar versão do sistema</button></div>;
+  if(status==="sessao")return <p role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">Entre novamente com a conta original e recarregue esta tela para retomar o salvamento.</p>;
   if (!notice) return null;
   if (notice.type === "ja-salvo") return <div role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
     Esse rascunho já foi salvo como orçamento. <a className="font-semibold underline" href={`/orcamentos/${notice.quoteId}`}>Abrir o orçamento</a>
@@ -56,7 +60,7 @@ export function UnfinishedQuotes({ userId, kind, exclude, className = "" }: { us
   const load = useCallback(async () => {
     let server: Row[] | null = null;
     try {
-      const response = await fetch(DRAFT_API, { cache: "no-store" });
+      const response = await fetch(DRAFT_API, { cache: "no-store", headers:draftHeaders(userId) });
       if (response.ok) server = (await response.json()).drafts ?? null;
     } catch { /* sem internet: mostra os deste computador */ }
     const merged = new Map<string, Row>((server ?? []).map((row) => [row.id, row]));
@@ -67,6 +71,11 @@ export function UnfinishedQuotes({ userId, kind, exclude, className = "" }: { us
         // Já tinha chegado ao sistema e sumiu da lista: foi salvo ou descartado.
         if (server && !remote && server.length < 100) removeLocal(userId, local.id);
         else if (!server) merged.set(local.id, local);
+        continue;
+      }
+      if(local.conflict || (remote && Date.parse(local.saved_at)<=Date.parse(remote.saved_at))) {
+        if(!local.conflict && remote && Date.parse(local.saved_at)<Date.parse(remote.saved_at))writeLocal(userId,{...local,conflict:true});
+        merged.set(local.id,{...local,title:local.title||remote?.title||""});
         continue;
       }
       if (!remote || Date.parse(local.saved_at) > Date.parse(remote.saved_at)) {
@@ -83,7 +92,7 @@ export function UnfinishedQuotes({ userId, kind, exclude, className = "" }: { us
   const discard = async (row: Row) => {
     if (!(await confirmAction({ message: `Descartar o rascunho de ${row.title || "cliente não informado"}?`, confirmLabel: "Descartar" }))) return;
     removeLocal(userId, row.id);
-    try { await fetch(`${DRAFT_API}?id=${row.id}`, { method: "DELETE" }); } catch { /* volta na próxima carga */ }
+    try { await fetch(`${DRAFT_API}?id=${row.id}`, { method: "DELETE", headers:draftHeaders(userId) }); } catch { /* volta na próxima carga */ }
     setRows((current) => current.filter((item) => item.id !== row.id));
   };
   return <section aria-label="Orçamentos não finalizados" className={`card border-amber-200 p-4 ${className}`}>
@@ -103,14 +112,14 @@ export function UnfinishedQuotes({ userId, kind, exclude, className = "" }: { us
 
 /** Rascunho que ficou só neste computador (queda de internet) sobe para o sistema. */
 async function sendLocal(userId: string, id: string) {
-  const local = listLocal(userId).find((draft) => draft.id === id);
-  if (!local) return;
+  const local = readLocal(userId,id);
+  if (!local || local.conflict) return;
   const { v: _v, synced: _s, ...body } = local;
   try {
-    const response = await fetch(DRAFT_API, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch(DRAFT_API, { method: "PUT", headers: draftHeaders(userId), body: JSON.stringify(body) });
     if (!response.ok) return;
     const result = await response.json();
-    if (result.status === "saved") removeLocal(userId, id); else writeLocal(userId, { ...local, synced: true });
+    if (["ok","old","saved"].includes(result.status)) acknowledgeLocal(userId,local,result.status);
   } catch { /* tenta na próxima */ }
 }
 
