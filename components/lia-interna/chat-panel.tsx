@@ -140,7 +140,7 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
   }, [loading, sessionId, pendingCard]);
 
   const handleConfirm = useCallback(async () => {
-    if (!pendingCard || !sessionId) return;
+    if (!pendingCard || !sessionId || loading) return;
     setLoading(true);
     const { card, msgId } = pendingCard;
     setPendingCard(null);
@@ -166,7 +166,7 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
     } finally {
       setLoading(false);
     }
-  }, [pendingCard, sessionId]);
+  }, [pendingCard, sessionId, loading]);
 
   const handleCancel = useCallback(async () => {
     if(!pendingCard||!sessionId||loading)return;
@@ -270,7 +270,7 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={loading}
+            disabled={loading || !!pendingCard}
             placeholder="Pergunte ou dê um comando..."
             rows={1}
             className="flex-1 bg-transparent resize-none text-sm outline-none placeholder:text-muted-foreground disabled:opacity-50 max-h-32 leading-5"
@@ -278,7 +278,7 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
           />
           <button
             onClick={() => sendMessage(input)}
-            disabled={loading || !input.trim()}
+            disabled={loading || !!pendingCard || !input.trim()}
             className="shrink-0 w-7 h-7 rounded-full bg-primary disabled:opacity-30 hover:bg-primary/90 text-primary-foreground flex items-center justify-center transition-colors"
             aria-label="Enviar"
           >
