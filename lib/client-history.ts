@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const LIMIT=25;
 const SOURCES=[
   {table:"quotes",label:"Orçamento",prefix:"orcamentos",number:"quote_number",status:"status",fields:"id,quote_number,status,created_at,client_site_id"},
-  {table:"orders",label:"Pedido",prefix:"pedidos",number:"order_number",status:"operational_status",fields:"id,order_number,operational_status,created_at,client_site_id,sale_id"},
+  {table:"orders",label:"Pedido",prefix:"pedidos",number:"order_number",status:"operational_status",fields:"id,order_number,operational_status,created_at,client_site_id"},
   {table:"sales",label:"Venda",prefix:"vendas",number:"sale_number",status:"operational_status",fields:"id,sale_number,operational_status,created_at"},
   {table:"measurements",label:"Medição",prefix:"medicoes",number:"measurement_number",status:"status",fields:"id,measurement_number,status,created_at,order_id,quote_id"},
   {table:"service_orders",label:"Serviço",prefix:"servicos",number:"service_number",status:"status",fields:"id,service_number,status,created_at,order_id,quote_id"},
@@ -32,12 +32,8 @@ export async function loadClientHistory(db:SupabaseClient,companyId:string,clien
   const rawByTable=new Map(results.map(r=>[r.source.table,r.rows]));
   const siteSet=new Set(knownSiteIds);
   const site=(v:unknown)=>typeof v==="string"&&siteSet.has(v)?v:null;
-  const orderSites=new Map((rawByTable.get("orders")??[]).map(o=>[str(o.id),site(o.client_site_id)]));
-  const quoteSites=new Map((rawByTable.get("quotes")??[]).map(q=>[str(q.id),site(q.client_site_id)]));
-  const saleSites=new Map<string,Set<string|null>>();
-  for(const o of rawByTable.get("orders")??[]){
-    const sale=str(o.sale_id);if(sale){const set=saleSites.get(sale)??new Set<string|null>();set.add(site(o.client_site_id));saleSites.set(sale,set)}
-  }
+  const orderSites=new Map((rawByTable.get("orders")??[]).map(o=>[str(o.id),site(o.client_site_id)] as const));
+  const quoteSites=new Map((rawByTable.get("quotes")??[]).map(q=>[str(q.id),site(q.client_site_id)] as const));
   const byParents=(r:Raw)=>{
     const o=str(r.order_id),q=str(r.quote_id);
     // Uma referência explícita a pedido prevalece; se ambos os vínculos são conhecidos e
@@ -70,5 +66,5 @@ export async function loadClientHistory(db:SupabaseClient,companyId:string,clien
     }
   }
   records.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)||a.href.localeCompare(b.href));
-  return {records,warnings:[...new Set(warnings)],accessibleSources:allowed.filter(([,ok])=>ok).length,limited};
+  return {records,warnings:[...new Set(warnings)],accessibleSources:results.length+Number(!!access.get("installations")&&!!access.get("orders")),limited};
 }
