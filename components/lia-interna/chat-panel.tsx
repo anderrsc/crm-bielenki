@@ -86,7 +86,7 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
   }, [messages, loading]);
 
   const sendMessage = useCallback(async (text: string) => {
-    if (!text.trim() || loading) return;
+    if (!text.trim() || loading || pendingCard) return;
     setInput("");
     setPendingCard(null);
 
@@ -137,7 +137,7 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
       setLoading(false);
       setTimeout(() => inputRef.current?.focus(), 50);
     }
-  }, [loading, sessionId]);
+  }, [loading, sessionId, pendingCard]);
 
   const handleConfirm = useCallback(async () => {
     if (!pendingCard || !sessionId) return;
@@ -168,13 +168,19 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
     }
   }, [pendingCard, sessionId]);
 
-  const handleCancel = useCallback(() => {
-    if (!pendingCard) return;
-    const { msgId } = pendingCard;
-    setMessages((prev) => prev.map((m) => m.id === msgId ? { ...m, confirmed: false } : m));
-    setPendingCard(null);
-    setMessages((prev) => [...prev, { id: newId(), role: "assistant", content: "Ação cancelada." }]);
-  }, [pendingCard]);
+  const handleCancel = useCallback(async () => {
+    if(!pendingCard||!sessionId||loading)return;
+    const {msgId,card}=pendingCard;
+    setLoading(true);setPendingCard(null);
+    let ok=false;
+    try {
+      const res=await fetch("/api/lia-interna/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:sessionId,confirmation_id:card.confirmation_id,decision:"cancel"})});
+      ok=res.ok&&(await res.json()).ok===true;
+    } catch { /* Não afirmar cancelamento sem confirmação. */ }
+    setMessages(prev=>prev.map(m=>m.id===msgId?{...m,confirmed:ok?false:undefined,unconfirmed:!ok}:m));
+    setMessages(prev=>[...prev,{id:newId(),role:"assistant",content:ok?"Ação cancelada.":"Cancelamento não confirmado. Confira o estado da ação."}]);
+    setLoading(false);
+  }, [pendingCard,sessionId,loading]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -240,13 +246,7 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
         ))}
 
         {/* Active action card */}
-        {pendingCard && !loading && (
-          <div className="flex justify-start">
-            <div className="max-w-[90%]">
-              <ActionCard card={pendingCard.card} onConfirm={handleConfirm} onCancel={handleCancel} disabled={loading} />
-            </div>
-          </div>
-        )}
+
 
         {loading && (
           <div className="flex justify-start">
