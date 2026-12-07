@@ -9,7 +9,7 @@ import { setOsPrint, setOsRemoved } from '@/app/(crm)/service-order-actions';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock('@/app/(crm)/service-order-actions', () => ({ setOsPrint: vi.fn(), setOsRemoved: vi.fn(), setOrderInstaller: vi.fn() }));
-afterEach(cleanup);
+afterEach(()=>{cleanup();vi.clearAllMocks();vi.restoreAllMocks();});
 
 const base = { place: '', installer: null, closedAt: '2026-11-20', deadline: null, printedAt: null, unconfirmed: false, queued: false };
 const order: OsRow = { ...base, orderId: 'o1', saleId: 'v1', number: 'PED-1', client: 'Maria', service: 'Calhas', queued: true };
@@ -51,8 +51,9 @@ test('OS de manutenção usa o endereço da obra e sai na folha', async () => {
 
 test('confirmar a impressão envia pedidos e manutenções separados', async () => {
   vi.mocked(setOsPrint).mockResolvedValue({ error: null, count: 2 });
+  vi.spyOn(window,'confirm').mockReturnValue(true);
   render(<OsQueue rows={[{ ...service, unconfirmed: true }, { ...order, unconfirmed: true }]} filtro="fila" />);
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Saíram impressas/ })); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Saíram todas impressas/ })); });
   expect(setOsPrint).toHaveBeenCalledWith(['o1'], 'impressa', ['s1']);
 });
 
@@ -118,4 +119,30 @@ test('aba Apagadas recupera sem perguntar e não oferece impressão', async () =
   expect(screen.queryByRole('link', { name: /Imprimir/ })).toBeNull();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Recuperar PED-1' })); });
   expect(setOsRemoved).toHaveBeenCalledWith(['o1'], [], false);
+});
+test('confirma somente as ordens selecionadas que aguardam confirmação',async()=>{
+  vi.mocked(setOsPrint).mockResolvedValue({error:null,count:1});
+  const confirm=vi.spyOn(window,'confirm').mockReturnValue(false);
+  render(<OsQueue rows={[{...service,unconfirmed:true},{...order,unconfirmed:true}]} filtro="fila"/>);
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:/Confirmar selecionadas/}));});
+  expect(confirm.mock.calls[0][0]).toContain("Maria (PED-1)");
+  expect(setOsPrint).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:/Confirmar selecionadas/}));});
+  expect(setOsPrint).toHaveBeenCalledWith(['o1'],'impressa',[]);
+});
+test('resultado parcial não aparece como sucesso',async()=>{
+  vi.mocked(setOsPrint).mockResolvedValue({error:"Falha no pedido",count:1});
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  render(<OsQueue rows={[{...service,unconfirmed:true},{...order,unconfirmed:true}]} filtro="fila"/>);
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:/Saíram todas impressas/}));});
+  expect(screen.getByText(/Resultado parcial: 1 de 2/)).toBeTruthy();
+  expect(screen.getByText(/Resultado parcial: 1 de 2/).getAttribute('role')).toBe('alert');
+});
+test('selecionar todas usa apenas a lista exibida e limpar restaura zero',()=>{
+  render(<OsQueue rows={[service,order]} filtro="fila"/>);
+  fireEvent.click(screen.getByRole('button',{name:/Selecionar todas desta lista/}));
+  expect(screen.getByRole('link',{name:/Imprimir selecionadas/}).getAttribute('href')).toBe('/ordens-servico/imprimir?vendas=v1&servicos=s1');
+  fireEvent.click(screen.getByRole('button',{name:'Limpar'}));
+  expect(screen.queryByRole('link',{name:/Imprimir selecionadas/})).toBeNull();
 });
