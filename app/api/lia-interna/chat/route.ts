@@ -5,6 +5,7 @@ import { liaLoop } from "@/lib/lia-interna/loop";
 import type { GeminiContent } from "@/lib/lia-interna/types";
 import { resolveLiaPage } from "@/lib/lia-interna/page-context-server";
 import { parseLiaPage } from "@/lib/lia-interna/page-context";
+import { confirmationAdmin, issueConfirmation } from "@/lib/lia-interna/confirmations";
 
 export const maxDuration = 60;
 
@@ -90,10 +91,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (result.type === "action_required") {
+      const admin = confirmationAdmin();
+      const confirmationId = admin && await issueConfirmation(admin,{companyId:profile.company_id,userId:user.id,sessionId},result.card.params);
+      if (!confirmationId) return NextResponse.json({error:"Não foi possível preparar a confirmação segura. Nenhuma ação foi executada.",session_id:sessionId},{status:503});
       return NextResponse.json({
         session_id: sessionId,
         reply: result.partial_reply ?? "Preciso da sua confirmação para continuar:",
-        action_card: result.card,
+        action_card: {tool:result.card.tool,preview:result.card.preview,confirmLabel:result.card.confirmLabel,confirmation_id:confirmationId},
       });
     }
 

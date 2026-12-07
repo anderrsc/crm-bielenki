@@ -119,7 +119,7 @@ export function LiaChat({ onClose }: { onClose: () => void }) {
       const res = await fetch("/api/lia-interna/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId, params: card.params }),
+        body: JSON.stringify({ session_id: sessionId, confirmation_id: card.confirmation_id }),
       });
       const data = await res.json() as { ok?: boolean; message?: string; error?: string };
       if (res.ok && data.ok) setMsgs(prev=>prev.map(m=>m.id===msgId?{...m,card_state:"confirmed"}:m));
@@ -138,11 +138,19 @@ export function LiaChat({ onClose }: { onClose: () => void }) {
     }
   }, [confirming, sessionId]);
 
-  const cancel = useCallback((msgId: string) => {
+  const cancel = useCallback(async (msgId: string, card: LiaActionCard) => {
+    if(confirming||!sessionId)return;
+    setConfirming(true);
     setActiveMsgId(null);
-    setMsgs(prev => prev.map(m => m.id === msgId ? { ...m, card_state: "cancelled" } : m));
-    setMsgs(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: "Ação cancelada." }]);
-  }, []);
+    let ok=false;
+    try {
+      const res=await fetch("/api/lia-interna/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:sessionId,confirmation_id:card.confirmation_id,decision:"cancel"})});
+      ok=res.ok&&(await res.json()).ok===true;
+    } catch { /* Não afirmar cancelamento sem confirmação. */ }
+    setMsgs(prev=>prev.map(m=>m.id===msgId?{...m,card_state:ok?"cancelled":"unconfirmed"}:m));
+    setMsgs(prev=>[...prev,{id:Date.now().toString(),role:"assistant",content:ok?"Ação cancelada.":"Cancelamento não confirmado. Confira o estado da ação antes de repetir.",error:!ok}]);
+    setConfirming(false);
+  }, [sessionId,confirming]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
@@ -240,7 +248,7 @@ export function LiaChat({ onClose }: { onClose: () => void }) {
                       {msg.action_card.confirmLabel ?? "Confirmar"}
                     </button>
                     <button
-                      onClick={() => cancel(msg.id)}
+                      onClick={() => cancel(msg.id, msg.action_card!)}
                       disabled={confirming}
                       className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] text-sm font-medium hover:bg-[var(--bg-raised)] transition-colors disabled:opacity-50"
                     >

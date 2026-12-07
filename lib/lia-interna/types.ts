@@ -12,6 +12,7 @@ export type LiaActionCard = {
   preview: string;
   params: Record<string, unknown>;
   confirmLabel?: string;
+  confirmation_id?: string;
 };
 
 export type LiaChatResponse = {
