@@ -20,10 +20,13 @@ export async function SaleDetail({ id, error, received, notice }: { id: string; 
   const db = await getRequestClient();
   const data = await loadSaleWorkspace(db, id);
   if (!data) return <MissingSale />;
-  const operation = data.order ? await loadOrderOperation(db, data.order.id).catch(() => null) : null;
-  // Custo do alumínio gravado no fechamento (só aparece para quem tem acesso e se o pedido tem calhas).
-  const aluminumCost = data.order ? await OrderAluminumCost({ orderId: data.order.id }).catch(() => null) : null;
-  return <><SaleWorkspace data={data} error={error} received={received} notice={notice} operation={operation} aluminumCost={aluminumCost} />{await SaleCorrection({ saleId: id })}</>;
+  // Consultas independentes: não bloquear uma na outra.
+  const [operation, aluminumCost, correction] = await Promise.all([
+    data.order ? loadOrderOperation(db, data.order.id).catch(() => null) : null,
+    data.order ? OrderAluminumCost({ orderId: data.order.id }).catch(() => null) : null,
+    SaleCorrection({ saleId: id }),
+  ]);
+  return <><SaleWorkspace data={data} error={error} received={received} notice={notice} operation={operation} aluminumCost={aluminumCost} />{correction}</>;
 }
 
 export function SaleWorkspace({ data, error, received, notice, operation, aluminumCost }: { data: SaleWorkspaceData; error?: string; received?: boolean; notice?: string; operation?: OrderOperationData | null; aluminumCost?: React.ReactNode }) {
@@ -36,6 +39,8 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
   const canPay = access["financial_entries:select"] && access["financial_entries:update"] && access["payments:insert"];
   const measurementStep = checklist.find(item => /medidas?\s+conferid[ao]s?/i.test(item.title));
   const hasMeasurements = Boolean(measurementStep || measurements.length);
+  const measurementPending = hasMeasurements && measurementStep?.status !== "concluido";
+  const nextAction = order?.etapa_acao || order?.next_action;
   const payment = (entry: SaleEntry, primary = false) => <PaymentDialog entryId={entry.id} openAmount={Number(entry.open_amount)}
     interestAmount={Number(entry.interest_amount ?? 0)} discountAmount={Number(entry.discount_amount ?? 0)}
     installmentCount={Number(entry.installment_count ?? 1)} firstDueDate={entry.first_installment_due_date ?? entry.due_date}
@@ -49,15 +54,27 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
     <section id="topo-venda" className="mh-hero sale-hero scroll-mt-28">
       <div className="sale-hero-top"><div className="min-w-0"><p className="detail-kind">Venda</p><h1 className="mh-greeting">{sale.sale_number}</h1><p className="sale-hero-client">{sale.client?.name ?? "Cliente"}</p></div>{access["financial_entries:select"] && <StatusBadge value={sale.financial_status} />}</div>
       <div className="sale-hero-money">{[["Total da venda", sale.total], ["Recebido", sale.paid_amount], ["Em aberto", openAmount]].filter((_, index) => index === 0 || access["financial_entries:select"]).map(([title, amount], index) => <div className={`sale-money${index === 0 ? " is-total" : ""}`} key={String(title)}><p>{title}</p><p className="num">{money(Number(amount))}</p></div>)}</div>
+      <div className="sale-next-action mt-4 rounded-xl border bg-surface p-4">
+        <p className="text-xs font-semibold text-ink/60">Próxima ação</p>
+        <p className="mt-1 font-semibold text-ink">{nextAction || (measurementPending ? "Conferir medidas" : pendingEntries.length ? "Acompanhar recebimentos" : "Acompanhar pedido")}</p>
+        {order?.blocked_reason && <p className="mt-2 text-sm text-amber-800">{order.blocked_reason}</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {measurementPending && <a className="button" href="#conferencia-medidas"><Ruler size={16} /> Conferir medidas</a>}
+          {!measurementPending && order && <Link className="button" href={`/pedidos/${order.id}`}><ClipboardCheck size={16} /> Acompanhar pedido</Link>}
+          {canPay && pendingEntries.length === 1 && payment(pendingEntries[0], !measurementPending && !order)}
+          {canPay && pendingEntries.length > 1 && <a className="button-ghost" href="#contas-da-venda">Registrar pagamento</a>}
+        </div>
+      </div>
+      <details className="mt-3 rounded-xl border bg-surface p-3">
+        <summary className="cursor-pointer text-sm font-semibold text-ink">Mais ações e documentos</summary>
       <nav aria-label="Ações da venda" className="sale-hero-actions">
-        {canPay && pendingEntries.length === 1 && payment(pendingEntries[0], true)}
-        {canPay && pendingEntries.length > 1 && <a className="button" href="#contas-da-venda">Registrar pagamento</a>}
-        {hasMeasurements && <a className="button-ghost" href="#conferencia-medidas"><Ruler size={16} /> Conferir medidas</a>}
+        {hasMeasurements && !measurementPending && <a className="button-ghost" href="#conferencia-medidas"><Ruler size={16} /> Ver conferência</a>}
         {order && !isEsquadria((order as { sale_type?: { name?: string } | null }).sale_type?.name) && <Link className="button-ghost" href={`/ordens-servico/fabrica/${order.id}`}><Printer size={16} /> Ordem de serviço</Link>}
         {order && <Link className="button-ghost" href={`/pedidos/${order.id}`}><ClipboardCheck size={16} /> Abrir pedido</Link>}
         {order && <Link className="button-ghost" href={`/servicos/novo?pedido=${order.id}`}>Abrir serviço ou manutenção</Link>}
         {quote && <Link className="button-ghost" href={`/orcamentos/${quote.id}`}><FileText size={16} /> Abrir orçamento</Link>}
       </nav>
+      </details>
     </section>
 
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice.slice(0, 200)}</p>}
@@ -83,7 +100,7 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
       {measurementStep && order && (access["order_checklist_items:update"] ? <form className="mt-5 border-t pt-5">
         <input type="hidden" name="id" value={measurementStep.id} /><input type="hidden" name="order_id" value={order.id} /><input type="hidden" name="status" value={measurementStep.status} /><input type="hidden" name="_back" value={back} />
         <ConfirmButton formAction={toggleChecklistItem} className={measurementStep.status === "concluido" ? "button-ghost" : "button"}
-          message={measurementStep.status === "concluido" ? "Reabrir a conferência de medidas deste pedido?" : "Você conferiu as medidas da obra com o orçamento? Confirmar esta etapa do pedido? As etapas anteriores ainda abertas também serão concluídas."}>
+          message={measurementStep.status === "concluido" ? "Reabrir a conferência de medidas deste pedido?" : "Você conferiu as medidas da obra com o orçamento? Confirmar esta etapa do pedido?"}>
           <CheckCircle2 size={16} />{measurementStep.status === "concluido" ? "Reabrir conferência" : "Confirmar medidas conferidas"}
         </ConfirmButton>
       </form> : <p className="mt-5 text-sm text-ink/55">Seu acesso permite consultar esta etapa, mas não alterá-la.</p>)}
