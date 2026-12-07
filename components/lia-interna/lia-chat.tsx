@@ -13,7 +13,7 @@ type Msg = {
   pending?: boolean;
   error?: boolean;
   action_card?: LiaActionCard;
-  card_state?: "pending" | "confirmed" | "cancelled";
+  card_state?: "pending" | "confirmed" | "cancelled" | "unconfirmed";
 };
 
 const QUICK_SUGGESTIONS = [
@@ -126,7 +126,7 @@ export function LiaChat({ onClose }: { onClose: () => void }) {
       });
       const data = await res.json() as { ok?: boolean; message?: string; error?: string };
       if (res.ok && data.ok) setMsgs(prev=>prev.map(m=>m.id===msgId?{...m,card_state:"confirmed"}:m));
-      else setMsgs(prev=>prev.map(m=>m.id===msgId?{...m,card_state:"cancelled"}:m));
+      else setMsgs(prev=>prev.map(m=>m.id===msgId?{...m,card_state:"unconfirmed"}:m));
       setMsgs(prev => [...prev, {
         id: Date.now().toString(),
         role: "assistant",
@@ -134,7 +134,7 @@ export function LiaChat({ onClose }: { onClose: () => void }) {
         error: !res.ok || !data.ok,
       }]);
     } catch {
-      setMsgs(prev => prev.map(m=>m.id===msgId?{...m,card_state:"cancelled"}:m));
+      setMsgs(prev => prev.map(m=>m.id===msgId?{...m,card_state:"unconfirmed"}:m));
       setMsgs(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: "Resultado não confirmado. Confira o registro no módulo de origem antes de repetir.", error: true }]);
     } finally {
       setConfirming(false);
@@ -256,7 +256,7 @@ export function LiaChat({ onClose }: { onClose: () => void }) {
 
               {msg.action_card && msg.card_state !== "pending" && (
                 <p className="text-xs text-[var(--text-muted)] px-1">
-                  {msg.card_state === "cancelled" ? "✕ Cancelado" : "✓ Confirmado"}
+                  {msg.card_state === "cancelled" ? "✕ Cancelado" : msg.card_state === "unconfirmed" ? "Resultado não confirmado" : "✓ Confirmado"}
                 </p>
               )}
             </div>
