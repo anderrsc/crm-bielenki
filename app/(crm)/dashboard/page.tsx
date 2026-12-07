@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { PriorityQueue } from "@/components/priority-queue";
 import { MyWork } from "@/components/my-work";
+import { DashboardWorkHome } from "@/components/dashboard-work-home";
+import { defaultDashboardTab } from "@/lib/dashboard-work";
+import { moduleResources } from "@/lib/module-access";
 import { DashboardOverview } from "@/components/dashboard-overview";
 import { QuickClientDialog } from "@/components/quick-client-dialog";
 import { MobileHome } from "@/components/mobile-home";
@@ -61,11 +64,18 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
   const sp   = searchParams ? await searchParams : {};
   const financialDb = await getRequestClient();
   // Consultas em paralelo (o banco fica longe do servidor: cada uma em fila soma uma ida e volta).
-  const wanted = sp.aba ?? "geral";
+  const roleResult = process.env.NEXT_PUBLIC_SUPABASE_URL ? await financialDb.rpc("current_user_roles") : {data:null};
+  const roles = Array.isArray(roleResult.data)?roleResult.data as string[]:[];
+  const wanted = defaultDashboardTab(roles,sp.aba);
   const loadProfile = async () => {
     const u = await getAuthUser(financialDb);
     return u ? ((await financialDb.from("profiles").select("full_name").eq("id", u.id).maybeSingle()).data?.full_name as string | undefined) : undefined;
   };
+  if(wanted==="trabalho" && process.env.NEXT_PUBLIC_SUPABASE_URL){
+    const [access,name]=await Promise.all([financialDb.rpc("viewable_resources",{p_resources:moduleResources}),loadProfile()]);
+    const allowed = !access.error&&Array.isArray(access.data)?access.data as string[]:[];
+    return <DashboardWorkHome name={name??"equipe"} roles={roles} allowed={allowed}/>;
+  }
   const [accessRes, firstData, sources, firstName] = await Promise.all([
     financialDb.rpc("has_table_access", {resource:"financial_entries",action:"select"}),
     loadDashboard(wanted),
@@ -117,6 +127,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
 
   const ABAS = [
     { key:"geral",      label:"Visão geral" },
+    { key:"trabalho",   label:"Meu trabalho" },
     { key:"comercial",  label:"Comercial" },
     { key:"producao",   label:"Produção" },
     { key:"financeiro", label:"Financeiro" },
