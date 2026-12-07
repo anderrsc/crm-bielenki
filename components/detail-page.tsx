@@ -64,7 +64,7 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
         <ChecklistToggle done={item.status === "concluido"} title={String(item.title)} />
         <div className="min-w-0 flex-1"><p className="font-semibold">{String(item.title)}</p>
           <p className="text-xs text-ink/60">{item.status === "concluido" ? `Concluído por: ${(item.executor as { full_name?: string })?.full_name ?? "Não registrado"}` : `Responsável: ${(item.responsible as { full_name?: string })?.full_name ?? "A definir"}`}</p>
-          {item.status === "concluido" && item.responsible && <p className="text-xs text-ink/50">Responsável: {(item.responsible as { full_name?: string }).full_name}</p>}
+          {item.status === "concluido" && Boolean(item.responsible) && <p className="text-xs text-ink/50">Responsável: {(item.responsible as { full_name?: string }).full_name}</p>}
         </div>
         <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-ink/55"><span>{item.status === "concluido" ? "Conclusão" : "Previsto"}</span><span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{(item.status === "concluido" ? item.completed_at : item.due_date) ? shortDate((item.status === "concluido" ? item.completed_at : item.due_date) as string) : "—"}</span></span>
       </form>) : <p className="p-8 text-center text-sm text-ink/45">Checklist ainda não gerado.</p>}</div>
