@@ -7,9 +7,12 @@ import OsPage from '@/app/(crm)/ordens-servico/page';
 
 type Row = Record<string, any>;
 const tables: Record<string, Row[]> = {};
+const calls:string[]=[];
+const failures=new Set<string>();
 
 // Banco falso que aplica de verdade os filtros usados, para comparar painel e telas com os mesmos dados.
 function query(table: string) {
+  calls.push(table);
   const filters: Array<(r: Row) => boolean> = [];
   let head = false, single = false;
   const get = (r: Row, path: string) => path.split('.').reduce<any>((v, k) => v?.[k], r);
@@ -31,13 +34,16 @@ function query(table: string) {
       filters.push(r => columns.some(c => !isNull(r, c)));
       return q;
     },
+    filter: (c:string, op:string,v:string) => { if(op!=='imatch')throw new Error('Filtro inesperado'); const re=new RegExp(v,'i');filters.push(r=>re.test(String(get(r,c)??'')));return q; },
+    in: (c:string, values:unknown[]) => {filters.push(r=>values.includes(get(r,c)));return q;},
     single: () => { single = true; return q; },
     then: (ok: (r: unknown) => unknown) => {
+      if(failures.has(table))return Promise.resolve({data:null,count:null,error:{message:"timeout"}}).then(ok);
       const found = (tables[table] ?? []).filter(r => filters.every(f => f(r)));
       return Promise.resolve({ data: head ? null : single ? found[0] ?? null : found, count: found.length, error: null }).then(ok);
     },
   };
-  for (const name of ['order', 'limit', 'in', 'gte', 'lte', 'ilike']) q[name] = () => q;
+  for (const name of ['order', 'limit', 'gte', 'lte', 'ilike']) q[name] = () => q;
   return q;
 }
 const db = { from: query, rpc: async () => ({ data: true, error: null }) };
@@ -49,7 +55,7 @@ vi.mock('@/app/(crm)/undo-actions', () => ({ productionStepBack: vi.fn() }));
 vi.mock('@/components/production-step-photos', () => ({ ProductionStepPhotos: () => null }));
 vi.mock('@/lib/production-photos', () => ({ loadProductionStepPhotos: async () => [] }));
 
-beforeEach(() => { vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://banco.test'); for (const k of Object.keys(tables)) delete tables[k]; });
+beforeEach(() => { calls.length=0;failures.clear();vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://banco.test'); for (const k of Object.keys(tables)) delete tables[k]; });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 const order = (id: string, extra: Row = {}): Row => ({
@@ -120,4 +126,26 @@ test('ordem encerrada com o pedido aparece como encerrada, sem avançar nem volt
   expect(screen.queryByRole('button', { name: /Concluir etapa/ })).toBeNull();
   expect(screen.queryByText(/Voltar para a etapa/)).toBeNull();
   expect(screen.queryByText('Em andamento')).toBeNull();
+});
+
+test('busca de cliente única filtra pedidos e serviços na mesma lista',async()=>{
+  tables.clients=[{id:"c1",name:"Maria"},{id:"c2",name:"João"}];
+  tables.orders=[order("MARIA",{client_id:"c1",os_queued_at:at}),order("JOAO",{client_id:"c2",os_queued_at:at})];
+  tables.service_orders=[{id:"s1",client_id:"c1",service_number:"SER-MARIA",kind:"reparo",opened_at:"2026-11-27",status:"aberto"},{id:"s2",client_id:"c2",service_number:"SER-JOAO",kind:"reparo",opened_at:"2026-11-27",status:"aberto"}];
+  render(await OsPage({searchParams:Promise.resolve({q:"Maria"})}));
+  expect(calls.filter(t=>t==="clients")).toHaveLength(1);
+  expect(screen.getAllByRole("checkbox").map(c=>c.getAttribute("aria-label")).sort()).toEqual(["Selecionar MARIA","Selecionar SER-MARIA"]);
+});
+test('falha na pesquisa não mostra registros sem filtro nem estado de lista vazia',async()=>{
+  failures.add("clients");
+  tables.orders=[order("MARIA",{client_id:"c1",os_queued_at:at})];
+  render(await OsPage({searchParams:Promise.resolve({q:"Maria"})}));
+  expect(screen.getByRole("alert").textContent).toContain("Não foi possível pesquisar os clientes");
+  expect(screen.queryByRole("checkbox")).toBeNull();
+});
+test('falha nos prazos não oculta os pedidos e informa a indisponibilidade',async()=>{
+  tables.orders=[order("NOVO",{os_queued_at:at})];failures.add("quotes");
+  render(await OsPage({searchParams:Promise.resolve({})}));
+  expect(screen.getByText(/Não foi possível consultar os prazos/)).toBeTruthy();
+  expect(screen.getByRole("checkbox",{name:"Selecionar NOVO"})).toBeTruthy();
 });
