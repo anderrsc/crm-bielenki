@@ -26,6 +26,14 @@ function formatInternational(d: string): string {
   return cc ? `+${cc} ${d.slice(cc.length)}` : `+${d}`;
 }
 
+/** O mesmo celular brasileiro com o 9 a mais/a menos depois do DDD (55DD9XXXXXXXX <-> 55DDXXXXXXXX). */
+export function brMobileAlternative(d: string): string | null {
+  const with9 = /^55(\d{2})9(\d{8})$/.exec(d);
+  if (with9) return `55${with9[1]}${with9[2]}`;
+  const without9 = /^55(\d{2})([6-9]\d{7})$/.exec(d);
+  return without9 ? `55${without9[1]}9${without9[2]}` : null;
+}
+
 export function phoneKey(value: string | null | undefined): string {
   if (isInternationalPhone(value)) return `+${digitsOnly(value)}`;
   let d = digitsOnly(value);
