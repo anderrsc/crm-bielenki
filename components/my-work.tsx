@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ClipboardCheck, ListTodo, Ruler, Wrench } from "lucide-react";
 import { getAuthUser, getRequestClient } from "@/lib/supabase/server";
-import { shortDate } from "@/lib/utils";
+import { shortDate, todayISO, APP_TIME_ZONE } from "@/lib/utils";
 
 type WorkItem = { key: string; title: string; category: string; href: string; due: string | null; icon: typeof ListTodo };
 
@@ -29,7 +29,8 @@ export async function MyWork() {
     ...(installations.data ?? []).map(t=>({key:"install:"+t.id,title:"Acompanhar instalação",category:"Instalação",href:`/instalacoes/${t.id}`,due:t.scheduled_at,icon:Wrench})),
   ];
   entries.sort((a,b)=>(a.due??"9999").localeCompare(b.due??"9999")||a.key.localeCompare(b.key));
-  const today = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date());
+  const today = todayISO();
+  const localDate = (due: string) => due.includes("T") ? new Intl.DateTimeFormat("en-CA",{timeZone:APP_TIME_ZONE,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(due)) : due.slice(0,10);
   return <section aria-label="Meu trabalho" className="card mb-5 p-4 sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div><h2 className="font-semibold">Meu trabalho</h2><p className="mt-1 text-xs text-ink/60">Atribuições vinculadas à sua conta</p></div>
@@ -38,7 +39,7 @@ export async function MyWork() {
     {failed && <p role="status" className="mt-3 text-xs text-ink/60">Algumas fontes de tarefas não estão disponíveis. Consulte os módulos de origem.</p>}
     {!entries.length && !failed && <p className="mt-3 text-sm text-ink/60">Nenhuma atribuição aberta encontrada.</p>}
     <ul className="mt-2 divide-y">{entries.slice(0,6).map(item=>{
-      const overdue=!!item.due&&item.due.slice(0,10)<today;
+      const overdue=!!item.due&&localDate(item.due)<today;
       return <li key={item.key}><Link href={item.href} className="flex min-h-14 items-center gap-3 py-3">
         <item.icon className="h-5 w-5 shrink-0 text-ink/60"/>
         <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{item.title}</span><span className="text-xs text-ink/60">{item.category}</span></span>
