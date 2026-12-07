@@ -218,7 +218,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     return <AutomationsHub tab={tab} saved={(search as { salvo?: string }).salvo === "1"} error={search.erro}/>;
   }
   if (path[0] === "auditoria") { const h = search as HistoryFilters; return <AuditLogPage tabela={h.tabela} usuario={h.usuario} acao={h.acao} de={h.de} ate={h.ate} busca={h.busca} pagina={h.pagina} />; }
-  if (path[0] === "pendencias") return <PendingCenter category={(search as { categoria?: string }).categoria} />;
+  if (path[0] === "pendencias") return <PendingCenter category={(search as { categoria?: string }).categoria} urgentOnly={(search as { urgentes?: string }).urgentes === "1"} />;
   if (path[0] === "agenda") {
     try { const [events, services] = await Promise.all([getAgendaEvents(), getPendingServices()]); return <div className="agenda-stack"><div className="agenda-after mb-4"><OperationalIndicators /></div><div className="agenda-after"><OperationalPending /></div><WorksStrip /><AgendaPage initialEvents={events} initialPending={services} /></div>; }
     catch { return <AgendaPage initialEvents={[]} initialError="Não foi possível carregar a agenda. Verifique a conexão e as migrações." />; }
