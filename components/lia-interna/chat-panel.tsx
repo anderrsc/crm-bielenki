@@ -9,6 +9,7 @@ type Msg = {
   content: string;
   action_card?: LiaActionCard;
   confirmed?: boolean;
+  unconfirmed?: boolean;
 };
 
 function newId() { return Math.random().toString(36).slice(2); }
@@ -144,23 +145,24 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
     const { card, msgId } = pendingCard;
     setPendingCard(null);
 
-    // Mark card as confirmed in messages
-    setMessages((prev) => prev.map((m) => m.id === msgId ? { ...m, confirmed: true } : m));
+    // O estado só é confirmado após a resposta de sucesso do servidor.
+    setMessages((prev) => prev.map((m) => m.id === msgId ? { ...m, unconfirmed: true } : m));
 
     try {
       const res = await fetch("/api/lia-interna/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId, params: card.params }),
+        body: JSON.stringify({ session_id: sessionId, confirmation_id: card.confirmation_id }),
       });
       const data = await res.json() as { ok?: boolean; message?: string; error?: string };
-      if (data.ok) {
+      if (res.ok && data.ok) {
+        setMessages(prev=>prev.map(m=>m.id===msgId?{...m,confirmed:true,unconfirmed:false}:m));
         setMessages((prev) => [...prev, { id: newId(), role: "confirm", content: `✓ ${data.message}` }]);
       } else {
         setMessages((prev) => [...prev, { id: newId(), role: "assistant", content: `Erro: ${data.error}` }]);
       }
     } catch {
-      setMessages((prev) => [...prev, { id: newId(), role: "assistant", content: "Erro ao confirmar. Tente novamente." }]);
+      setMessages((prev) => [...prev, { id: newId(), role: "assistant", content: "Resultado não confirmado. Confira o módulo de origem antes de repetir." }]);
     } finally {
       setLoading(false);
     }
@@ -209,7 +211,7 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
               <div className="max-w-[80%] rounded-2xl rounded-tl-sm bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-300 px-3 py-2 text-sm font-medium">
                 {msg.content}
               </div>
-            ) : msg.role === "action" && msg.action_card && !msg.confirmed && !pendingCard?.msgId ? (
+            ) : msg.role === "action" && msg.action_card && msg.confirmed === undefined && !msg.unconfirmed && pendingCard?.msgId === msg.id ? (
               <div className="max-w-[90%] space-y-2">
                 {msg.content !== "Confirme a ação:" && (
                   <div className="rounded-2xl rounded-tl-sm bg-muted px-3 py-2 text-sm text-foreground">
@@ -226,7 +228,7 @@ export function LiaChatPanel({ onClose }: { onClose: () => void }) {
                   </div>
                 )}
                 <div className="text-xs text-muted-foreground px-1">
-                  {msg.confirmed === false ? "✕ Cancelado" : msg.confirmed ? "✓ Confirmado" : "Aguardando..."}
+                  {msg.unconfirmed ? "Resultado não confirmado" : msg.confirmed === false ? "✕ Cancelado" : msg.confirmed ? "✓ Confirmado" : "Aguardando..."}
                 </div>
               </div>
             ) : (
