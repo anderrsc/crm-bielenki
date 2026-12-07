@@ -6,7 +6,7 @@ create table if not exists public.lia_action_confirmations (
   user_id uuid not null,
   session_id uuid not null,
   params jsonb not null default '{}'::jsonb,
-  state text not null default 'pending' check(state in ('pending','executing','succeeded','failed','unknown')),
+  state text not null default 'pending' check(state in ('pending','executing','succeeded','failed','unknown','cancelled')),
   expires_at timestamptz not null,
   created_at timestamptz not null default now(),
   claimed_at timestamptz,
