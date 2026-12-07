@@ -7,13 +7,16 @@ begin;
 alter table public.quotes add column if not exists client_site_id uuid references public.client_sites(id) on delete set null;
 alter table public.orders add column if not exists client_site_id uuid references public.client_sites(id) on delete set null;
 
--- Endereço da obra em uma linha (mesma forma usada pelas OS).
+-- Endereço da obra em uma linha (mesma forma usada pelas OS). Roda com a permissão de quem chama: as visões do
+-- sistema (security_invoker) enxergam só as obras da própria empresa; as OS (security definer) enxergam todas.
 create or replace function crm_private.site_line(p_site uuid) returns text
-language sql stable security definer set search_path = public as $$
+language sql stable security invoker set search_path = public as $$
   select nullif(concat_ws(', ', nullif(address,''), nullif(neighborhood,''), nullif(concat_ws('/', nullif(city,''), nullif(state,'')),'')), '')
   from public.client_sites where id = p_site
 $$;
-revoke all on function crm_private.site_line(uuid) from public, anon, authenticated;
+revoke all on function crm_private.site_line(uuid) from public, anon;
+grant usage on schema crm_private to authenticated;
+grant execute on function crm_private.site_line(uuid) to authenticated, service_role;
 
 -- Pedido novo herda a obra do orçamento da venda.
 create or replace function crm_private.order_inherit_site() returns trigger

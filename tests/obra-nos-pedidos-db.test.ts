@@ -67,3 +67,8 @@ test('apagar a obra não apaga quem a usava', async () => {
   expect((await row('select client_site_id s from orders where id=$1', [x.order])).s).toBeNull();
   expect((await row('select count(*)::int n from quotes where id=$1', [x.quote])).n).toBe(1);
 });
+
+test('as visões do sistema (quem consulta é o usuário logado) podem usar a função da obra', async () => {
+  expect((await row("select has_function_privilege('authenticated','crm_private.site_line(uuid)','execute') ok")).ok).toBe(true);
+  expect((await row("select has_function_privilege('anon','crm_private.site_line(uuid)','execute') ok")).ok).toBe(false);
+});
