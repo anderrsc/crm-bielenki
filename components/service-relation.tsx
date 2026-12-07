@@ -33,6 +33,13 @@ export function ServiceRelation({ clients, orders, orderId, clientId }: {
   const shown = term ? base.filter(o => fold(`${o.order_number} ${o.client_name ?? ""}`).includes(term)) : base;
   const visible = order && !shown.some(o => o.id === order) ? [...(base.find(o => o.id === order) ? [base.find(o => o.id === order)!] : []), ...shown] : shown;
 
+  const status = client
+    ? own === null ? "Buscando pedidos…"
+      : !own.length ? "Este cliente não tem pedidos."
+      : term && !shown.length ? `Nenhum pedido deste cliente combina com "${query.trim()}" (ele tem ${own.length}). Limpe a busca para ver todos.`
+      : `${shown.length} pedido(s) deste cliente.`
+    : term && !shown.length ? `Nenhum pedido encontrado para "${query.trim()}".` : "Escolha o cliente para ver só os pedidos dele.";
+
   return <>
     <div><span className="label">Pedido anterior (se houver)</span>
       <div className="space-y-2">
@@ -41,7 +48,7 @@ export function ServiceRelation({ clients, orders, orderId, clientId }: {
           <option value="">Nenhum</option>
           {visible.map(o => <option key={o.id} value={o.id}>{o.order_number}{!client && o.client_name ? ` · ${o.client_name}` : ""}</option>)}
         </select>
-        <p role="status" className="text-xs text-ink/55">{error ?? (client ? (own === null ? "Buscando pedidos…" : own.length ? `${visible.length} pedido(s) deste cliente.` : "Este cliente não tem pedidos.") : "Escolha o cliente para ver só os pedidos dele.")}</p>
+        <p role="status" className="text-xs text-ink/55">{error ?? status}</p>
       </div></div>
     <div><span className="label">Cliente</span>
       <ClientSelect items={clients} name="client_id" required={false} value={client} onChange={setClient} /></div>
