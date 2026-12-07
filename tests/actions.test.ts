@@ -16,11 +16,12 @@ beforeEach(()=>{
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL','https://test.supabase.co');
   state.result={data:{id:'00000000-0000-4000-8000-000000000010',company_id:'company'},error:null};
   state.rpc.mockResolvedValue({data:'00000000-0000-4000-8000-000000000020',error:null});
-  state.from.mockImplementation(()=>{
-    const q:any={then:(resolve:any)=>Promise.resolve(state.result).then(resolve),single:async()=>state.result,maybeSingle:async()=>state.result};
-    for(const method of ['select','eq','neq','order','limit'])q[method]=()=>q;
+  state.from.mockImplementation((table:string)=>{
+    let updated=false;
+    const q:any={then:(resolve:any)=>Promise.resolve(updated && table==="order_checklist_items" && state.result.data ? {...state.result,data:[state.result.data]} : state.result).then(resolve),single:async()=>state.result,maybeSingle:async()=>state.result};
+    for(const method of ['select','eq','neq','order','limit','is'])q[method]=()=>q;
     q.or=(filter:string)=>{state.or(filter);return q};
-    q.insert=(values:any)=>{state.insert(values);return q};q.upsert=(values:any)=>{state.insert(values);return q};q.update=(values:any)=>{state.update(values);return q};return q;
+    q.insert=(values:any)=>{state.insert(values);return q};q.upsert=(values:any)=>{state.insert(values);return q};q.update=(values:any)=>{updated=true;state.update(values);return q};return q;
   });
 });
 afterEach(()=>{vi.clearAllMocks();vi.unstubAllEnvs();});
@@ -70,21 +71,40 @@ test('retorno inválido de venda é rejeitado', async () => {
   await expect(registerPayment(form({ entry_id:'00000000-0000-4000-8000-000000000010', amount:'10', _back:'/vendas/https://evil.example' }))).rejects.toThrow('REDIRECT:/financeiro?recebido=1');
 });
 test('conferência salva no checklist e volta à seção da venda', async () => {
+  state.result={data:{id:'00000000-0000-4000-8000-000000000010',title:'Medidas conferidas',status:'pendente',responsible_id:null},error:null};
   await expect(toggleChecklistItem(form({ id:'00000000-0000-4000-8000-000000000010', order_id:'00000000-0000-4000-8000-000000000020', status:'pendente', _back:saleReturn }))).rejects.toThrow(`REDIRECT:${saleReturn}#conferencia-medidas`);
   expect(state.update).toHaveBeenCalledWith(expect.objectContaining({status:'concluido'}));
 });
 
 const step = { id:'00000000-0000-4000-8000-000000000010', order_id:'00000000-0000-4000-8000-000000000020' };
-test('concluir uma etapa dá baixa nas anteriores', async () => {
-  state.result={data:{sort_order:10},error:null};
+const actor = '00000000-0000-4000-8000-000000000001';
+const assigned = '00000000-0000-4000-8000-000000000099';
+test('concluir somente a etapa escolhida vincula o executor e atribui responsável ausente', async () => {
+  state.result={data:{id:step.id,title:'Medidas conferidas',status:'pendente',responsible_id:null},error:null};
   await toggleChecklistItem(form({ ...step, status:'pendente' }));
-  expect(state.or).toHaveBeenCalledWith(`id.eq.${step.id},sort_order.lt.10`);
-  expect(state.update).toHaveBeenCalledWith(expect.objectContaining({status:'concluido'}));
+  expect(state.or).not.toHaveBeenCalled();
+  expect(state.update).toHaveBeenCalledWith(expect.objectContaining({status:'concluido',completed_by:actor,responsible_id:actor}));
+});
+test('preserva responsável designado e registra o executor real', async () => {
+  state.result={data:{id:step.id,title:'Chapa separada',status:'pendente',responsible_id:assigned},error:null};
+  await toggleChecklistItem(form({ ...step, status:'pendente' }));
+  expect(state.update).toHaveBeenCalledWith(expect.objectContaining({completed_by:actor,responsible_id:assigned}));
 });
 test('reabrir uma etapa não mexe nas outras', async () => {
+  state.result={data:{id:step.id,title:'Medidas conferidas',status:'concluido',responsible_id:assigned},error:null};
   await toggleChecklistItem(form({ ...step, status:'concluido' }));
   expect(state.or).not.toHaveBeenCalled();
-  expect(state.update).toHaveBeenCalledWith({status:'pendente',completed_at:null});
+  expect(state.update).toHaveBeenCalledWith({status:'pendente',completed_at:null,completed_by:null});
+});
+test.each(['Entrada recebida','Cobrança final','Pagamento recebido'])('etapa financeira %s exige módulo de origem', async title => {
+  state.result={data:{id:step.id,title,status:'pendente',responsible_id:null},error:null};
+  await expect(toggleChecklistItem(form({ ...step, status:'pendente' }))).rejects.toThrow('Financeiro');
+  expect(state.update).not.toHaveBeenCalled();
+});
+test('rejeita ação baseada em status desatualizado', async () => {
+  state.result={data:{id:step.id,title:'Medidas conferidas',status:'concluido',responsible_id:assigned},error:null};
+  await expect(toggleChecklistItem(form({ ...step, status:'pendente' }))).rejects.toThrow('Etapa+já+alterada');
+  expect(state.update).not.toHaveBeenCalled();
 });
 test('etapa não encontrada não grava nada', async () => {
   state.result={data:null,error:{message:'x'}};
