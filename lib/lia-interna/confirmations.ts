@@ -32,3 +32,10 @@ export async function finishConfirmation(db:SupabaseClient,scope:Scope,id:string
     .eq("id",id).eq("company_id",scope.companyId).eq("user_id",scope.userId).eq("session_id",scope.sessionId).eq("state","executing");
   if(error)console.error("[lia-confirmation] não foi possível registrar resultado",error.code);
 }
+
+export async function cancelConfirmation(db:SupabaseClient,scope:Scope,id:string) {
+  if(!validConfirmationId(id))return false;
+  const {data,error}=await db.from("lia_action_confirmations").update({state:"cancelled",params:{},finished_at:new Date().toISOString()})
+    .eq("id",id).eq("company_id",scope.companyId).eq("user_id",scope.userId).eq("session_id",scope.sessionId).eq("state","pending").select("id").maybeSingle();
+  return !error&&!!data;
+}
