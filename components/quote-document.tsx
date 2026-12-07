@@ -64,6 +64,7 @@ type QuoteData = {
   installation_duration_minutes?: number|null;
   notes: string | null;
   client_notes: string | null;
+  client_site_id?: string | null;
   seller_id: string | null;
   seller_name: string | null;
   payment_methods: string[] | null;
@@ -259,6 +260,10 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
   ]);
   const logoSrc=logoBuffer ? 'data:image/svg+xml;base64,'+logoBuffer.toString('base64') : '/brand/original/marquinhos-logo.svg';
   const client = quote.client;
+  // Obra do orcamento (consulta separada: a proposta nao pode quebrar se a coluna ainda nao existir no banco).
+  const siteId = typeof quote.client_site_id === "string" ? quote.client_site_id : null;
+  const site = siteId ? ((await db.from("client_sites").select("name,address,neighborhood,city,state").eq("id", siteId).maybeSingle()).data as { name: string; address: string | null; neighborhood: string | null; city: string | null; state: string | null } | null) : null;
+  const place = site ?? client;
   // Internal files are not queried or serialized in the customer print route.
   let attachments:InternalAttachment[]=[];
   let canManageAttachments=false;
@@ -469,13 +474,14 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
               <span className="quote-client-val">{String(client.name||"—")}</span>
               <span className="quote-client-lbl">TELEFONE:</span>
               <span className="quote-client-val">{client.whatsapp || client.phone ? formatBrPhone(String(client.whatsapp || client.phone)) : "—"}</span>
+              {site && <><span className="quote-client-lbl">OBRA:</span><span className="quote-client-val" style={{ gridColumn: "2 / -1" }}>{site.name}</span></>}
               <span className="quote-client-lbl">ENDEREÇO:</span>
-              <span className="quote-client-val">{String(client.address || "—")}</span>
+              <span className="quote-client-val">{String(place.address || "—")}</span>
               <span className="quote-client-lbl">BAIRRO:</span>
-              <span className="quote-client-val">{String(client.neighborhood || "—")}</span>
+              <span className="quote-client-val">{String(place.neighborhood || "—")}</span>
               <span className="quote-client-lbl">CIDADE/UF:</span>
               <span className="quote-client-val">
-                {[brCity(client.city as string | null), client.state || (brCity(client.city as string | null) === "Jaraguá do Sul" ? "SC" : "")].filter(Boolean).join(" - ") || "—"}
+                {[brCity(place.city as string | null), place.state || (brCity(place.city as string | null) === "Jaraguá do Sul" ? "SC" : "")].filter(Boolean).join(" - ") || "—"}
               </span>
             </div>
             {quote.client_notes && (

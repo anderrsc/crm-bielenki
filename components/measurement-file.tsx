@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Camera, Printer, Trash2 } from "lucide-react";
 import { addMeasurementPhotos, changeMeasurementStep, removeMeasurementPhoto, saveMeasurement } from "@/app/(crm)/measurement-actions";
 import { SubmitButton } from "@/components/submit-button";
+import { SitePicker, type PickerSite } from "@/components/site-picker";
 import { isLate, measureDate, measureTime, measureWhen, SERVICE_TYPES, stageLabel, type MeasureRow } from "@/lib/measurements";
 import { getRequestClient } from "@/lib/supabase/server";
 import { shortDate } from "@/lib/utils";
@@ -20,6 +21,7 @@ export async function MeasurementFile({ id, error, ok }: { id: string; error?: s
   ]);
   if (!board.data) notFound();
   const row = board.data as unknown as MeasureRow;
+  const sites = row.client_id ? ((await db.from("client_sites").select("id,client_id,name,address,neighborhood,city,location_url").eq("client_id", row.client_id).order("name")).data ?? []) as PickerSite[] : [];
   const openCheck = !!row.check_id && ["pendente", "agendada"].includes(String(row.check_status));
   const hidden = <input type="hidden" name="measurement_id" value={row.id} />;
   const shots = (photos.data ?? []) as { id: string; original_name: string }[];
@@ -71,6 +73,7 @@ export async function MeasurementFile({ id, error, ok }: { id: string; error?: s
       <label className="block"><span className="label">Calhas ou esquadrias</span><select className="field" name="service_kind" defaultValue={row.service_kind ?? ""}><option value="">A definir</option><option value="calhas">Calhas</option><option value="esquadrias">Esquadrias</option></select></label>
       <label className="block"><span className="label">Tipo de serviço</span><input className="field" name="service_type" list="tipos-servico" maxLength={120} defaultValue={row.service_type ?? ""} placeholder="Escolha ou digite" /><datalist id="tipos-servico">{SERVICE_TYPES.map((t) => <option key={t} value={t} />)}</datalist></label>
       <label className="block"><span className="label">Telefone</span><input className="field" name="phone" maxLength={40} defaultValue={row.phone ?? ""} /></label>
+      <SitePicker sites={sites} clientId={row.client_id ?? undefined} />
       <label className="block"><span className="label">Bairro</span><input className="field" name="neighborhood" maxLength={120} defaultValue={row.neighborhood ?? ""} /></label>
       <label className="block"><span className="label">Endereço</span><input className="field" name="address" maxLength={500} defaultValue={row.address ?? ""} /></label>
       <label className="block sm:col-span-2"><span className="label">Observações (o que o medidor precisa saber)</span><textarea className="field min-h-24" name="notes" maxLength={4000} defaultValue={row.notes ?? ""} /></label>
