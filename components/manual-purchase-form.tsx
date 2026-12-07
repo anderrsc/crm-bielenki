@@ -47,6 +47,17 @@ export function ManualPurchaseForm({ suppliers, orders = [], error }: { supplier
   const payNow = mode === "nao" ? 0 : mode === "total" ? round(total - creditUsed) : paid;
   const balance = round(total - creditUsed - payNow); // >0 devendo, <0 credito
   const invalidItem = items.some((x) => (x.category === "Outro" && !x.description.trim()) || x.quantity <= 0 || x.unit_price < 0 || !Number.isFinite(x.quantity * x.unit_price));
+  // Diz por que o botão está apagado, em vez de deixar o usuário adivinhar.
+  const badOther = items.findIndex((x) => x.category === "Outro" && !x.description.trim());
+  const badQty = items.findIndex((x) => !(x.quantity > 0));
+  const badPrice = items.findIndex((x) => !(x.unit_price >= 0) || !Number.isFinite(x.quantity * x.unit_price));
+  const blocker = !supplierId ? "Escolha o fornecedor."
+    : destino === "pedido" && !orderId ? "Escolha o pedido para onde vai a compra."
+    : payNow < 0 ? "O valor pago não pode ser negativo."
+    : badOther >= 0 ? `Item ${badOther + 1}: digite o que está comprando (tipo "Outro").`
+    : badQty >= 0 ? `Item ${badQty + 1}: a quantidade precisa ser maior que zero.`
+    : badPrice >= 0 ? `Item ${badPrice + 1}: confira o valor unitário.`
+    : total <= 0 ? "O total da compra precisa ser maior que zero (preencha os valores unitários)." : "";
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   // Arquivo da nota/orçamento lido pela IA: fica anexado na compra ao salvar.
   const [attachment, setAttachment] = useState<{ path: string; name: string; type: string } | null>(null);
@@ -95,7 +106,7 @@ export function ManualPurchaseForm({ suppliers, orders = [], error }: { supplier
             <div><label className="label" htmlFor={`cod-${index}`}>Código</label><input id={`cod-${index}`} aria-label="Código do produto" className="field" value={item.code ?? ""} onChange={(e) => update(index, { code: e.target.value })} placeholder="Ex.: PSU001-PT" /></div>
             <div className="fx-wide"><label className="label" htmlFor={`desc-${index}`}>Descrição do material</label><input id={`desc-${index}`} aria-label="Descrição do material" className="field" value={item.description} onChange={(e) => update(index, { description: e.target.value })} required={item.category === "Outro"} placeholder={item.category === "Outro" ? "Digite o que está comprando" : `${item.category} (opcional: detalhe)`} /></div>
             <div><label className="label" htmlFor={`qtd-${index}`}>Quantidade</label><input id={`qtd-${index}`} aria-label="Quantidade" className="field" type="number" min="0.001" step="0.001" value={item.quantity} onChange={(e) => update(index, { quantity: Number(e.target.value) })} required /></div>
-            <div><label className="label" htmlFor={`val-${index}`}>Valor unitário</label><input id={`val-${index}`} aria-label="Valor unitário" className="field" type="number" min="0" step="0.01" value={item.unit_price} onChange={(e) => update(index, { unit_price: Number(e.target.value) })} required /></div>
+            <div><label className="label" htmlFor={`val-${index}`}>Valor unitário</label><input id={`val-${index}`} aria-label="Valor unitário" className="field" type="number" min="0" step="any" value={item.unit_price} onChange={(e) => update(index, { unit_price: Number(e.target.value) })} required /></div>
           </div>
           {items.length > 1 && <p className="fx-item-total"><span>Total do item</span><b>{money(item.quantity * item.unit_price)}</b></p>}
         </div>)}
@@ -126,6 +137,7 @@ export function ManualPurchaseForm({ suppliers, orders = [], error }: { supplier
           {balance > 0 ? `Fica devendo ${money(balance)} ao fornecedor` : balance < 0 ? `Fica ${money(-balance)} de crédito com o fornecedor` : "Compra quitada"}
         </Note>}
         {balance > 0 && <div><label className="label" htmlFor="compra-venc">Vencimento do que ficou devendo</label><input id="compra-venc" className="field" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></div>}
+        {blocker && <Note tone="warn" role="status">{blocker}</Note>}
         <button disabled={!supplierId || total <= 0 || payNow < 0 || invalidItem || (destino === "pedido" && !orderId)} className="button fx-submit"><Save className="h-4 w-4" />Cadastrar compra</button>
       </aside>
     </form>

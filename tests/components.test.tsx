@@ -74,3 +74,4 @@ test('central de pendências filtra urgentes sem perder categoria e valores',asy
   expect(screen.getByRole('link',{name:'Mostrar todas'}).getAttribute('href')).toBe('/pendencias?categoria=financeiro');
   expect(screen.getByText('01/12/2026')).toBeTruthy();
 });
+test('purchase says why it cannot be saved',()=>{render(<ManualPurchaseForm suppliers={[{id:'one',name:'Um',credit:0}]}/>);expect(screen.getByText('Escolha o fornecedor.')).toBeTruthy();fireEvent.change(screen.getByLabelText('Fornecedor'),{target:{value:'one'}});expect(screen.getByText(/o total da compra precisa ser maior/i)).toBeTruthy();fireEvent.change(screen.getByLabelText('Valor unitário'),{target:{value:'35.8933'}});expect(screen.queryByRole('status')).toBeNull();expect(submit().disabled).toBe(false);fireEvent.change(screen.getByLabelText('Quantidade'),{target:{value:'0'}});expect(screen.getByText(/Item 1: a quantidade/)).toBeTruthy();expect(submit().disabled).toBe(true);});
