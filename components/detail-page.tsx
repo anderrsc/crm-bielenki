@@ -10,14 +10,18 @@ import { OrderProductionPhotos } from "./order-production-photos";
 import { OriginBack } from "./origin-memory";
 import { OrderWorkTrail } from "./order-work-trail";
 import { loadWorkTrail } from "@/lib/work-trail-server";
+import { ClientSites, type ClientSite } from "./client-sites";
 
 export async function DetailPage({ config, id, error: actionError, notice, base }: { config: ModuleConfig; id: string; subpage?: string; error?: string; notice?: string; base?: string }) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return <Missing />;
   const db = await getRequestClient();
-  const [{ data, error }, checklistResult] = await Promise.all([
+  const [{ data, error }, checklistResult, sitesResult] = await Promise.all([
     db.from(config.table).select(config.table === "clients" ? `${config.select},address,neighborhood,postal_code` : config.select).eq("id", id).single(),
     config.table === "v_order_overview"
       ? db.from("order_checklist_items").select("id,title,status,due_date,completed_at,notes,responsible:profiles!order_checklist_items_responsible_id_fkey(full_name),sort_order").eq("order_id", id).order("sort_order")
+      : Promise.resolve({ data: [], error: null }),
+    config.table === "clients"
+      ? db.from("client_sites").select("id,name,address,neighborhood,city,state,postal_code,location_url").eq("client_id", id).order("name")
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (error || !data) return <Missing message={error?.message} />;
@@ -42,6 +46,7 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
     <div className="detail-grid">{config.columns.slice(0, 8).map((column) => <div className="detail-tile" key={column.key}><p className="detail-label">{column.label}</p><p className="detail-value">{format(get(record, column.key), column.kind)}</p></div>)}
       {clientAddress && <div className="detail-tile detail-wide"><p className="detail-label">Endereço</p><p className="detail-value">{clientAddress}</p></div>}
     </div>
+    {config.table === "clients" && <ClientSites clientId={id} sites={(sitesResult.data ?? []) as unknown as ClientSite[]} />}
     {config.table === "v_order_overview" && <OrderAluminumCost orderId={id} />}
     {config.table === "v_order_overview" && <OrderProductionPhotos orderId={id} />}
     {notice && trail && <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice.slice(0, 200)}</p>}

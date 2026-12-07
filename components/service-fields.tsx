@@ -1,3 +1,4 @@
+import { SitePicker, type PickerSite } from "@/components/site-picker";
 import { SERVICE_CLASSIFICATIONS, SERVICE_KINDS, SERVICE_PRIORITY } from "@/lib/service-orders";
 
 export type ServiceValues = {
@@ -8,7 +9,7 @@ export type ServiceValues = {
 const br = (n?: number | null) => (n === null || n === undefined ? "" : Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2 }));
 
 /** Campos do servico, usados no cadastro e na edicao. */
-export function ServiceFields({ value = {}, people }: { value?: ServiceValues; people: { id: string; full_name: string }[] }) {
+export function ServiceFields({ value = {}, people, sites = [], clientId }: { value?: ServiceValues; people: { id: string; full_name: string }[]; sites?: PickerSite[]; clientId?: string }) {
   return <>
     <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="mb-2 text-sm font-semibold">Serviço</legend>
       <label><span className="label">Tipo de serviço</span><select name="kind" className="field" required defaultValue={value.kind ?? ""}><option value="" disabled>Escolha…</option>{Object.entries(SERVICE_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -20,6 +21,7 @@ export function ServiceFields({ value = {}, people }: { value?: ServiceValues; p
       <label><span className="label">Equipe designada</span><input name="team" className="field" maxLength={120} defaultValue={value.team ?? ""} placeholder="Ex.: João e Pedro" /></label>
     </fieldset>
     <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="mb-2 text-sm font-semibold">Local do atendimento <span className="font-normal text-ink/55">(em branco, usa o cadastro do cliente)</span></legend>
+      <SitePicker sites={sites} clientId={clientId} />
       <label><span className="label">Telefone / WhatsApp</span><input name="phone" className="field" inputMode="tel" maxLength={40} defaultValue={value.phone ?? ""} /></label>
       <label><span className="label">Endereço</span><input name="address" className="field" maxLength={200} defaultValue={value.address ?? ""} /></label>
       <label><span className="label">Bairro</span><input name="neighborhood" className="field" maxLength={120} defaultValue={value.neighborhood ?? ""} /></label>

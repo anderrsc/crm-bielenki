@@ -3,6 +3,7 @@ import { getRequestClient } from "@/lib/supabase/server";
 import { friendlyError } from "@/lib/friendly-error";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMemory } from "@/components/form-memory";
+import type { PickerSite } from "@/components/site-picker";
 import { ServiceFields } from "@/components/service-fields";
 import { createService } from "@/app/(crm)/service-actions";
 
@@ -10,11 +11,12 @@ export default async function NewServicePage({ searchParams }: { searchParams: P
   const search = await searchParams;
   const db = await getRequestClient();
   const uuid = /^[0-9a-f-]{36}$/i;
-  const [clients, orders, people, allowed] = await Promise.all([
+  const [clients, orders, people, allowed, sites] = await Promise.all([
     db.from("clients").select("id,name").order("name").limit(2000),
     db.from("orders").select("id,order_number,client:clients(name)").order("created_at", { ascending: false }).limit(300),
     db.from("profiles").select("id,full_name").eq("status", "ativo").order("full_name"),
     db.rpc("has_table_access", { resource: "service_orders", action: "insert" }),
+    db.from("client_sites").select("id,client_id,name,address,neighborhood,city,location_url").order("name").limit(2000),
   ]);
   const orderId = search.pedido && uuid.test(search.pedido) ? search.pedido : "";
   const clientId = search.cliente && uuid.test(search.cliente) ? search.cliente : "";
@@ -33,7 +35,7 @@ export default async function NewServicePage({ searchParams }: { searchParams: P
           <label><span className="label">Cliente</span><select name="client_id" className="field" defaultValue={clientId}><option value="">Escolha… (ou use o do pedido)</option>{(clients.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <p className="text-xs text-ink/55 sm:col-span-2">Com um pedido escolhido, o cliente e o orçamento vêm dele. Estar ligado a um pedido não significa garantia: escolha a classificação abaixo. Cliente novo? <Link className="underline" href="/clientes/novo">Cadastre primeiro</Link>.</p>
         </fieldset>
-        <ServiceFields people={(people.data ?? []) as { id: string; full_name: string }[]} />
+        <ServiceFields people={(people.data ?? []) as { id: string; full_name: string }[]} sites={(sites.data ?? []) as PickerSite[]} clientId={clientId} />
         <SubmitButton className="button">Criar serviço</SubmitButton>
       </form>}
   </div>;

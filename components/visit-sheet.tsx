@@ -47,6 +47,10 @@ export function VisitSheet({ clientId, client, company, backHref = "/medicoes", 
   const choices = useSheetChoices(`ficha:${clientId ?? "branco"}:${extras?.saleId ?? ""}:${extras?.quoteId ?? ""}`);
   const opts = choices[0].opts;
   const showQr = Boolean(extras?.recordQr && opts.qr);
+  // Só vira ficha "longa" (várias folhas) se houver itens, fotos ou vídeos impressos; só com QR, a área de anotações ocupa a folha toda.
+  const hasItems = Boolean(extras && opts.itens && extras.items.length + choices[0].manual.length > 0);
+  const hasMedia = Boolean(extras && ((opts.fotos && extras.media.some(m => m.kind === "foto" && m.url && (choices[0].photos[m.id] ?? m.selected))) || (opts.videos && extras.media.some(m => m.kind === "video" && m.qr))));
+  const isLong = hasItems || hasMedia;
   const [qty, setQty] = useState(1);
   const [showQty, setShowQty] = useState(false);
   const red = "var(--red-500)";
@@ -108,7 +112,7 @@ export function VisitSheet({ clientId, client, company, backHref = "/medicoes", 
 
       {extras && clientId && <SheetOptions extras={extras} choices={choices} clientId={clientId} />}
 
-      <article className={`measure-sheet print-sheet bg-white shadow-md${extras ? " is-long" : ""}`} style={{ "--measure-primary": red } as React.CSSProperties}>
+      <article className={`measure-sheet print-sheet bg-white shadow-md${isLong ? " is-long" : ""}`} style={{ "--measure-primary": red } as React.CSSProperties}>
         <header className={`measure-header${showQr ? " has-qr" : ""}`}>
           <div className="measure-logo-wrap">
             <img alt={tradeName} src="/brand/marquinhos-logo.svg" className="measure-logo-img" />
@@ -142,7 +146,7 @@ export function VisitSheet({ clientId, client, company, backHref = "/medicoes", 
           <MeasureCard label="ENDEREÇO" value={address || ""} />
           <MeasureCard label="DISPONIBILIDADE DE HORÁRIO" blank />
           <MeasureCard label="MEDIDOR" blank />
-          <MeasureCallBefore interactive={false} />
+          <MeasureCallBefore />
         </section>
 
         <MeasureExtraRow />

@@ -6,6 +6,7 @@ import { money, shortDate, todayISO } from "@/lib/utils";
 import { friendlyError } from "@/lib/friendly-error";
 import { SubmitButton } from "@/components/submit-button";
 import { ConfirmButton } from "@/components/confirm-button";
+import type { PickerSite } from "@/components/site-picker";
 import { ServiceFields } from "@/components/service-fields";
 import { InstallOffice } from "@/components/install-office";
 import { OriginBack } from "@/components/origin-memory";
@@ -43,6 +44,7 @@ export default async function ServiceDetailPage({ params, searchParams }: { para
   const open = serviceOpen(s.status);
   const can = canUpdate.data === true;
   const peopleList = (people.data ?? []) as { id: string; full_name: string }[];
+  const sites = s.client_id ? ((await db.from("client_sites").select("id,client_id,name,address,neighborhood,city,location_url").eq("client_id", s.client_id).order("name")).data ?? []) as PickerSite[] : [];
   const hidden = <input type="hidden" name="service_id" value={id} />;
   const photoList = (photos.data ?? []) as { id: string; moment: string; original_name: string }[];
   const field = await loadInstallOffice(db, { serviceId: id });
@@ -139,7 +141,7 @@ export default async function ServiceDetailPage({ params, searchParams }: { para
 
     {can && <details className="card p-5 sm:p-7"><summary className="cursor-pointer text-lg font-semibold">Editar dados</summary>
       <form action={updateService} className="mt-4 space-y-6">{hidden}
-        <ServiceFields people={peopleList} value={s} />
+        <ServiceFields people={peopleList} value={s} sites={sites} clientId={s.client_id ?? undefined} />
         <SubmitButton className="button">Salvar dados</SubmitButton>
       </form>
     </details>}

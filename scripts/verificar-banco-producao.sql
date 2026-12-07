@@ -20,6 +20,7 @@ with expected_columns(table_name, column_name) as (
     ('chatbot_sessions', 'company_id,conversation_id,created_at,current_step,data,expires_at,id,phone,updated_at'),
     ('checklist_template_items', 'company_id,default_role,due_days,id,required,sort_order,template_id,title'),
     ('checklist_templates', 'active,company_id,created_at,id,is_default,name,sale_type_id'),
+    ('client_sites', 'address,city,client_id,company_id,created_at,created_by,id,location_url,name,neighborhood,postal_code,state,updated_at'),
     ('client_types', 'active,company_id,id,name'),
     ('clients', 'address,city,client_type_id,company_id,created_at,email,id,lead_source,lead_source_id,name,neighborhood,notes,phone,postal_code,state,status,tax_id,updated_at,whatsapp'),
     ('commissions', 'amount,company_id,due_date,id,paid_at,percentage,profile_id,sale_id,status'),
