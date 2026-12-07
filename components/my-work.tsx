@@ -19,7 +19,7 @@ export async function MyWork() {
     db.from("measurements").select("id,measurement_number,scheduled_at").eq("responsible_id",user.id)
       .is("completed_at",null).not("status","in","(medicao_concluida,cancelado)").order("scheduled_at",{ascending:true,nullsFirst:false}).limit(6),
     db.from("installations").select("id,scheduled_at").eq("responsible_id",user.id)
-      .is("completed_at",null).not("status","in","(concluida,cancelado)").order("scheduled_at",{ascending:true,nullsFirst:false}).limit(6),
+      .is("completed_at",null).not("status","in","(concluida,concluido,cancelada,cancelado)").order("scheduled_at",{ascending:true,nullsFirst:false}).limit(6),
   ]);
   const failed = [tasks,checklist,measurements,installations].some(r=>!!r.error);
   const entries: WorkItem[] = [
