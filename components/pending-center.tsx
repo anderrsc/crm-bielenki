@@ -70,7 +70,7 @@ export async function PendingCenter({ category, urgentOnly = false }: { category
         </div>
       )}
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-ink/60">{visible.length} pendência(s) nesta visão</p><Link href={url(category,!urgentOnly)} aria-pressed={urgentOnly} className={urgentOnly?"button":"button-ghost"}>{urgentOnly?"Mostrar todas":"Somente urgentes"}</Link></div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-ink/60">{visible.length} pendência(s) nesta visão</p><Link href={url(category,!urgentOnly)} className={urgentOnly?"button":"button-ghost"}>{urgentOnly?"Mostrar todas":"Somente urgentes"}</Link></div>
       {/* Tabs */}
       <div className="mb-5 flex flex-wrap gap-2">
         {TABS.filter(t => t.key === "" || t.count > 0).map(t => (
