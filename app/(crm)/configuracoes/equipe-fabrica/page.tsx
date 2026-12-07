@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getRequestClient } from "@/lib/supabase/server";
 import { SubmitButton } from "@/components/submit-button";
+import { ProductionAlertStatus } from "@/components/production-alert-status";
+import { loadProductionAlertStatus } from "@/lib/production-alert-status";
 import { addAlertPhone, addFieldWorker, addPaintColor, removeAlertPhone, togglePaintColor, updateFieldWorker } from "@/app/(crm)/factory-os-actions";
 
 export const metadata = { title: "Equipe da fábrica — Marquinhos" };
@@ -8,10 +10,11 @@ export const metadata = { title: "Equipe da fábrica — Marquinhos" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const search = await searchParams;
   const db = await getRequestClient();
-  const [workers, colors, phones] = await Promise.all([
+  const [workers, colors, phones, alerts] = await Promise.all([
     db.from("field_workers").select("id,name,active").order("active", { ascending: false }).order("name"),
     db.from("paint_colors").select("id,name,ral,active").order("active", { ascending: false }).order("name"),
     db.from("os_alert_phones").select("id,label,phone").order("label"),
+    loadProductionAlertStatus(db).catch(()=>({kind:"hidden"} as const)),
   ]);
   return <div className="mx-auto max-w-3xl space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -51,5 +54,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <form action={removeAlertPhone}><input type="hidden" name="id" value={p.id} /><SubmitButton className="button-ghost">Remover</SubmitButton></form>
       </li>)}{!phones.data?.length && <li className="py-2 text-sm text-amber-800">Nenhum número cadastrado: os avisos aparecem só dentro do sistema.</li>}</ul>
     </section>
+    <ProductionAlertStatus result={alerts}/>
   </div>;
 }
