@@ -550,3 +550,36 @@
  .app-content :is(div, nav, section):has(> a.underline ~ a.underline):not(:has(> :not(a.underline)))::-webkit-scrollbar { display: none; }
  .app-content :is(div, nav, section):has(> a.underline ~ a.underline):not(:has(> :not(a.underline))) > a.underline { flex: none; white-space: nowrap; }
 }
+
+/* Editor mobile: rodapé único, sem competir com a navegação ou a Lia. */
+@media screen and (max-width: 767px) {
+  .quote-save-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "total action" "status status";
+    align-items: center;
+    gap: 4px 12px;
+    bottom: calc(94px + env(safe-area-inset-bottom));
+    padding: 10px 16px;
+    background: var(--surface);
+  }
+  .quote-save-bar .quote-save-total { grid-area: total; min-width: 0; }
+  .quote-save-bar .quote-save-total p:last-child { font-size: clamp(16px, 5vw, 20px); white-space: normal; overflow-wrap: anywhere; }
+  .quote-save-bar > .button { grid-area: action; width: 100%; min-width: 0; min-height: 44px; white-space: normal; padding-inline: 8px; line-height: 1.2; }
+  .quote-save-bar .quote-save-status { grid-area: status; margin-top: 0; min-width: 0; }
+  .quote-save-status p { overflow-wrap: anywhere; }
+  .app-content:has(.quote-save-bar) { padding-bottom: calc(236px + env(safe-area-inset-bottom)); }
+  .quote-steps { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: visible; gap: 4px; padding: 5px; }
+  .quote-steps a { display: flex; min-width: 0; justify-content: center; align-items: center; text-align: center; white-space: normal; padding: 5px 2px; min-height: 44px; line-height: 1.15; }
+  .app-shell-root:has(.quote-save-bar) .lia-launcher { bottom: calc(236px + env(safe-area-inset-bottom)); }
+  .app-shell-root:has(.quote-save-bar) .lia-launcher span { display: none; }
+  .sale-next-action .button, .sale-next-action .button-ghost { flex: 1 1 140px; min-width: 0; min-height: 44px; white-space: normal; }
+  .sale-hero-actions { flex-wrap: wrap; }
+  .sale-hero-actions > * { min-width: 0; white-space: normal; }
+}
+/* Em modo paisagem muito baixo, o rodapé volta ao fluxo para não tapar o formulário. */
+@media screen and (max-width: 767px) and (max-height: 480px) {
+  .quote-save-bar { position: static; }
+  .app-content:has(.quote-save-bar) { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .app-shell-root:has(.quote-save-bar) .lia-launcher { bottom: calc(86px + env(safe-area-inset-bottom)); }
+}
