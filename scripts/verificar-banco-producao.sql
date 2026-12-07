@@ -489,7 +489,7 @@ with expected_columns(table_name, column_name) as (
   ('public', 'os_install_link', 'p_order_id uuid, p_service_id uuid, p_renew boolean', '789e0a26cce8d003033009c66b6c9ec9'),
   ('public', 'os_install_revoke', 'p_order_id uuid, p_service_id uuid', '6cccbc687565916c67cadb8e87ed8f12'),
   ('public', 'os_is_office', '', 'f91a0128fbd01c466c9c70da3e02646b'),
-  ('public', 'os_lia_claim_message', 'p_company uuid, p_profile uuid, p_id uuid', '8dd6254d671656ecc56fd61c3134db84'),
+  ('public', 'os_lia_claim_message', 'p_company uuid, p_profile uuid, p_id uuid, p_body text', 'e8d5daeddad3b646b4ac566494f8caa8'),
   ('public', 'os_lia_confirm', 'p_company uuid, p_profile uuid, p_closing_id uuid', '6021e30ea8d354c164efed010d0dad74'),
   ('public', 'os_message_result', 'p_id uuid, p_error text', '9b9ca4b26a2136ebb1a6afed6e64c74c'),
   ('public', 'os_pickup_handover', 'p_order_id uuid, p_received_by text, p_note text', '549086b5ee228129fd8d12416b5ecada'),
