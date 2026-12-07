@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DRAFT_API, readLocal, removeLocal, writeLocal, acknowledgeLocal, draftHeaders, type DraftKind, type LocalDraft } from "./quote-draft-store";
+import { DRAFT_API, readLocal, removeLocal, writeLocal, acknowledgeLocal, draftHeaders, canonicalDraftData, type DraftKind, type LocalDraft } from "./quote-draft-store";
 
 export type DraftStatus = "limpo" | "salvando" | "salvo" | "neste-computador" | "falhou" | "conflito" | "sessao";
 export type DraftNotice = null | { type: "recuperado"; at: string; changed: boolean } | { type: "ja-salvo"; quoteId: string };
@@ -37,7 +37,7 @@ export function useQuoteAutosave<T extends object>(options: Options<T>) {
   const [savedAt, setSavedAt] = useState("");
   const [notice, setNotice] = useState<DraftNotice>(null);
 
-  const serialized = JSON.stringify(data);
+  const serialized = canonicalDraftData(data);
   const original = useRef(serialized);
   const known = useRef(serialized);
   const id = useRef("");
@@ -75,6 +75,22 @@ export function useQuoteAutosave<T extends object>(options: Options<T>) {
       return;
     }
     if (result?.status === "old") {
+      // Uma resposta antiga pode corresponder ao mesmo conteúdo, por exemplo
+      // quando outra aba concluiu a sincronização. Verificar antes de bloquear.
+      sending.current=true;
+      try {
+        const check=await fetch(`${DRAFT_API}?id=${draft.id}`,{cache:"no-store",headers:draftHeaders(userId)});
+        if(check.ok){
+          const {draft:remote}=await check.json();
+          if(!stopped.current&&pending.current===draft&&remote&&!remote.saved_quote_id&&canonicalDraftData(remote.data)===canonicalDraftData(draft.data)){
+            pending.current=null;
+            if(acknowledgeLocal(userId,draft,"ok"))setStatus("salvo");else setStatus("neste-computador");
+            sending.current=false;return;
+          }
+        }
+      }catch { /* Não presumir equivalência quando a consulta falha. */ }
+      sending.current=false;
+      if(stopped.current)return;
       // O servidor tem outra versão. Não mostrar "salvo" nem enviar uma nova
       // revisão automaticamente antes de o funcionário conferir.
       conflict.current = true;
@@ -115,7 +131,7 @@ export function useQuoteAutosave<T extends object>(options: Options<T>) {
     id.current = current;
     setDraftId(current);
     const apply = (draft: Pick<LocalDraft, "data" | "saved_at" | "base_version">) => {
-      known.current = JSON.stringify(draft.data);
+      known.current = canonicalDraftData(draft.data);
       latest.current.restore(draft.data as Partial<T>);
       setSavedAt(draft.saved_at);
       const base = latest.current.baseVersion;
@@ -154,7 +170,7 @@ export function useQuoteAutosave<T extends object>(options: Options<T>) {
           id.current = crypto.randomUUID();
           setDraftId(id.current);
           setDraftUrl(null);
-        } else if (draft && !draft.saved_quote_id && local && !local.synced && Date.parse(draft.saved_at) >= Date.parse(local.saved_at) && JSON.stringify(draft.data)!==JSON.stringify(local.data)) {
+        } else if (draft && !draft.saved_quote_id && local && !local.synced && Date.parse(draft.saved_at) >= Date.parse(local.saved_at) && canonicalDraftData(draft.data)!==canonicalDraftData(local.data)) {
           conflict.current=true;
           const copy={...local,synced:false,conflict:true};
           pending.current=copy;
