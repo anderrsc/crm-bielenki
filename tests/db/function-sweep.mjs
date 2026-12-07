@@ -51,16 +51,26 @@ export async function sweepFunctions(databaseUrl) {
     }
   }
   // Triggers de UPDATE: um update neutro em uma linha de cada tabela com trigger.
+  // Escolhe uma coluna que realmente existe e, para triggers UPDATE OF,
+  // usa as colunas observadas (id=id não acionava esses triggers).
   const tables = (await db.query(`
-    select distinct c.relname from pg_trigger t join pg_class c on c.oid = t.tgrelid
+    select c.relname, array_agg(distinct a.attname order by a.attname) columns
+    from pg_trigger t join pg_class c on c.oid = t.tgrelid
     join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and not t.tgisinternal and (t.tgtype & 16) = 16`)).rows.map((r) => r.relname);
-  for (const table of tables) {
+    join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
+    where n.nspname = 'public' and not t.tgisinternal and (t.tgtype & 16) = 16
+      and (a.attnum = any(t.tgattr) or (cardinality(t.tgattr::smallint[]) = 0 and
+        a.attnum = (select min(x.attnum) from pg_attribute x where x.attrelid=c.oid and x.attnum>0 and not x.attisdropped and x.attgenerated='')))
+    group by c.relname`)).rows;
+  const ident = (v) => '"' + v.replaceAll('"', '""') + '"';
+  for (const { relname: table, columns } of tables) {
     await db.query("begin");
     try {
       await db.query("select set_config('request.jwt.claim.sub', $1, true)", [user]);
       await db.query("set local statement_timeout = '5s'");
-      await db.query(`update public.${table} set id = id where id = (select id from public.${table} limit 1)`);
+      const target = 'public.' + ident(table);
+      const assignments = columns.map(c => ident(c) + '=' + ident(c)).join(', ');
+      await db.query(`update ${target} set ${assignments} where ctid = (select ctid from ${target} limit 1)`);
     } catch (e) {
       if (SCHEMA_ERRORS.has(e.code)) problems.push(`trigger de update em ${table}: [${e.code}] ${e.message}`);
     } finally {
