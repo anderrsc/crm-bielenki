@@ -119,7 +119,7 @@ export function LiaChat({ onClose }: { onClose: () => void }) {
       const res = await fetch("/api/lia-interna/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId, params: card.params }),
+        body: JSON.stringify({ session_id: sessionId, confirmation_id: card.confirmation_id }),
       });
       const data = await res.json() as { ok?: boolean; message?: string; error?: string };
       if (res.ok && data.ok) setMsgs(prev=>prev.map(m=>m.id===msgId?{...m,card_state:"confirmed"}:m));
