@@ -9,6 +9,7 @@ import { channelCredentials, type WhatsappChannel } from '@/lib/whatsapp/channel
 import { decryptSecret } from '@/lib/encrypt';
 import { runLiaFollowups } from '@/lib/lia-followups';
 import { runOsReminders } from '@/lib/os-reminders';
+import { runProductionAlerts } from '@/lib/production-alerts';
 
 export function operationsDb() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('Servidor sem configuração.');
@@ -144,6 +145,7 @@ export async function runOperations(db: ReturnType<typeof operationsDb>, cfg: { 
   try { await db.rpc('check_whatsapp_disconnections'); } catch (e) { console.error('Alerta de desconexão WhatsApp:', e instanceof Error ? e.message : e); }
   // Acompanhamento comercial da Lia (24 h sem resposta, até 3 tentativas): só roda onde o dono ligou.
   // Falha aqui não pode parar o resto da rotina.
+  try { await runProductionAlerts(db, deadline); } catch (e) { console.error('Fila de avisos da produção:', e instanceof Error ? e.message : e); }
   try { await runOsReminders(db); } catch (e) { console.error('Pós-instalação sem resposta:', e instanceof Error ? e.message : e); }
   try { await runLiaFollowups(db); } catch (e) { console.error('Acompanhamento da Lia:', e instanceof Error ? e.message : e); }
   const { data: reminders, error: reminderError } = await db.rpc('collect_quote_followups');
