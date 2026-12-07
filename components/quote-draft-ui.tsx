@@ -74,7 +74,7 @@ export function UnfinishedQuotes({ userId, kind, exclude, className = "" }: { us
         continue;
       }
       if(local.conflict || (remote && Date.parse(local.saved_at)<=Date.parse(remote.saved_at))) {
-        if(!local.conflict && remote && Date.parse(local.saved_at)<Date.parse(remote.saved_at))writeLocal(userId,{...local,conflict:true});
+        // Metadados da lista não comprovam divergência do conteúdo. A abertura do rascunho verifica a versão completa.
         merged.set(local.id,{...local,title:local.title||remote?.title||""});
         continue;
       }
