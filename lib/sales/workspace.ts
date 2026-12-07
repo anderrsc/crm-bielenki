@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export type SaleSummary = { id: string; company_id: string; sale_number: string; client_id: string; total: number; paid_amount: number; open_amount: number; financial_status: string; operational_status: string; client: { name: string; phone: string | null } | null };
 export type SaleOrder = { id: string; order_number: string; operational_status: string; next_action: string | null; blocked_reason: string | null; etapa?: string | null; etapa_acao?: string | null };
 export type SaleEntry = { id: string; description: string; total_amount: number; paid_amount: number; open_amount: number; due_date: string | null; status: string; interest_amount: number; discount_amount: number; installment_count: number; first_installment_due_date: string | null };
-export type SaleChecklistItem = { id: string; title: string; status: string; completed_at: string | null; sort_order: number };
+export type SaleChecklistItem = { id: string; title: string; status: string; completed_at: string | null; executor?: {full_name?:string}|null; sort_order: number };
 export type SaleMeasurement = { id: string; measurement_number: string | null; status: string; scheduled_at: string | null };
 export type SaleWorkspaceData = {
   sale: SaleSummary; order: SaleOrder | null; quote: { id: string; quote_number: string } | null;
@@ -43,7 +43,7 @@ export async function loadSaleWorkspace(db: SupabaseClient, id: string): Promise
   const [stageResult, checklistResult, measurementsResult] = await Promise.all([
     // Etapa calculada, a mesma da lista de pedidos.
     order ? db.from("v_order_overview").select("etapa,etapa_acao").eq("id", order.id).eq("company_id", sale.company_id).maybeSingle() : { data: null, error: null },
-    order && access["order_checklist_items:select"] ? db.from("order_checklist_items").select("id,title,status,completed_at,sort_order").eq("order_id", order.id).eq("company_id", sale.company_id).order("sort_order") : empty,
+    order && access["order_checklist_items:select"] ? db.from("order_checklist_items").select("id,title,status,completed_at,sort_order,executor:profiles!order_checklist_items_completed_by_fkey(full_name)").eq("order_id", order.id).eq("company_id", sale.company_id).order("sort_order") : empty,
     measurementFilter && access["measurements:select"] ? db.from("measurements").select("id,measurement_number,status,scheduled_at").eq("company_id", sale.company_id).or(measurementFilter).order("created_at", { ascending: false }) : empty,
   ]);
   const warnings = [
