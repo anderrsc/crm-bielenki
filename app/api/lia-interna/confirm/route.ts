@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { executeConfirmedAction } from "@/lib/lia-interna/tools";
-import { confirmationAdmin, claimConfirmation, finishConfirmation, validConfirmationId } from "@/lib/lia-interna/confirmations";
+import { confirmationAdmin, claimConfirmation, finishConfirmation, validConfirmationId, cancelConfirmation } from "@/lib/lia-interna/confirmations";
 
 export const maxDuration = 60;
 
@@ -10,10 +10,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json() as {
       session_id: string;
       confirmation_id: string;
+      decision?: "confirm" | "cancel";
     };
 
-    const { session_id, confirmation_id } = body;
-    if (!validConfirmationId(session_id) || !validConfirmationId(confirmation_id)) {
+    const { session_id, confirmation_id, decision = "confirm" } = body;
+    if (!validConfirmationId(session_id) || !validConfirmationId(confirmation_id) || !["confirm","cancel"].includes(decision)) {
       return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
     }
 
@@ -42,6 +43,10 @@ export async function POST(req: NextRequest) {
     const scope = {companyId:profile.company_id,userId:user.id,sessionId:session_id};
     const admin = confirmationAdmin();
     if (!admin) return NextResponse.json({error:"Confirmação indisponível."},{status:503});
+    if(decision==="cancel") {
+      const cancelled=await cancelConfirmation(admin,scope,confirmation_id);
+      return cancelled?NextResponse.json({ok:true,message:"Ação cancelada."}):NextResponse.json({error:"Não foi possível cancelar; confira o estado da ação."},{status:409});
+    }
     const claim = await claimConfirmation(admin,scope,confirmation_id);
     if (claim.kind==="unavailable") return NextResponse.json({error:"Não foi possível confirmar. Confira o registro antes de repetir."},{status:503});
     if (claim.kind!=="claimed") return NextResponse.json({error:"Confirmação inválida, expirada ou já utilizada."},{status:409});
