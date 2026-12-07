@@ -44,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
 
     <section className="card space-y-3 p-5">
       <h2 className="font-semibold">Quem recebe os avisos no WhatsApp</h2>
-      <p className="text-sm text-ink/60">Problemas reportados, serviços concluídos ou não concluídos e clientes sem resposta há 2 dias: a mensagem sai do número da empresa para estes contatos.</p>
+      <p className="text-sm text-ink/60">Pedidos liberados para dobra, fabricação concluída para agendamento ou retirada, problemas reportados, serviços concluídos ou não concluídos e clientes sem resposta há 2 dias: os contatos ativos recebem os avisos pelo número da empresa.</p>
       <form action={addAlertPhone} className="flex flex-wrap gap-2"><input name="label" required maxLength={60} placeholder="Nome" className="field flex-1" /><input name="phone" required inputMode="tel" placeholder="WhatsApp com DDD" className="field w-48" /><SubmitButton className="button">Adicionar</SubmitButton></form>
       <ul className="divide-y divide-sand">{(phones.data ?? []).map(p => <li key={p.id} className="flex items-center justify-between gap-3 py-2">
         <span><b>{p.label}</b> · +{p.phone}</span>
