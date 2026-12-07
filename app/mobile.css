@@ -583,3 +583,10 @@
   .app-content:has(.quote-save-bar) { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
   .app-shell-root:has(.quote-save-bar) .lia-launcher { bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
+
+.mobile-command-button { display: none; }
+@media screen and (max-width: 767px) {
+  .app-topbar .mobile-command-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 12px; color: var(--text); }
+  .app-topbar .mobile-command-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .app-topbar .mobile-brand img { object-fit: contain; }
+}
