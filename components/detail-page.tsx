@@ -11,6 +11,7 @@ import { OriginBack } from "./origin-memory";
 import { OrderWorkTrail } from "./order-work-trail";
 import { loadWorkTrail } from "@/lib/work-trail-server";
 import { ClientSites, type ClientSite } from "./client-sites";
+import { RecordSite } from "./record-site";
 
 export async function DetailPage({ config, id, error: actionError, notice, base }: { config: ModuleConfig; id: string; subpage?: string; error?: string; notice?: string; base?: string }) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return <Missing />;
@@ -29,6 +30,10 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
   const checklist = (checklistResult.data as unknown as Record<string, unknown>[]) ?? [];
   // Esquadrias, fachadas e portões têm a trilha das 13 etapas no lugar do checklist.
   const trail = config.table === "v_order_overview" ? await loadWorkTrail(db, id) : null;
+  // Obra do orçamento/pedido (consulta separada: a página não pode quebrar se a coluna ainda não existir no banco).
+  const siteTable = config.table === "quotes" ? "quotes" : config.table === "v_order_overview" ? "orders" : null;
+  const siteRecord = siteTable ? ((await db.from(siteTable).select("client_id,client_site_id").eq("id", id).maybeSingle()).data as { client_id: string; client_site_id: string | null } | null) : null;
+  const recordSites = siteRecord ? (((await db.from("client_sites").select("id,name").eq("client_id", siteRecord.client_id).order("name")).data ?? []) as { id: string; name: string }[]) : [];
   const title = String(record.name ?? record.order_number ?? record.sale_number ?? record.quote_number ?? config.singular);
 
   const postalCode = typeof record.postal_code === "string" ? record.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "";
@@ -46,6 +51,7 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
     <div className="detail-grid">{config.columns.slice(0, 8).map((column) => <div className="detail-tile" key={column.key}><p className="detail-label">{column.label}</p><p className="detail-value">{format(get(record, column.key), column.kind)}</p></div>)}
       {clientAddress && <div className="detail-tile detail-wide"><p className="detail-label">Endereço</p><p className="detail-value">{clientAddress}</p></div>}
     </div>
+    {siteTable && siteRecord && <RecordSite table={siteTable} id={id} clientId={siteRecord.client_id} siteId={siteRecord.client_site_id} sites={recordSites} />}
     {config.table === "clients" && <ClientSites clientId={id} sites={(sitesResult.data ?? []) as unknown as ClientSite[]} />}
     {config.table === "v_order_overview" && <OrderAluminumCost orderId={id} />}
     {config.table === "v_order_overview" && <OrderProductionPhotos orderId={id} />}

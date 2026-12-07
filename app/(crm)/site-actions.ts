@@ -48,3 +48,23 @@ export async function deleteClientSite(form: FormData) {
   revalidatePath(`/clientes/${clientId}`);
   redirect(back(clientId));
 }
+
+/** Escolhe a obra de um orçamento ou de um pedido (vazio = endereço do cadastro). */
+export async function setRecordSite(form: FormData) {
+  const table = form.get("table") === "orders" ? "orders" : form.get("table") === "quotes" ? "quotes" : null;
+  const id = String(form.get("id") ?? ""), siteId = String(form.get("client_site_id") ?? "");
+  const path = `/${table === "orders" ? "pedidos" : "orcamentos"}/${id}`;
+  if (!table || !z.string().uuid().safeParse(id).success || (siteId && !z.string().uuid().safeParse(siteId).success)) redirect("/");
+  const db = await createClient();
+  const { data: record } = await db.from(table).select("client_id").eq("id", id).maybeSingle();
+  if (!record) redirect(`${path}?erro=${encodeURIComponent("Registro não encontrado.")}`);
+  if (siteId) {
+    const { data: found } = await db.from("client_sites").select("id").eq("id", siteId).eq("client_id", record!.client_id).maybeSingle();
+    if (!found) redirect(`${path}?erro=${encodeURIComponent("Essa obra não é deste cliente.")}`);
+  }
+  const patch = table === "quotes" ? { client_site_id: siteId || null, pdf_generated_at: null } : { client_site_id: siteId || null };
+  const { error } = await db.from(table).update(patch).eq("id", id);
+  if (error) redirect(`${path}?erro=${encodeURIComponent("Não foi possível salvar a obra.")}`);
+  revalidatePath(path);
+  redirect(path);
+}
