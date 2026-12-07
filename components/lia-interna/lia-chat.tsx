@@ -4,6 +4,7 @@ import { X, Send, Loader2, CheckCircle2, XCircle, Sparkles, AlertTriangle } from
 import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
 import { parseLiaPage, contextualSuggestions } from "@/lib/lia-interna/page-context";
+import { getLiaConversation, useLiaConversation } from "@/lib/lia-interna/active-conversation";
 import type { GeminiContent, LiaActionCard } from "@/lib/lia-interna/types";
 
 type Msg = {
@@ -43,11 +44,8 @@ function MarkdownText({ text }: { text: string }) {
 export function LiaChat({ onClose }: { onClose: () => void }) {
   const pathname = usePathname();
   const [useContext, setUseContext] = useState(true);
-  const [pagePath, setPagePath] = useState(pathname);
-  useEffect(()=>{
-    const refresh=()=>{const id=pathname==="/atendimento"?new URLSearchParams(window.location.search).get("c"):null;setPagePath(id?`/atendimento?c=${id}`:pathname);};
-    refresh();window.addEventListener("popstate",refresh);return()=>window.removeEventListener("popstate",refresh);
-  },[pathname]);
+  const activeConversation=useLiaConversation();
+  const pagePath=pathname==="/atendimento"&&activeConversation?`/atendimento?c=${activeConversation}`:pathname;
   const page = parseLiaPage(pagePath);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -65,10 +63,9 @@ export function LiaChat({ onClose }: { onClose: () => void }) {
     const text = (overrideText ?? input).trim();
     if (!text || sending || confirming || activeMsgId) return;
     // A conversa pode mudar pela navegação interna sem alterar o pathname.
-    const id=pathname==="/atendimento"?new URLSearchParams(window.location.search).get("c"):null;
+    const id=pathname==="/atendimento"?getLiaConversation():null;
     const currentPath=id?`/atendimento?c=${id}`:pathname;
     const contextPath=useContext&&parseLiaPage(currentPath)?currentPath:undefined;
-    setPagePath(currentPath);
 
     setSending(true);
     setActiveMsgId(null);
