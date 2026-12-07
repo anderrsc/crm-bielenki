@@ -1,6 +1,7 @@
 "use client";
 // Atendimento estilo Octadesk: conversas do WhatsApp, nome de quem respondeu em cima
 // de cada mensagem e, ao lado, a ficha do cliente com orçamentos e financeiro.
+import { setLiaConversation } from "@/lib/lia-interna/active-conversation";
 import { foldText } from "@/lib/query";
 import { parseBRNumber } from "@/lib/br-number";
 import Link from "next/link";
@@ -281,6 +282,8 @@ export function AtendimentoPage({ initial, initialError, initialOpen, initialNum
   };
 
   const atual = detail && detail.conversation.id === openId ? detail : null;
+  const liaConversationId = atual?.conversation.id ?? null;
+  useEffect(()=>{setLiaConversation(liaConversationId);return()=>setLiaConversation(null)},[liaConversationId]);
   const [organizing, setOrganizing] = useState<string | null>(null);
   const organizar = async (c: InboxItem, unread: boolean) => {
     if (unread && selected.current === c.id) { selected.current = null; setOpenId(null); setDetail(null); }

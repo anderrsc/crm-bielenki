@@ -212,13 +212,14 @@ test("aprovar orcamento gera venda, pedido e conta a receber", async () => {
 test("venda aprovada permite conferir medidas e registrar pagamento sem sair da venda", async () => {
   await page.goto(`${BASE}/vendas/${state.saleId}`, { waitUntil: "networkidle0" });
   const links = await page.$$eval('nav[aria-label="Ações da venda"] a', nodes => nodes.map(n => n.textContent.trim()));
-  assert.ok(links.includes('Conferir medidas')); assert.ok(links.includes('Abrir pedido')); assert.ok(links.includes('Abrir orçamento'));
+  assert.ok(links.includes('Abrir pedido')); assert.ok(links.includes('Abrir orçamento'));
+  assert.ok(await page.$('.sale-next-action a[href="#conferencia-medidas"]'));
   await page.click('a[href="#conferencia-medidas"]');
   await page.evaluate(() => [...document.querySelectorAll('#conferencia-medidas button')].find(b => b.textContent.includes('Confirmar medidas conferidas')).click());
   await page.waitForFunction(() => [...document.querySelectorAll('#conferencia-medidas button')].some(b => b.textContent.includes('Reabrir conferência')));
   const step = (await db.query("select i.status from order_checklist_items i join orders o on o.id=i.order_id where o.sale_id=$1 and i.title='Medidas conferidas'", [state.saleId])).rows[0];
   assert.equal(step?.status, 'concluido');
-  await page.click('nav[aria-label="Ações da venda"] button');
+  await page.click('.sale-next-action button');
   await page.waitForSelector('[role=dialog] input[name=amount]');
   await setNumberByLabel('Valor pago', 570);
   await clickAndWait(page, 'Confirmar baixa');

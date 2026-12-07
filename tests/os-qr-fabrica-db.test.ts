@@ -219,3 +219,26 @@ test("esquadrias nao exigem OS da fabrica para liberar o corte e nao entram no p
   await row("select order_release_cut($1)", [order]);
   expect((await row("select count(*)::int n from factory_board() where order_id=$1", [order])).n).toBe(0);
 });
+test("avisos de produção são persistidos uma vez por destinatário e fase, inclusive QR", async () => {
+  const phone = "5547999990081", disabled = "5547999990082";
+  await db.query("insert into os_alert_phones(company_id,label,phone,active) values($1,'Avisos UX',$2,true),($1,'Inativo UX',$3,false)", [company,phone,disabled]);
+  const order = await newOrder([["Calha Coletora", "Calhas | 0.5mm | 200 mm | Aluminio Natural"]]);
+  await save(order,{screws:"Inox"});
+  await release(order);
+  const t = await token(order);
+  const checks = ALL.filter(k=>k!=="suporte");
+  await step(t,"dobrado",checks);
+  // Dobra já concluída via QR: não deve notificar que ainda precisa dobrar.
+  expect((await row("select count(*)::int n from production_whatsapp_outbox where order_id=$1 and phone=$2", [order,phone])).n).toBe(0);
+  await step(t,"finalizar",checks);
+  await step(t,"finalizar",checks);
+  expect((await db.query("select phase,event,phone,state from production_whatsapp_outbox where order_id=$1 and phone in ($2,$3)", [order,phone,disabled])).rows)
+    .toEqual([{phase:1,event:"ready_delivery",phone,state:"pending"}]);
+  const manual = await newOrder([["Calha Coletora", "Calhas | 0.5mm | 200 mm | Aluminio Natural"]]);
+  await save(manual,{screws:"Inox"}); await release(manual);
+  await db.query("update production_orders set current_step=3 where order_id=$1", [manual]);
+  await db.query("update production_orders set current_step=5 where order_id=$1", [manual]);
+  expect((await db.query("select event from production_whatsapp_outbox where order_id=$1 and phone=$2 order by event", [manual,phone])).rows)
+    .toEqual([{event:"ready_delivery"},{event:"ready_fold"}]);
+  expect(await row("select has_table_privilege('anon','public.production_whatsapp_outbox','select') a,has_table_privilege('authenticated','public.production_whatsapp_outbox','select') b")).toEqual({a:false,b:false});
+});

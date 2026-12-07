@@ -177,26 +177,31 @@ export async function rescheduleEntry(formData: FormData) {
 
 export async function toggleChecklistItem(formData: FormData) {
   const db = await createClient();
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect("/login");
   const id = String(formData.get("id"));
   const orderId = String(formData.get("order_id"));
   const requestedBack = safeBack(formData.get("_back"), "");
   const saleReturn = requestedBack.match(/^\/vendas\/([^/?#]+)$/);
   const back = saleReturn && z.string().uuid().safeParse(saleReturn[1]).success ? requestedBack : `/pedidos/${orderId}/checklist`;
-  const status = String(formData.get("status")) === "concluido" ? "pendente" : "concluido";
-  const values = { status, completed_at: status === "concluido" ? new Date().toISOString() : null };
-  let failure: { message: string } | null;
-  if (status === "concluido") {
-    // Concluir uma etapa dá baixa também nas anteriores ainda abertas, numa única gravação.
-    if (!z.string().uuid().safeParse(id).success) redirect(`${q(back)}erro=Etapa+inválida`);
-    const { data: step, error: stepError } = await db.from("order_checklist_items").select("sort_order").eq("id", id).eq("order_id", orderId).single();
-    if (stepError || !step) redirect(`${q(back)}erro=Etapa+não+encontrada`);
-    ({ error: failure } = await db.from("order_checklist_items").update(values).eq("order_id", orderId)
-      .or(`id.eq.${id},sort_order.lt.${Number(step.sort_order)}`).neq("status", "concluido"));
-  } else {
-    // Reabrir vale só para a etapa escolhida.
-    ({ error: failure } = await db.from("order_checklist_items").update(values).eq("id", id).eq("order_id", orderId));
-  }
-  if (failure) redirect(`${q(back)}erro=${encodeURIComponent(failure.message)}`);
+  if (!z.string().uuid().safeParse(id).success || !z.string().uuid().safeParse(orderId).success)
+    redirect(`${q(back)}erro=Etapa+inválida`);
+  const { data: step, error: stepError } = await db.from("order_checklist_items")
+    .select("id,title,status,responsible_id").eq("id", id).eq("order_id", orderId).single();
+  if (stepError || !step) redirect(`${q(back)}erro=Etapa+não+encontrada`);
+  if (step.status !== String(formData.get("status"))) redirect(`${q(back)}erro=Etapa+já+alterada.+Atualize+a+página`);
+  // Estas etapas são evidências financeiras, não tarefas manuais.
+  if (["Entrada recebida", "Cobrança final", "Pagamento recebido"].includes(step.title))
+    redirect(`${q(back)}erro=Atualize+esta+etapa+pelo+Financeiro`);
+  const status = step.status === "concluido" ? "pendente" : "concluido";
+  const values = status === "concluido"
+    ? { status, completed_at: new Date().toISOString(), completed_by: user.id, responsible_id: step.responsible_id ?? user.id }
+    : { status, completed_at: null, completed_by: null };
+  // Uma ação conclui somente sua própria etapa. Nunca confirmar pagamentos ou outras etapas por cascata.
+  let update = db.from("order_checklist_items").update(values).eq("id", id).eq("order_id", orderId).eq("status", step.status);
+  if (status === "concluido") update = step.responsible_id ? update.eq("responsible_id", step.responsible_id) : update.is("responsible_id", null);
+  const { data: changed, error } = await update.select("id");
+  if (error || !changed?.length) redirect(`${q(back)}erro=${encodeURIComponent(error?.message ?? "Etapa alterada ou sem permissão.")}`);
   revalidatePath(`/pedidos/${orderId}`);
   revalidatePath("/vendas", "layout");
   if (saleReturn && back === requestedBack) redirect(`${back}#conferencia-medidas`);
@@ -1014,10 +1019,12 @@ export async function resetUserPassword(formData: FormData) {
 export async function advanceProductionStep(formData: FormData) {
   const db = await createClient();
   const productionOrderId = String(formData.get("production_order_id") || "");
-  const responsibleId = String(formData.get("responsible_id") || "") || null;
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect("/login");
+  const responsibleId = String(formData.get("responsible_id") || "") || user.id;
   const notes = String(formData.get("notes") || "") || null;
   if (!productionOrderId) redirect("/producao");
-  const { error } = await db.rpc("advance_production_step", {
+  const { data: nextStep, error } = await db.rpc("advance_production_step", {
     p_production_order_id: productionOrderId, p_responsible_id: responsibleId, p_notes: notes,
   });
   const back = formData.get("_list") === "1" ? "/producao" : `/producao/${productionOrderId}`;
@@ -1025,7 +1032,8 @@ export async function advanceProductionStep(formData: FormData) {
   // Etapa "Instalacao" concluida: avisa o cliente pelo WhatsApp (uma vez por pedido).
   let aviso = "";
   const { data: po } = await db.from("production_orders").select("order_id,flow_type,current_step").eq("id", productionOrderId).maybeSingle();
-  if (po && po.flow_type !== "esquadrias" && po.current_step === 7) aviso = await notifyInstalled(po.order_id);
+  // Avisos internos são enfileirados pelo banco, inclusive quando a origem é a OS por QR.
+  if (po && po.flow_type !== "esquadrias" && nextStep === 7) aviso = await notifyInstalled(po.order_id);
   revalidatePath("/producao");
   redirect(`${back}${aviso ? `?aviso=${aviso}` : ""}`);
 }

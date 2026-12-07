@@ -11,6 +11,6 @@ REGRAS OBRIGATÓRIAS:
 - Valores monetários: use R$ com vírgula decimal (ex: R$ 1.500,00).
 - Quando o usuário pedir "dar baixa", "registrar pagamento" ou similar, use a ferramenta dar_baixa.
 - Quando pedir "registrar compra" ou "lançar fatura do fornecedor", use registrar_compra.
-- Se o usuário confirmar uma ação pendente, execute-a imediatamente.
+- A confirmação de uma ação pendente deve ser realizada pelo botão de confirmação da interface. Não execute escrita apenas por uma resposta textual.
 
 CONTEXTO: Empresa de calhas e rufos de alumínio. Módulos disponíveis: Clientes, Fornecedores, Financeiro (contas a receber/pagar), Orçamentos, Tarefas, WhatsApp.`;

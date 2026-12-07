@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { PriorityQueue } from "@/components/priority-queue";
+import { MyWork } from "@/components/my-work";
 import { DashboardOverview } from "@/components/dashboard-overview";
 import { QuickClientDialog } from "@/components/quick-client-dialog";
 import { MobileHome } from "@/components/mobile-home";
@@ -165,6 +166,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
         </div>
       )}
 
+      {aba === "geral" && <Suspense fallback={<div className="ui-skeleton mb-5 h-24" aria-hidden />}><MyWork /></Suspense>}
       {aba === "geral" && <Suspense fallback={<div className="ui-skeleton mb-6 h-24" aria-hidden />}><PriorityQueue /></Suspense>}
 
       {/* Tabs */}

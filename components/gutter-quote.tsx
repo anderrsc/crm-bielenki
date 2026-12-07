@@ -477,7 +477,7 @@ export function GutterQuote({
         </div>
       )}
 
-      <nav className="quote-steps" aria-label="Etapas do orçamento"><a href="#quote-client">1. Cliente</a><a href="#quote-items">2. Itens</a><a href="#quote-attachments">3. Anexos internos</a><a href="#quote-conditions">4. Condições e revisão</a></nav>
+      <nav className="quote-steps" aria-label="Etapas do orçamento"><a href="#quote-client">1. Cliente</a><a href="#quote-items">2. Itens</a><a href="#quote-attachments">3. Anexos</a><a href="#quote-conditions">4. Revisão</a></nav>
       <form data-warn-unsaved={autosave.status === "falhou" || undefined} action={initial ? updateGutterQuote : saveGutterQuote} onSubmit={autosave.onSubmit} className="grid gap-5 xl:grid-cols-[1fr_340px]">
         <input type="hidden" name="draft_id" value={autosave.draftId} />
         <input type="hidden" name="draft_saved_at" value={autosave.savedAt} />
@@ -679,7 +679,7 @@ export function GutterQuote({
               <SubmitButton disabled={!clientId || total <= 0 || !!saveProblem || (items.length === 0 && specialItems.length === 0)} className="button w-full">
                 <Save className="h-4 w-4" />Salvar orçamento
               </SubmitButton>
-              <div className="mt-2"><DraftStatusLine autosave={autosave} /></div>
+              <div className="quote-save-status mt-2"><DraftStatusLine autosave={autosave} /></div>
             </div>
           </div>
         </aside>

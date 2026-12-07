@@ -52,13 +52,13 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
             <Search className="h-4 w-4 shrink-0 text-ink/50" />
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ir para, criar ou buscar…" aria-label="Comando ou busca"
               role="combobox" aria-expanded="true" aria-controls="command-palette-list" aria-activedescendant={results[active] ? `cmd-${active}` : undefined}
-              className="min-w-0 flex-1 bg-transparent py-3.5 text-[15px] outline-none !shadow-none"
+              className="min-w-0 flex-1 bg-transparent py-3.5 text-base outline-none !shadow-none"
               onKeyDown={(e) => {
-                if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, results.length - 1)); }
+                if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.max(0, Math.min(i + 1, results.length - 1))); }
                 else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
                 else if (e.key === "Enter") { e.preventDefault(); go(results[active]); }
               }} />
-            <kbd className="rounded border border-sand px-1.5 py-0.5 text-[11px] text-ink/50">Esc</kbd>
+            <button type="button" onClick={()=>setOpen(false)} className="min-h-11 shrink-0 px-2 text-sm text-ink/60" aria-label="Fechar comandos rápidos">Fechar</button>
           </div>
           <ul id="command-palette-list" role="listbox" ref={listRef} className="max-h-[50vh] overflow-y-auto p-1.5">
             {results.length === 0 && <li className="p-6 text-center text-sm text-ink/55">Nada encontrado. Digite pelo menos 2 letras para buscar no sistema.</li>}
