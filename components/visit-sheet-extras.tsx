@@ -11,16 +11,22 @@ import type { SheetExtras, SheetItem } from "@/lib/visit-sheet-data";
 
 const OPTIONS = [["itens", "Itens do orçamento (sem valores)"], ["fotos", "Fotos"], ["videos", "Vídeos"], ["qr", "QR code"]] as const;
 type Option = (typeof OPTIONS)[number][0];
-type Saved = { opts: Record<Option, boolean>; manual: SheetItem[]; photos: Record<string, boolean> };
+type Saved = { opts: Record<Option, boolean>; manual: SheetItem[]; photos: Record<string, boolean>; v?: number };
+const VERSION = 2;
 // Padrão: a folha sai limpa (só o QR); itens, fotos e vídeos ficam no QR e só vão impressos se alguém marcar.
-const EMPTY: Saved = { opts: { itens: false, fotos: false, videos: false, qr: true }, manual: [], photos: {} };
+const EMPTY: Saved = { opts: { itens: false, fotos: false, videos: false, qr: true }, manual: [], photos: {}, v: VERSION };
 
 /** O que a pessoa marcou e digitou fica guardado neste aparelho: fechar a tela não perde nada. */
 export function useSheetChoices(key: string) {
   const [saved, setSaved] = useState<Saved>(EMPTY);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    try { const raw = window.localStorage.getItem(key); setSaved(raw ? { ...EMPTY, ...JSON.parse(raw) } : EMPTY); } catch { setSaved(EMPTY); }
+    try {
+      const raw = window.localStorage.getItem(key);
+      const old = raw ? JSON.parse(raw) : null;
+      // Escolhas gravadas antes da folha limpa (fotos marcadas por padrão) voltam ao padrão; itens digitados à mão ficam.
+      setSaved(!old ? EMPTY : old.v === VERSION ? { ...EMPTY, ...old } : { ...EMPTY, manual: Array.isArray(old.manual) ? old.manual : [] });
+    } catch { setSaved(EMPTY); }
     setReady(true);
   }, [key]);
   const update = (change: (current: Saved) => Saved) => setSaved(current => {
