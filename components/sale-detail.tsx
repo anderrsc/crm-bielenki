@@ -12,6 +12,7 @@ import { SaleCorrection } from "./sale-correction";
 import { ConfirmButton } from "./confirm-button";
 import { toggleChecklistItem } from "@/app/(crm)/actions";
 import { OrderOperationCard } from "./order-operation-card";
+import { OrderStageCard } from "./order-stage-card";
 import { loadOrderOperation, type OrderOperationData } from "@/lib/order-operation";
 import { OrderAluminumCost } from "./aluminum-cost-summary";
 import { isEsquadria } from "@/lib/order-os";
@@ -22,16 +23,17 @@ export async function SaleDetail({ id, error, received, notice }: { id: string; 
   const data = await loadSaleWorkspace(db, id);
   if (!data) return <MissingSale />;
   // Consultas independentes: não bloquear uma na outra.
-  const [operation, aluminumCost, correction, conversations] = await Promise.all([
+  const [operation, aluminumCost, correction, conversations, stageCard] = await Promise.all([
     data.order ? loadOrderOperation(db, data.order.id).catch(() => null) : null,
     data.order ? OrderAluminumCost({ orderId: data.order.id }).catch(() => null) : null,
     SaleCorrection({ saleId: id }),
     data.access["clients:select"] ? RelatedConversations({db,companyId:data.sale.company_id,clientId:data.sale.client_id}).catch(()=>null) : null,
+    data.order ? OrderStageCard({ orderId: data.order.id, back: `/vendas/${id}` }).catch(() => null) : null,
   ]);
-  return <><SaleWorkspace data={data} error={error} received={received} notice={notice} operation={operation} aluminumCost={aluminumCost} conversations={conversations} />{correction}</>;
+  return <><SaleWorkspace data={data} error={error} received={received} notice={notice} operation={operation} aluminumCost={aluminumCost} conversations={conversations} stageCard={stageCard} />{correction}</>;
 }
 
-export function SaleWorkspace({ data, error, received, notice, operation, aluminumCost, conversations }: { data: SaleWorkspaceData; error?: string; received?: boolean; notice?: string; operation?: OrderOperationData | null; aluminumCost?: React.ReactNode; conversations?: React.ReactNode }) {
+export function SaleWorkspace({ data, error, received, notice, operation, aluminumCost, conversations, stageCard }: { data: SaleWorkspaceData; error?: string; received?: boolean; notice?: string; operation?: OrderOperationData | null; aluminumCost?: React.ReactNode; conversations?: React.ReactNode; stageCard?: React.ReactNode }) {
   const { sale, order, quote, entries, checklist, measurements, access, warnings } = data;
   const back = `/vendas/${sale.id}`;
   const pendingEntries = entries.filter(entry => Number(entry.open_amount) > 0 && entry.status !== "cancelado");
@@ -83,6 +85,7 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
 
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice.slice(0, 200)}</p>}
     {aluminumCost}
+    {stageCard}
     {operation && <OrderOperationCard op={operation.op} people={operation.people} canUpdate={operation.canUpdate} isManager={operation.isManager} back={back} />}
     {history.length > 0 && <details className="card p-5"><summary className="cursor-pointer text-sm font-semibold">Histórico operacional ({history.length})</summary>
       <p className="mt-2 text-xs text-ink/60">Eventos da operação e etapas atualmente concluídas. Não substitui a auditoria completa.</p>
