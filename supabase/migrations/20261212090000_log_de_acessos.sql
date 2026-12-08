@@ -15,4 +15,4 @@ revoke all on public.login_attempts from anon, authenticated;
 grant select on public.login_attempts to authenticated;
 drop policy if exists login_attempts_admin_read on public.login_attempts;
 create policy login_attempts_admin_read on public.login_attempts for select to authenticated
-  using (exists (select 1 from public.user_roles r where r.profile_id = auth.uid() and r.role = 'administrador'));
+  using (exists (select 1 from public.user_roles r where r.profile_id = (select auth.uid()) and r.role = 'administrador'));

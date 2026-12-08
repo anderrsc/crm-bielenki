@@ -21,7 +21,7 @@ const count = async (sql) => Number((await db.query(sql)).rows[0].n);
 
 async function quoteFor(name, total) {
   const st = (await db.query("select id from sale_types where company_id=$1 limit 1", [company])).rows[0].id;
-  const cli = (await db.query("insert into clients(company_id,name,phone) values($1,$2,'47999990000') returning id", [company, name])).rows[0].id;
+  const cli = (await db.query("insert into clients(company_id,name,phone) values($1,$2,$3) returning id", [company, name, "4798" + Math.floor(1000000 + Math.random() * 8999999)])).rows[0].id;
   const q = (await db.query("insert into quotes(company_id,quote_number,client_id,sale_type_id,subtotal) values($1,$2,$3,$4,$5) returning id", [company, "ORC-X-" + Math.random().toString(36).slice(2, 8), cli, st, total])).rows[0].id;
   await db.query("insert into quote_items(company_id,quote_id,product,unit,quantity,unit_price,item_type) values($1,$2,'Calha','m',1,$3,'calha')", [company, q, total]);
   return { cli, q };

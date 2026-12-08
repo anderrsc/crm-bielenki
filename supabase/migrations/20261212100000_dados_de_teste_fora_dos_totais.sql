@@ -26,7 +26,7 @@ do $$ declare t text; begin
   foreach t in array array['clients','quotes','sales','orders','production_orders','financial_entries'] loop
     execute format('create index if not exists %I on public.%I (is_test) where is_test', t || '_is_test_idx', t);
     execute format('drop policy if exists %I on public.%I', t || '_sem_teste', t);
-    execute format('create policy %I on public.%I as restrictive for select using (not is_test or public.can_see_tests())', t || '_sem_teste', t);
+    execute format('create policy %I on public.%I as restrictive for select using (not is_test or (select public.can_see_tests()))', t || '_sem_teste', t);
   end loop;
 end $$;
 
