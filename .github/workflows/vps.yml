@@ -20,6 +20,8 @@ on:
           - criar-usuario-monitor
           - inventario
           - limpar-cache
+          - jarvis-listar
+          - jarvis-apagar
 
 permissions:
   contents: read
@@ -60,6 +62,14 @@ jobs:
             inventario) CMD='echo "== máquina"; nproc; free -h | head -2; df -h / | tail -1; uptime -p; cat /etc/os-release | grep PRETTY;
               echo "== docker"; docker system df; docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Size}}"';;
             limpar-cache) CMD='df -h / | tail -1; docker builder prune -af --filter until=24h | tail -1; docker image prune -f | tail -1; df -h / | tail -1';;
+            jarvis-listar) CMD='echo "== pastas"; ls -d /opt/*jarvis* /root/*jarvis* /home/*/*jarvis* 2>/dev/null; echo "== containers"; docker ps -a --filter name=jarvis --format "{{.Names}} {{.Image}}";
+              echo "== volumes"; docker volume ls --format "{{.Name}}" | grep -i jarvis; echo "== redes"; docker network ls --format "{{.Name}}" | grep -i jarvis;
+              echo "== serviços"; systemctl list-units --all --no-pager | grep -i jarvis; crontab -l 2>/dev/null | grep -i jarvis; echo "== imagens"; docker images --format "{{.Repository}}:{{.Tag}} {{.Size}}" | grep -iE "jarvis|ollama"';;
+            jarvis-apagar) CMD='set -x; for c in $(docker ps -a --filter name=jarvis-vps --format "{{.Names}}"); do docker rm -f "$c"; done;
+              for v in $(docker volume ls --format "{{.Name}}" | grep -i jarvis); do docker volume rm "$v"; done;
+              for n in $(docker network ls --format "{{.Name}}" | grep -i jarvis); do docker network rm "$n"; done;
+              docker images --format "{{.Repository}}:{{.Tag}} {{.ID}}" | grep -iE "^(jarvis|ollama/ollama)" | awk "{print \$2}" | xargs -r docker rmi -f;
+              docker image prune -f | tail -1; df -h / | tail -1';;
             reiniciar-crm) CMD='cd /opt/crm-bielenki && docker compose restart crm';;
             criar-usuario-monitor) CMD='cd /opt/crm-bielenki && umask 077 && docker exec -i crm-bielenki node --input-type=module > smoke.env.novo && mv smoke.env.novo smoke.env && echo "usuário do monitor pronto (credenciais em /opt/crm-bielenki/smoke.env)"';;
             *) echo "Ação desconhecida"; exit 1;;
