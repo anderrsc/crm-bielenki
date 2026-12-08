@@ -355,6 +355,19 @@ export async function approveQuote(formData: FormData) {
   const entry = num("entry_percent"), parts = num("installments_count");
   if (entry !== null && (!Number.isFinite(entry) || entry < 0 || entry > 100)) back("A entrada deve ficar entre 0% e 100%.");
   if (parts !== null && (!Number.isInteger(parts) || parts < 0 || parts > 60)) back("Informe de 0 a 60 parcelas.");
+  // Endereço da obra e telefone preenchidos no próprio painel: gravam na obra do orçamento (ou no cliente).
+  const clientId = String(formData.get("client_id") || ""), siteId = String(formData.get("client_site_id") || "");
+  const address = String(formData.get("address") || "").trim().slice(0, 200), phone = String(formData.get("phone") || "").trim().slice(0, 20);
+  if (address) {
+    const { error: e } = siteId && z.string().uuid().safeParse(siteId).success
+      ? await db.from("client_sites").update({ address }).eq("id", siteId)
+      : await db.from("clients").update({ address }).eq("id", clientId);
+    if (e) back(friendlyError(e.message) ?? e.message);
+  }
+  if (phone && z.string().uuid().safeParse(clientId).success) {
+    const { error: e } = await db.from("clients").update({ phone }).eq("id", clientId);
+    if (e) back(friendlyError(e.message) ?? e.message);
+  }
   // Salva o que foi combinado e só então aprova: o banco confere tudo e devolve o que falta.
   const { error: saveError } = await db.from("quotes").update({
     payment_method: ["pix", "cartao", "cheque", "dinheiro", "transferencia"].includes(method) ? method : null,
