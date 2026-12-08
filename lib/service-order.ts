@@ -29,6 +29,12 @@ export type ServiceOrderSheet = {
   printedAt: string | null;
   printSentAt: string | null;
   factory?: FactoryPrint | null;
+  /** Valor da venda e quanto já foi pago: só saem na OS de retirada (o escritório confere na entrega). */
+  total?: number | null;
+  paid?: number | null;
+  /** Data em que o cliente vem buscar (só retirada). */
+  pickupDate?: string | null;
+  pickupColumn?: boolean;
 };
 
 /** Resumo da OS da fábrica para o papel (sem valores). */
@@ -160,7 +166,7 @@ type Row = Record<string, unknown>;
 
 export async function loadServiceOrder(db: SupabaseClient, saleId: string): Promise<ServiceOrderSheet | null> {
   const { data: sale } = await db.from("sales")
-    .select("id,company_id,sale_number,created_at,notes,client:clients(name,phone,whatsapp,address,neighborhood,city,state,postal_code),sale_type:sale_types(name)")
+    .select("id,company_id,sale_number,created_at,notes,total,paid_amount,client:clients(name,phone,whatsapp,address,neighborhood,city,state,postal_code),sale_type:sale_types(name)")
     .eq("id", saleId).maybeSingle();
   if (!sale) return null;
   const s = sale as unknown as Row & { client: Row | null; sale_type: { name: string } | null };
@@ -207,6 +213,13 @@ export async function loadServiceOrder(db: SupabaseClient, saleId: string): Prom
   const closedAt = spDate(String(quote?.approved_at ?? s.created_at));
   const deadlineText = (quote?.installation_deadline as string | null) ?? null;
   const factory = order ? await loadFactoryPrint(db, String(order.id)) : null;
+  // Consulta à parte: sem a atualização do banco a OS sai com a data em branco para preencher à mão.
+  let pickupDate: string | null = null, pickupColumn = false;
+  if (order && factory?.pickup) {
+    const pick = await db.from("orders").select("pickup_date").eq("id", String(order.id)).maybeSingle();
+    pickupColumn = !pick.error;
+    pickupDate = ((pick.data as Row | null)?.pickup_date as string | null) ?? null;
+  }
   const c = s.client ?? {};
   const co = (companyRes.data ?? {}) as Row;
   return {
@@ -225,6 +238,8 @@ export async function loadServiceOrder(db: SupabaseClient, saleId: string): Prom
     closedAt, deadlineText, deadlineDate: deadlineFrom(closedAt, deadlineText),
     notes: ((quote?.notes ?? s.notes) as string | null) || null,
     people, canEdit: canEditRes.data === true && Boolean(order), installerColumn, factory,
+    total: s.total == null ? null : Number(s.total), paid: s.paid_amount == null ? null : Number(s.paid_amount),
+    pickupDate, pickupColumn,
     queuedAt: (order?.os_queued_at as string | null) ?? null, printedAt: (order?.os_printed_at as string | null) ?? null, printSentAt: (order?.os_print_sent_at as string | null) ?? null,
   };
 }

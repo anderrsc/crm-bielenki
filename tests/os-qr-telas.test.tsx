@@ -72,7 +72,35 @@ test('impressao: cada pedido sai com a OS da fabrica (com QR) e a de instalacao,
   expect(container.querySelectorAll('.os-a4')).toHaveLength(2);
   expect(screen.getAllByAltText('QR code desta ordem de serviço')).toHaveLength(3);
   expect(screen.getByText('OS · RETIRADA')).toBeTruthy();
-  expect(container.textContent).not.toMatch(/R\$/);
+  // Valores só na OS de retirada (o escritório confere o pagamento na entrega).
+  const cards = Array.from(container.querySelectorAll('.os-card'));
+  expect(cards.filter(c => /R\$/.test(c.textContent ?? ''))).toHaveLength(0);
+});
+
+test('OS de retirada mostra valor, pagamento, fechamento e data de retirada', () => {
+  const base = {
+    saleId: 's1', orderId: 'o1', number: 'PED-1', saleNumber: 'VEN-1', companyName: 'Marquinhos', serviceType: 'Calhas',
+    client: { name: 'Cliente', phone: null, address: null, neighborhood: null, city: null, state: null, postal_code: null },
+    items: [], measurer: null, installerId: null, installerName: null, installer: null, closedAt: '2026-12-08', deadlineText: 'Sem instalação (retirada)', deadlineDate: null, notes: null,
+    people: [], canEdit: true, installerColumn: true, queuedAt: null, printedAt: null, printSentAt: null,
+    factory: { qr: null, pickup: true, paint: 'Sem pintura', support: null, screws: 'Inox', headcaps: null, extras: '', missing: [], items: [] },
+    total: 1234.5, paid: 0, pickupDate: '2026-12-15', pickupColumn: true,
+  };
+  const { container, unmount } = render(<ServiceOrderBatch list={[base]} />);
+  const card = Array.from(container.querySelectorAll('.os-card')).find(c => (c.textContent ?? '').startsWith('OS · RETIRADA'))!;
+  expect(card.textContent).toMatch(/R\$\s1\.234,50/);
+  expect(card.textContent).toContain('NÃO PAGO');
+  expect(card.textContent).toContain('08/12/2026');
+  expect(card.textContent).toContain('Vem buscar em15/12/2026');
+  expect(card.textContent).not.toContain('Prazo máx');
+  unmount();
+  const paid = render(<ServiceOrderBatch list={[{ ...base, paid: 1234.5, pickupDate: null }]} />);
+  expect(paid.container.textContent).toContain('PAGO');
+  expect(paid.container.textContent).not.toContain('NÃO PAGO');
+  expect(paid.container.textContent).toContain('___/___/______');
+  paid.unmount();
+  const part = render(<ServiceOrderBatch list={[{ ...base, paid: 234.5 }]} />);
+  expect(part.container.textContent).toMatch(/PARCIAL · falta R\$\s1\.000,00/);
 });
 
 test('cabeceira aparece uma por calha e nao para rufos e pingadeiras', async () => {
