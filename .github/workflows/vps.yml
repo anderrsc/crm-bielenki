@@ -19,6 +19,7 @@ on:
           - reiniciar-crm
           - criar-usuario-monitor
           - inventario
+          - limpar-cache
 
 permissions:
   contents: read
@@ -58,6 +59,7 @@ jobs:
             log-atualizacoes) CMD='journalctl -u crm-atualizar --since "-36h" --no-pager | grep -Ev "Starting crm-atualizar|Use .--. to separate|git <command>|Failed to start|Main process exited|Failed with result|Deactivated successfully|Finished crm-atualizar|Consumed" | tail -120';;
             inventario) CMD='echo "== máquina"; nproc; free -h | head -2; df -h / | tail -1; uptime -p; cat /etc/os-release | grep PRETTY;
               echo "== docker"; docker system df; docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Size}}"';;
+            limpar-cache) CMD='df -h / | tail -1; docker builder prune -af --filter until=24h | tail -1; docker image prune -f | tail -1; df -h / | tail -1';;
             reiniciar-crm) CMD='cd /opt/crm-bielenki && docker compose restart crm';;
             criar-usuario-monitor) CMD='cd /opt/crm-bielenki && umask 077 && docker exec -i crm-bielenki node --input-type=module > smoke.env.novo && mv smoke.env.novo smoke.env && echo "usuário do monitor pronto (credenciais em /opt/crm-bielenki/smoke.env)"';;
             *) echo "Ação desconhecida"; exit 1;;
