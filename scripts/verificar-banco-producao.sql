@@ -507,7 +507,7 @@ with expected_columns(table_name, column_name) as (
   ('public', 'preview_quote_aluminum_cost', 'p_quote_id uuid', 'e4eb7375b5d6a71600c566b5dbc0fbbb'),
   ('public', 'production_step_back', 'p_production_order_id uuid, p_reason text', 'd3f78617acc147e0693869d00b3fea81'),
   ('public', 'queue_payment_confirmation', '', '8018d33863f3d60d17b29781808de755'),
-  ('public', 'quote_approval_issues', 'p_quote_id uuid', '6689a48025c3925adcf01f41cfaf5307'),
+  ('public', 'quote_approval_issues', 'p_quote_id uuid', '6fd8758161cab04bed102909ffbf9862'),
   ('public', 'quote_pipeline_sync', '', '8fcb54f2a24bb7af977c58ed5949113b'),
   ('public', 'quote_sale_inherit_is_test', '', '724aaebdcf991d03b0432773a3cb6abb'),
   ('public', 'recalculate_quote', '', 'd0f9e6dc40f61694c0540f116601b643'),
