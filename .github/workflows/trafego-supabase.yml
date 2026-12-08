@@ -45,6 +45,17 @@ jobs:
             from storage.objects group by 1 order by sum(coalesce((metadata->>'size')::bigint,0)) desc;
           \echo '== tabelas no Realtime'
           select schemaname, tablename from pg_publication_tables where pubname = 'supabase_realtime';
+          \echo '== tamanho do banco (plano grátis: 500 MB)'
+          select pg_size_pretty(pg_database_size(current_database())) as banco;
+          \echo '== serviços configurados (sem chaves)'
+          select ai_provider, openai_model, lia_mode, active as lia_ativa, wpp_provider,
+                 (groq_api_key is not null) groq, (openai_api_key is not null) openai, (gemini_api_key is not null) gemini,
+                 (anthropic_api_key is not null) anthropic
+            from ai_agent_config;
+          select provider, status, is_default, active from whatsapp_channels where deleted_at is null;
+          select count(*) as rastreadores from trackceo_devices;
+          select count(*) filter (where status = 'ativo') as funcionarios_ativos, count(*) as funcionarios from profiles;
+          select count(*) as empresas from companies;
           \echo '== maiores tabelas'
           select relname, pg_size_pretty(pg_total_relation_size(relid)) from pg_statio_user_tables order by pg_total_relation_size(relid) desc limit 12;
           SQL
