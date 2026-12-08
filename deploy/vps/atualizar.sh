@@ -36,5 +36,6 @@ if [ "$STATUS" != healthy ]; then
 fi
 echo "$REMOTE" > .publicado; rm -f .falhou
 docker image prune -f >/dev/null 2>&1 || true
-docker builder prune -f --filter until=168h >/dev/null 2>&1 || true
+# Cache de build cresce ~1 GB por publicação: guarda só os últimos 2 dias.
+docker builder prune -af --filter until=48h >/dev/null 2>&1 || true
 echo "$(date -Is) publicado $DEPLOY_ID"
