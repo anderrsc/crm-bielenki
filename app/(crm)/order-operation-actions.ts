@@ -30,6 +30,13 @@ function orderId(form: FormData) {
 const optionalId = (v: FormDataEntryValue | null) => (id.safeParse(String(v || "")).success ? String(v) : null);
 const text = (v: FormDataEntryValue | null) => String(v || "").trim().slice(0, 500) || null;
 
+/** Cancelar pedido (CRM-004): motivo obrigatório; o banco confere estágio, permissão e pagamentos recebidos. */
+export async function cancelOrder(form: FormData) {
+  const reason = String(form.get("reason") || "").trim().slice(0, 300);
+  if (reason.length < 5) redirect(`${q(target(form))}erro=${encodeURIComponent("Informe o motivo do cancelamento (pelo menos 5 letras).")}`);
+  await run(form, "order_cancel", { p_order_id: orderId(form), p_reason: reason }, "Pedido cancelado.");
+}
+
 /** Resposta a "precisa de conferência de medidas?". redo=1 pede uma nova conferência. */
 export async function answerMeasureDecision(form: FormData) {
   const needs = form.get("needs") === "sim";
