@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { loginBlocked, loginFailed, loginSucceeded, resetLoginGuard, MAX_POR_EMAIL } from "@/lib/login-guard";
+import { loginBlocked, loginRetryAfterMs, loginFailed, loginSucceeded, resetLoginGuard, MAX_POR_EMAIL } from "@/lib/login-guard";
 
 // Auditoria geral de 30/11/2026: login com freio para tentativa de senha em massa.
 beforeEach(() => resetLoginGuard());
@@ -15,4 +15,15 @@ test("acertar a senha zera as falhas do e-mail", () => {
   loginSucceeded("a@x.com");
   loginFailed("a@x.com", "", 2);
   expect(loginBlocked("a@x.com", "", 3)).toBe(false);
+});
+
+test("o bloqueio é progressivo: a espera dobra a cada nova falha, até 15 minutos", () => {
+  const t = 1_000_000;
+  for (let i = 0; i < MAX_POR_EMAIL; i++) loginFailed("p@x.com", "", t);
+  expect(loginRetryAfterMs("p@x.com", "", t)).toBe(60_000);
+  loginFailed("p@x.com", "", t);
+  expect(loginRetryAfterMs("p@x.com", "", t)).toBe(120_000);
+  expect(loginRetryAfterMs("p@x.com", "", t + 121_000)).toBe(0);
+  for (let i = 0; i < 10; i++) loginFailed("p@x.com", "", t);
+  expect(loginRetryAfterMs("p@x.com", "", t)).toBe(15 * 60_000);
 });
