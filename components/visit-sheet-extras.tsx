@@ -12,7 +12,8 @@ import type { SheetExtras, SheetItem } from "@/lib/visit-sheet-data";
 const OPTIONS = [["itens", "Itens do orçamento (sem valores)"], ["fotos", "Fotos"], ["videos", "Vídeos"], ["qr", "QR code"]] as const;
 type Option = (typeof OPTIONS)[number][0];
 type Saved = { opts: Record<Option, boolean>; manual: SheetItem[]; photos: Record<string, boolean> };
-const EMPTY: Saved = { opts: { itens: true, fotos: true, videos: true, qr: true }, manual: [], photos: {} };
+// Padrão: a folha sai limpa (só o QR); itens, fotos e vídeos ficam no QR e só vão impressos se alguém marcar.
+const EMPTY: Saved = { opts: { itens: false, fotos: false, videos: false, qr: true }, manual: [], photos: {} };
 
 /** O que a pessoa marcou e digitou fica guardado neste aparelho: fechar a tela não perde nada. */
 export function useSheetChoices(key: string) {

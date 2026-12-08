@@ -26,6 +26,8 @@ test("os itens saem como no orçamento, sem nenhum valor", () => {
     [{ product: "Calha de Beiral", thickness: "0.50 mm", cut: "200", color: "Preto", quantity: 2, meters: 5.5 }], true);
   expect(calhas.map(i => [i.name, i.details.join(), i.quantity])).toEqual([["Calha de Beiral 0.50 mm c/200 Preto", "", "2 × 5,5 m"], ["Condutor", "3 polegadas", "6"]]);
   const view = sheet();
+  expect(view.container.textContent).not.toContain("Suprema");
+  fireEvent.click(screen.getByLabelText("Itens do orçamento (sem valores)"));
   expect(view.container.textContent).toContain("Suprema · 1200 x 1000 · Temperado 8 mm · Branco");
   expect(view.container.textContent).not.toContain("R$");
 });
@@ -34,6 +36,9 @@ test("a ficha de conferência mostra QR, fotos e vídeos, e cada um pode ser tir
   sheet();
   expect(screen.getByText("Ficha de conferência · VEN-2026-00001")).toBeTruthy();
   expect(screen.getByAltText("QR code da ficha")).toBeTruthy();
+  expect(screen.queryByAltText("fachada.jpg")).toBeNull();
+  expect(screen.queryByAltText("QR code do vídeo obra.mp4")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Fotos")); fireEvent.click(screen.getByLabelText("Vídeos"));
   expect(screen.getByAltText("fachada.jpg")).toBeTruthy();
   expect(screen.getByAltText("QR code do vídeo obra.mp4")).toBeTruthy();
   for (const label of ["Fotos", "Vídeos", "QR code"]) fireEvent.click(screen.getByLabelText(label));
@@ -44,6 +49,7 @@ test("a ficha de conferência mostra QR, fotos e vídeos, e cada um pode ser tir
 
 test("item digitado na ficha continua lá depois de fechar a tela", () => {
   sheet();
+  fireEvent.click(screen.getByLabelText("Itens do orçamento (sem valores)"));
   fireEvent.click(screen.getByRole("button", { name: "Adicionar item" }));
   fireEvent.change(screen.getByLabelText("Descrição e medidas"), { target: { value: "Porta 900 x 2100" } });
   cleanup();
