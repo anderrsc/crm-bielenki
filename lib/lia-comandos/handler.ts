@@ -366,7 +366,7 @@ async function confirm(ctx: CommandContext, sender: CommandSender, log: LogRow) 
       return;
     }
     if (log.op === "avisar") {
-      const text = await sendAfterYes(ctx.db, ctx.companyId, sender.profileId, f.message_ids as string[]);
+      const text = await sendAfterYes(ctx.db, ctx.companyId, sender.profileId, f.message_ids as string[], typeof f.body === "string" ? f.body : null);
       await markDone({ result: { message_ids: f.message_ids } });
       await ctx.reply(text);
       return;

@@ -1,7 +1,7 @@
 // Envio de texto pelo WhatsApp (Meta oficial ou Evolution). Somente no servidor.
 import { decryptSecret } from "@/lib/encrypt";
 import { safeExternalUrl } from "@/lib/safe-url";
-import { whatsappTarget } from "@/lib/whatsapp/phone";
+import { brMobileAlternative, digitsOnly, whatsappTarget } from "@/lib/whatsapp/phone";
 
 export type WhatsAppProvider = "meta" | "evolution";
 export type WhatsAppCredentials = {
@@ -57,14 +57,24 @@ export async function sendWhatsAppText(c: WhatsAppCredentials, to: string, body:
     if (!c.evolutionUrl || !c.evolutionInstance) throw new WhatsAppSendError("WhatsApp (Evolution) não configurado.");
     const base = safeExternalUrl(c.evolutionUrl);
     if (!base) throw new WhatsAppSendError("URL da Evolution API inválida: use um endereço HTTPS público.");
-    const response = await fetch(`${base}/message/sendText/${encodeURIComponent(c.evolutionInstance)}`, {
+    const send = (number: string) => fetch(`${base}/message/sendText/${encodeURIComponent(c.evolutionInstance)}`, {
       redirect: "error",
       method: "POST",
       signal: AbortSignal.timeout(20000),
       headers: { apikey: c.evolutionKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ number: to, text: body,
+      body: JSON.stringify({ number, text: body,
         ...(opts.quoted ? { quoted: { key: { id: opts.quoted.id, fromMe: opts.quoted.fromMe }, message: { conversation: opts.quoted.text } } } : {}) }),
     });
+    let response = await send(to);
+    // "Número não existe no WhatsApp": muitos celulares (DDD 47 e outros) estão no WhatsApp
+    // sem o 9, ou o cadastro está sem ele. Tenta uma vez com o 9 a mais/a menos.
+    if (response.status === 400) {
+      const detail = await response.text().catch(() => "");
+      const alternative = /"exists"\s*:\s*false/.test(detail) ? brMobileAlternative(digitsOnly(to)) : null;
+      if (!alternative) throw new WhatsAppSendError(`Evolution API HTTP 400${/"exists"\s*:\s*false/.test(detail) ? ": este número não tem WhatsApp" : ""}`);
+      response = await send(alternative);
+      if (response.status === 400) throw new WhatsAppSendError("Este número não tem WhatsApp (tentei com e sem o 9). Confira o telefone no cadastro do cliente.");
+    }
     if (!response.ok) throw new WhatsAppSendError(`Evolution API HTTP ${response.status}`);
     const data = await response.json().catch(() => null);
     return data?.key?.id ?? null;

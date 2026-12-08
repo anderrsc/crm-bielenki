@@ -81,3 +81,16 @@ test('depois do sim a Lia envia so o que conseguiu travar', async () => {
   expect(await sendAfterYes(db, 'c', 'p', ['1', '2'])).toBe('✅ Enviado para: Ana.');
   expect(mocks.sent).toHaveLength(1);
 });
+
+test('Lia acha o cliente pelo nome curto ou aproximado e troca o nome da saudação', async () => {
+  const { splitGreetingName, renameGreeting } = await import('@/lib/lia-comandos/pos-instalacao');
+  const db = fakeDb({ os_messages: [message('1', 'Gb Incorporadora e Construtora Ltda'), message('2', 'Beber Administradora de Bens Ltda'), message('3', 'Guilherme Trizotto')] }, () => null);
+  expect((await prepareNotice(db, 'c', 'GB Incorporadora de bens')).fields).toEqual({ message_ids: ['1'] });
+  expect((await prepareNotice(db, 'c', 'GB')).fields).toEqual({ message_ids: ['1'] });
+  expect((await prepareNotice(db, 'c', 'guil')).fields).toEqual({ message_ids: ['3'] });
+  expect(splitGreetingName('GB Incorporadora de bens com nome de jeferson')).toEqual({ rest: 'GB Incorporadora de bens', greetingName: 'Jeferson' });
+  expect(renameGreeting('Olá, Gb! Aqui é da Marquinhos.', 'Jeferson')).toBe('Olá, Jeferson! Aqui é da Marquinhos.');
+  const plan = await prepareNotice(db, 'c', 'GB com nome de Jeferson');
+  expect(plan.fields).toMatchObject({ message_ids: ['1'] });
+  expect(String((plan.fields as { body: string }).body)).toMatch(/^Olá, Jeferson!/);
+});

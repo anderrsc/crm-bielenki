@@ -138,6 +138,6 @@ test("manutencao concluida abre acompanhamento; funcoes do servidor nao ficam ab
   await row("select os_confirm_satisfaction((select id from os_closings where service_id=$1))", [s]);
   await pay(entry, 120);
   expect(await row("select stage from os_closings where service_id=$1", [s])).toEqual({ stage: "concluido" });
-  for (const fn of ["os_lia_claim_message(uuid,uuid,uuid)", "os_lia_confirm(uuid,uuid,uuid)", "os_message_result(uuid,text)", "os_queue_installed(uuid)", "os_collect_reminders()"])
+  for (const fn of ["os_lia_claim_message(uuid,uuid,uuid,text)", "os_lia_confirm(uuid,uuid,uuid)", "os_message_result(uuid,text)", "os_queue_installed(uuid)", "os_collect_reminders()"])
     expect(await row("select has_function_privilege('anon',$1,'execute') a, has_function_privilege('authenticated',$1,'execute') b", [`public.${fn}`])).toEqual({ a: false, b: false });
 });
