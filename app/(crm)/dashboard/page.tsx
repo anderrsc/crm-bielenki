@@ -64,24 +64,24 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
   const sp   = searchParams ? await searchParams : {};
   const financialDb = await getRequestClient();
   // Consultas em paralelo (o banco fica longe do servidor: cada uma em fila soma uma ida e volta).
-  const roleResult = process.env.NEXT_PUBLIC_SUPABASE_URL ? await financialDb.rpc("current_user_roles") : {data:null};
-  const roles = Array.isArray(roleResult.data)?roleResult.data as string[]:[];
-  const wanted = defaultDashboardTab(roles,sp.aba);
   const loadProfile = async () => {
     const u = await getAuthUser(financialDb);
     return u ? ((await financialDb.from("profiles").select("full_name").eq("id", u.id).maybeSingle()).data?.full_name as string | undefined) : undefined;
   };
-  if(wanted==="trabalho" && process.env.NEXT_PUBLIC_SUPABASE_URL){
-    const [access,name]=await Promise.all([financialDb.rpc("viewable_resources",{p_resources:moduleResources}),loadProfile()]);
+  // O que não depende do cargo já sai junto com a consulta dos cargos (uma ida ao banco a menos).
+  const hasDb = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const profileP = loadProfile();
+  const accessP = hasDb ? financialDb.rpc("has_table_access", {resource:"financial_entries",action:"select"}) : Promise.resolve({ data: null });
+  const sourcesP = loadLeadSources();
+  const roleResult = hasDb ? await financialDb.rpc("current_user_roles") : {data:null};
+  const roles = Array.isArray(roleResult.data)?roleResult.data as string[]:[];
+  const wanted = defaultDashboardTab(roles,sp.aba);
+  if(wanted==="trabalho" && hasDb){
+    const [access,name]=await Promise.all([financialDb.rpc("viewable_resources",{p_resources:moduleResources}),profileP]);
     const allowed = !access.error&&Array.isArray(access.data)?access.data as string[]:[];
     return <DashboardWorkHome name={name??"equipe"} roles={roles} allowed={allowed}/>;
   }
-  const [accessRes, firstData, sources, firstName] = await Promise.all([
-    financialDb.rpc("has_table_access", {resource:"financial_entries",action:"select"}),
-    loadDashboard(wanted),
-    loadLeadSources(),
-    loadProfile(),
-  ]);
+  const [accessRes, firstData, sources, firstName] = await Promise.all([accessP, loadDashboard(wanted), sourcesP, profileP]);
   const canViewFinancial = accessRes.data === true;
   const aba = wanted === "financeiro" && !canViewFinancial ? "geral" : wanted;
   // Sem permissão para a aba Financeiro: os números dela não são mostrados; carrega a geral.
