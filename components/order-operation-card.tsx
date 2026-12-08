@@ -1,10 +1,12 @@
 import { CalendarClock, CheckCircle2, Ruler, Scissors } from "lucide-react";
 import { SubmitButton } from "@/components/submit-button";
 import { answerMeasureDecision, finishMeasureCheck, releaseCut, scheduleMeasureCheck, validateMeasures } from "@/app/(crm)/order-operation-actions";
-import { shortDate, todayISO } from "@/lib/utils";
+import Link from "next/link";
+import { money, shortDate, todayISO } from "@/lib/utils";
 
 export type OrderOperation = {
   order_id: string; op_stage: string | null; cut_released_at?: string | null;
+  entry?: { required: number; paid: number; open: number; blocked: boolean; entry_id: string | null; override_reason: string | null; override_by: string | null; override_at: string | null } | null;
   check?: { status: string; scheduled_at: string | null; responsible_name?: string | null; notes?: string | null } | null;
 };
 export type Person = { id: string; full_name: string };
@@ -74,14 +76,22 @@ export function OrderOperationCard({ op, people, canUpdate, isManager, back, com
 
     {stage === "aguardando_liberacao_corte" && <>
       <p className="mt-2 text-sm">As medidas estão confirmadas. Confirme quando o pedido for enviado para corte (confirmar medidas não significa que as peças já foram cortadas).</p>
-      {canUpdate ? <form action={releaseCut} className="mt-4 grid gap-3 sm:grid-cols-2">{hidden}
+      {op.entry?.blocked && <div className="mt-3 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900" role="alert">
+        <p className="font-semibold">Corte bloqueado: a entrada de {money(op.entry.open)} ainda não foi recebida.</p>
+        <p className="mt-1">Combinado de entrada: {money(op.entry.required)} · já recebido: {money(op.entry.paid)}. Registre o pagamento no financeiro e o corte é liberado sozinho.{op.entry.entry_id && <> <Link className="underline" href={`/financeiro/lancamento/${op.entry.entry_id}`}>Abrir o lançamento</Link></>}</p>
+        {isManager && canUpdate && <form action={releaseCut} className="mt-3 grid gap-2">{hidden}
+          <label><span className="label">Justificativa para liberar sem a entrada (fica registrada e aparece na OP)</span><input name="override_reason" required minLength={5} maxLength={500} className="field" placeholder="Ex.: cliente antigo, paga na entrega"/></label>
+          <SubmitButton className="button-ghost">Liberar o corte mesmo assim (gerente)</SubmitButton></form>}
+      </div>}
+      {canUpdate && !op.entry?.blocked ? <form action={releaseCut} className="mt-4 grid gap-3 sm:grid-cols-2">{hidden}
         <label><span className="label">Data da liberação</span><input type="date" name="date" className="field" defaultValue={todayISO()} /></label>
         {responsible}{notes("Ex.: cortar primeiro as peças da fachada")}
         <SubmitButton className="button sm:col-span-2"><span className="inline-flex items-center gap-2"><Scissors size={16} /> Confirmar envio para corte</span></SubmitButton>
-      </form> : <p className="mt-3 text-sm text-ink/60">Seu acesso não permite liberar para corte.</p>}
+      </form> : !op.entry?.blocked && <p className="mt-3 text-sm text-ink/60">Seu acesso não permite liberar para corte.</p>}
     </>}
 
-    {stage === "liberado_corte" && <p className="mt-2 text-sm">Liberado para corte{op.cut_released_at ? ` em ${shortDate(op.cut_released_at)}` : ""}. Acompanhe as etapas na aba Produção.</p>}
+    {stage === "liberado_corte" && <><p className="mt-2 text-sm">Liberado para corte{op.cut_released_at ? ` em ${shortDate(op.cut_released_at)}` : ""}. Acompanhe as etapas na aba Produção.</p>
+      {op.entry?.override_at && <p className="mt-2 rounded-lg bg-amber-100 p-2 text-sm text-amber-900">Liberado <b>sem a entrada recebida</b> por {op.entry.override_by ?? "gerente"} em {shortDate(op.entry.override_at)}. Motivo: {op.entry.override_reason}</p>}</>}
 
     {canUpdate && stage !== "aguardando_decisao" && stage !== "aguardando_conferencia" && <form action={answerMeasureDecision} className="mt-4">{hidden}
       <input type="hidden" name="needs" value="sim" /><input type="hidden" name="redo" value="1" />

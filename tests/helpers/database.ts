@@ -27,5 +27,7 @@ export async function createTestDatabase(options: { before?: string } = {}) {
     try { await db.exec(sql); }
     catch (error) { await db.close(); throw new Error(`Migration ${file}: ${String(error)}`); }
   }
+  // Baterias antigas aprovam orçamentos incompletos; a trava de aprovação (CRM-006) é testada à parte, ligando-a de novo.
+  await db.exec("set app.pular_travas_aprovacao = 'on'");
   return db;
 }

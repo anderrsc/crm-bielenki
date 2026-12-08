@@ -1,4 +1,5 @@
 import { quoteFileName } from "@/lib/quote-file-name";
+import { QuoteApprovalPanel } from "@/components/quote-approval-panel";
 import { OriginBack } from "@/components/origin-memory";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -13,7 +14,7 @@ import { AuthorSignature } from "./brand-logo";
 import Link from "next/link";
 import { Calculator, CheckCircle2, Printer, Send } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
-import { approveQuote, deleteQuote, duplicateQuote, markQuoteSent, revertQuoteApproval } from "@/app/(crm)/actions";
+import { deleteQuote, duplicateQuote, markQuoteSent, revertQuoteApproval } from "@/app/(crm)/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { SubmitButton } from "@/components/submit-button";
 import { diluteTravel } from "@/lib/quote-travel-dilution";
@@ -357,18 +358,12 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
               </button>
             </form>
           )}
-          {quote.status !== "aprovado" && (
-            <form>
-              <input type="hidden" name="quote_id" value={id} />
-              <ConfirmButton formAction={approveQuote} className="button-ghost" message="Aprovar gera venda, pedido, produção e conta a receber. Confirmar aprovação?">
-                <CheckCircle2 className="h-4 w-4" /> Aprovar orçamento
-              </ConfirmButton>
-            </form>
-          )}
+          {quote.status !== "aprovado" && <a className="button-ghost" href="#aprovacao"><CheckCircle2 className="h-4 w-4" /> Aprovar orçamento</a>}
         </div>
       </div>}
 
       {!printOnly && error && <p className="no-print mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {!printOnly && quote.status !== "aprovado" && <QuoteApprovalPanel quoteId={id} />}
       {!printOnly && isGutter && (quote.status !== "aprovado" ? <QuoteAluminumCost quoteId={id} /> : <ApprovedQuoteAluminumCost quoteId={id} />)}
 
       {!printOnly && <><QuoteInstallationDuration quoteId={id} minutes={quote.installation_duration_minutes??null}/><QuoteTeamFields quoteId={id} people={team} measurerId={quote.measurer_id ?? null} measurerName={quote.measurer_name ?? null} outsideMeasurers={outsideMeasurers} attendantId={quote.attendant_id ?? null} /></>}

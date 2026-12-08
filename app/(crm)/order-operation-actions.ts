@@ -60,6 +60,6 @@ export async function validateMeasures(form: FormData) {
 export async function releaseCut(form: FormData) {
   const date = String(form.get("date") || "");
   if (date && !validIsoDate(date)) redirect(`${q(target(form))}erro=Data+inválida`);
-  await run(form, "order_release_cut", { p_order_id: orderId(form), p_responsible: optionalId(form.get("responsible_id")), p_notes: text(form.get("notes")), p_date: date || null },
+  await run(form, "order_release_cut", { p_order_id: orderId(form), p_responsible: optionalId(form.get("responsible_id")), p_notes: text(form.get("notes")), p_date: date || null, p_override_reason: text(form.get("override_reason")) },
     "Pedido liberado para corte.");
 }

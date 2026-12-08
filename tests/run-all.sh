@@ -26,6 +26,8 @@ trap cleanup EXIT
 
 echo "==> banco $TEST_DB"
 psql "$PG_ADMIN_URL" -q -c "drop database if exists $TEST_DB" -c "create database $TEST_DB"
+# Baterias antigas aprovam orçamentos incompletos: a trava de aprovação (CRM-006) fica desligada só neste banco.
+psql "$PG_ADMIN_URL" -q -c "alter database $TEST_DB set app.pular_travas_aprovacao = 'on'"
 tests/db/apply-migrations.sh > "$WORK/migrations.log" || { cat "$WORK/migrations.log"; exit 1; }
 echo "    $(grep -c '^ok' "$WORK/migrations.log") migrations aplicadas"
 
@@ -65,7 +67,7 @@ echo "==> verificando consultas do codigo contra o banco"
 node tests/static/check-queries.mjs
 
 echo "==> testes do banco"
-node --test --test-concurrency=1 --test-reporter=spec tests/db/db.test.mjs tests/db/integridade.test.mjs tests/db/dados-teste.test.mjs
+node --test --test-concurrency=1 --test-reporter=spec tests/db/db.test.mjs tests/db/integridade.test.mjs tests/db/dados-teste.test.mjs tests/db/travas-aprovacao.test.mjs tests/db/corte-entrada.test.mjs
 
 echo "==> build e start do Next"
 npx next build > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; }

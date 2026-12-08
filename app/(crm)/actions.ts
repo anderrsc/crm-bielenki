@@ -347,11 +347,23 @@ export async function updateCompanyIdentity(formData: FormData) {
 export async function approveQuote(formData: FormData) {
   const db = await createClient();
   const quoteId = String(formData.get("quote_id"));
-  const dueDate = String(formData.get("due_date") || "") || null;
   if (!z.string().uuid().safeParse(quoteId).success) redirect("/orcamentos?erro=Orçamento inválido");
-  if (dueDate && !validIsoDate(dueDate)) redirect(`/orcamentos/${quoteId}?erro=${encodeURIComponent("Data de vencimento inválida")}`);
-  const { data, error } = await db.rpc("approve_quote", { p_quote_id: quoteId, p_due_date: dueDate });
-  if (error) redirect(`/orcamentos/${quoteId}?erro=${encodeURIComponent(error.message)}`);
+  const back = (msg: string): never => redirect(`/orcamentos/${quoteId}?erro=${encodeURIComponent(msg)}#aprovacao`);
+  const date = (k: string) => { const v = String(formData.get(k) || "").trim(); if (v && !validIsoDate(v)) back("Data inválida. Confira dia, mês e ano."); return v || null; };
+  const num = (k: string) => { const v = String(formData.get(k) || "").replace(",", ".").trim(); return v === "" ? null : Number(v); };
+  const method = String(formData.get("payment_method") || "");
+  const entry = num("entry_percent"), parts = num("installments_count");
+  if (entry !== null && (!Number.isFinite(entry) || entry < 0 || entry > 100)) back("A entrada deve ficar entre 0% e 100%.");
+  if (parts !== null && (!Number.isInteger(parts) || parts < 0 || parts > 60)) back("Informe de 0 a 60 parcelas.");
+  // Salva o que foi combinado e só então aprova: o banco confere tudo e devolve o que falta.
+  const { error: saveError } = await db.from("quotes").update({
+    payment_method: ["pix", "cartao", "cheque", "dinheiro", "transferencia"].includes(method) ? method : null,
+    entry_percent: entry, entry_due_date: date("entry_due_date"), installments_count: parts, first_due_date: date("first_due_date"),
+    production_deadline: date("production_deadline"), installation_date: date("installation_date"),
+  }).eq("id", quoteId);
+  if (saveError) back(friendlyError(saveError.message) ?? saveError.message);
+  const { data, error } = await db.rpc("approve_quote", { p_quote_id: quoteId, p_external_confirmed: formData.get("external_confirmed") === "1" });
+  if (error) back((friendlyError(error.message) ?? error.message).replace(/^Faltam dados para aprovar: /, "Faltam dados para aprovar. "));
   revalidatePath("/orcamentos"); redirect(`/vendas/${data}?ok=${encodeURIComponent("Pedido fechado. A ordem de serviço entrou na fila de impressão (Operação › Ordens de serviço).")}`);
 }
 

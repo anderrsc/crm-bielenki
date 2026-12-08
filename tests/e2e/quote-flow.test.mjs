@@ -201,7 +201,7 @@ test("duplicar e excluir orcamento", async () => {
 
 test("aprovar orcamento gera venda, pedido e conta a receber", async () => {
   await page.goto(`${BASE}/orcamentos/${state.quoteId}`, { waitUntil: "networkidle0" });
-  await clickAndWait(page, "Aprovar orçamento");
+  await clickAndWait(page, "Salvar e aprovar orçamento");
   await noProblem("aprovar");
   assert.match(page.url(), /\/vendas\/[0-9a-f-]{36}/);
   state.saleId = page.url().match(/vendas\/([0-9a-f-]{36})/)[1];

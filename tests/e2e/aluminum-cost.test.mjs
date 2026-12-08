@@ -45,7 +45,7 @@ test('PDF do cliente não inclui o custo interno do alumínio',async()=>{
  assert.doesNotMatch(text,/Previsão de custo do alumínio|custo previsto no fechamento|preço preservado neste pedido/i);
 });
 test('aprovação grava custo no pedido e reajuste do kg preserva o fechamento anterior',async()=>{
- await page.goto(`${BASE}/orcamentos/${quoteId}`,{waitUntil:'networkidle0'});await clickAndWait(page,'Aprovar orçamento');assert.equal(await pageProblem(page),null);
+ await page.goto(`${BASE}/orcamentos/${quoteId}`,{waitUntil:'networkidle0'});await clickAndWait(page,'Salvar e aprovar orçamento');assert.equal(await pageProblem(page),null);
  const snapshot=(await db.query('select o.id,o.expected_cost,a.total_cost,a.aluminum_kg from orders o join order_aluminum_costs a on a.order_id=o.id where a.quote_id=$1',[quoteId])).rows[0];
  assert.ok(snapshot);assert.equal(Number(snapshot.aluminum_kg),2.71);assert.equal(Number(snapshot.expected_cost),27.1);
  await page.goto(`${BASE}/pedidos/${snapshot.id}`,{waitUntil:'networkidle0'});assert.ok((await page.$eval('body',el=>el.innerText)).includes('Alumínio · custo previsto no fechamento'));
