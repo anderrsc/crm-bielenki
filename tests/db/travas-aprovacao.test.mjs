@@ -21,8 +21,8 @@ async function inTx(fn) {
   } finally { await db.query("rollback"); }
 }
 const phone = () => "4798" + Math.floor(1000000 + Math.random() * 8999999);
-async function quote({ phoneValue = phone(), address = "Rua das Flores, 10", total = 1000, terms = true, test = false } = {}) {
-  const st = (await db.query("select id from sale_types where company_id=$1 limit 1", [company])).rows[0].id;
+async function quote({ phoneValue = phone(), address = "Rua das Flores, 10", total = 1000, terms = true, test = false, saleType = null } = {}) {
+  const st = (await db.query(saleType ? "select id from sale_types where company_id=$1 and name=$2" : "select id from sale_types where company_id=$1 limit 1", saleType ? [company, saleType] : [company])).rows[0].id;
   const cli = (await db.query("insert into clients(company_id,name,phone,address,is_test) values($1,$2,$3,$4,$5) returning id", [company, "Cliente Trava " + Math.random(), phoneValue, address, test])).rows[0].id;
   const q = (await db.query("insert into quotes(company_id,quote_number,client_id,sale_type_id,subtotal) values($1,$2,$3,$4,$5) returning id", [company, "ORC-T-" + Math.random().toString(36).slice(2, 8), cli, st, total])).rows[0].id;
   await db.query("insert into quote_items(company_id,quote_id,product,unit,quantity,unit_price,item_type) values($1,$2,'Calha','m',1,$3,'calha')", [company, q, total]);
@@ -71,4 +71,19 @@ test("aprovar duas vezes mantém uma venda e um conjunto de parcelas", () => inT
   const b = (await db.query("select approve_quote($1) id", [q])).rows[0].id;
   assert.equal(a, b);
   assert.equal((await db.query("select count(*)::int n from financial_installments i join financial_entries f on f.id=i.financial_entry_id where f.sale_id=$1", [a])).rows[0].n, 3);
+}));
+
+test("venda para retirar na empresa não exige endereço da obra nem data de instalação", () => inTx(async () => {
+  const q = await quote({ saleType: "Venda de calhas dobradas na hora", address: "", terms: false });
+  assert.deepEqual(await issues(q), ["payment_method", "entry_percent", "installments_count", "first_due_date", "production_deadline"]);
+  await db.query(`update quotes set payment_method='pix', entry_percent=100, entry_due_date=current_date, installments_count=0,
+    production_deadline=current_date+1, sent_at=now() where id=$1`, [q]);
+  assert.deepEqual(await issues(q), []);
+  assert.ok((await db.query("select approve_quote($1) id", [q])).rows[0].id);
+}));
+
+test("venda instalada continua exigindo endereço e data de instalação", () => inTx(async () => {
+  const q = await quote({ saleType: "Calhas instaladas", address: "", terms: false });
+  const campos = await issues(q);
+  assert.ok(campos.includes("endereco")); assert.ok(campos.includes("installation_date"));
 }));

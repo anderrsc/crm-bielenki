@@ -8,6 +8,7 @@ type Issue = { campo: string; mensagem: string };
 type Terms = {
   payment_method: string | null; entry_percent: number | null; entry_due_date: string | null; installments_count: number | null;
   client_id: string | null; client_site_id: string | null;
+  sale_types: { requires_installation: boolean | null; requires_production: boolean | null } | null;
   first_due_date: string | null; production_deadline: string | null; installation_date: string | null; sent_at: string | null; total: number | null;
 };
 const METHODS: Array<[string, string]> = [["pix", "Pix"], ["cartao", "Cartão"], ["cheque", "Cheque"], ["dinheiro", "Dinheiro"], ["transferencia", "Transferência"]];
@@ -20,12 +21,14 @@ export async function QuoteApprovalPanel({ quoteId }: { quoteId: string }) {
   const db = await getRequestClient();
   const [{ data: issuesRaw, error: issuesError }, { data: terms, error: termsError }] = await Promise.all([
     db.rpc("quote_approval_issues", { p_quote_id: quoteId }),
-    db.from("quotes").select("payment_method,entry_percent,entry_due_date,installments_count,first_due_date,production_deadline,installation_date,sent_at,total,client_id,client_site_id").eq("id", quoteId).single(),
+    db.from("quotes").select("payment_method,entry_percent,entry_due_date,installments_count,first_due_date,production_deadline,installation_date,sent_at,total,client_id,client_site_id,sale_types(requires_installation,requires_production)").eq("id", quoteId).single(),
   ]);
   // Se o banco não respondeu, nunca diz "tudo certo": avisa e não oferece aprovar às cegas.
   const unavailable = !!issuesError || !!termsError || !Array.isArray(issuesRaw);
   const issues = (Array.isArray(issuesRaw) ? issuesRaw : []) as Issue[];
   const t = (terms ?? {}) as Terms;
+  // Venda para retirar na empresa: sem instalação. O banco já não cobra endereço nem data de instalação.
+  const pickup = t.sale_types?.requires_installation === false;
   const missing = new Set(issues.map((i) => i.campo));
   const href = (campo: string) => `#${FIELD_ID[campo] ?? `aprov-${campo}`}`;
   return <section id="aprovacao" className="no-print mb-4 rounded-xl border border-ink/10 p-4">
@@ -54,10 +57,10 @@ export async function QuoteApprovalPanel({ quoteId }: { quoteId: string }) {
         <input name="installments_count" type="number" min={0} max={60} className="field mt-1 w-full" defaultValue={t.installments_count ?? ""}/></label>
       <label id="aprov-first_due_date" className="text-sm">Vencimento da 1ª parcela (as demais, de mês em mês)
         <input name="first_due_date" type="date" className="field mt-1 w-full" defaultValue={t.first_due_date ?? ""}/></label>
-      <label id="aprov-production_deadline" className="text-sm">Prazo de produção
+      <label id="aprov-production_deadline" className="text-sm">{pickup ? "Data de retirada (prazo de produção)" : "Prazo de produção"}
         <input name="production_deadline" type="date" className="field mt-1 w-full" defaultValue={t.production_deadline ?? ""}/></label>
-      <label id="aprov-installation_date" className="text-sm">Data prevista de instalação
-        <input name="installation_date" type="date" className="field mt-1 w-full" defaultValue={t.installation_date ?? ""}/></label>
+      {!pickup && <label id="aprov-installation_date" className="text-sm">Data prevista de instalação
+        <input name="installation_date" type="date" className="field mt-1 w-full" defaultValue={t.installation_date ?? ""}/></label>}
       {!t.sent_at && <label className="flex items-start gap-2 text-sm sm:col-span-2 lg:col-span-3"><input type="checkbox" name="external_confirmed" value="1" className="mt-1"/>
         <span>Este orçamento ainda não foi enviado. Confirmo que o cliente aprovou <b>fora do sistema</b> (isso fica registrado no histórico).</span></label>}
       <div className="sm:col-span-2 lg:col-span-3">
