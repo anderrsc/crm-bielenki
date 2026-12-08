@@ -27,6 +27,8 @@ const extractedItemSchema = z.object({
   quantity: num.catch(1),
   // Common
   value_total: num.catch(0),
+  // Texto da linha como está no orçamento (confere o tipo de rufo no código).
+  original: z.string().nullable().catch(null),
 });
 
 const quoteSchema = z.object({
@@ -46,11 +48,12 @@ Extraia os dados e responda SOMENTE um JSON neste formato exato:
 Para cada item do orçamento identifique:
 - "kind": "fabricado" para calhas, rufos e pingadeiras; "especial" para acessórios, condutores, serviços e outros
 - Para FABRICADOS: "category" (exatamente: "Calhas", "Rufos" ou "Pingadeiras"), "product" (use a lista abaixo), "thickness" (ex: "0.5mm"), "cut" (ex: "350 mm"), "color" (ex: "Aluminio Natural"), "meters_total" (total de metros da linha), "value_total" (valor total da linha)
+- "original": o texto do produto exatamente como está na linha do orçamento (ex.: "RUFO EM ALUMÍNIO 0.5MM C/350MM")
 - Para ESPECIAIS: "item_type" (exatamente: "Condutores", "Acessórios", "Serviços" ou "Itens Especiais"), "special_product" (use a lista abaixo), "special_unit" (ex: "unidade" ou "metro"), "quantity" (quantidade), "value_total" (valor total)
 
 Produtos FABRICADOS aceitos:
   Calhas: "Calha de Beiral", "Calha Platibanda", "Calha Coletora", "Calha Água Furtada"
-  Rufos: "Rufo com Pingadeira", "Rufo Chapéu", "Rufo de Acabamento", "Rufo de Cumeeira", "Rufo Sobre Calha", "Rufo para Chaminé"
+  Rufos: "Rufo convencional", "Rufo com Pingadeira", "Rufo Chapéu", "Rufo de Acabamento", "Rufo de Cumeeira", "Rufo Sobre Calha", "Rufo para Chaminé"
   Pingadeiras: "Pingadeira", "Pingadeira de Marquise"
 
 Produtos ESPECIAIS aceitos:
@@ -60,7 +63,8 @@ Produtos ESPECIAIS aceitos:
 Mapeamentos comuns:
   "CALHA DE BEIRAL", "CALHA BEIRAL" → category "Calhas", product "Calha de Beiral"
   "CALHA PLATIBANDA" → category "Calhas", product "Calha Platibanda"
-  "RUFO" (genérico ou de acabamento) → category "Rufos", product "Rufo de Acabamento"
+  "RUFO" sem dizer o tipo (ex.: "RUFO EM ALUMÍNIO 0.5MM C/350MM") → category "Rufos", product "Rufo convencional"
+  "RUFO DE ACABAMENTO", "ACABAMENTO DE TELHA" → category "Rufos", product "Rufo de Acabamento"
   "RUFO COM PINGADEIRA" → category "Rufos", product "Rufo com Pingadeira"
   "TUBO VEDANTE", "P.U", "PU", "VEDANTE" → item_type "Acessórios", special_product "Tubo Vedante PU MS40"
   "CONDUTOR", "CANO DE CHUVA" → item_type "Condutores"
@@ -148,6 +152,15 @@ export type ImportedSpecialItem = {
   unit_price: number;
 };
 
+// Palavras que dizem qual é o rufo. Sem nenhuma delas, "rufo" é sempre o convencional.
+const RUFO_TYPE = /(acabamento|cumeeira|pingadeira|chap[eé]u|sobre ?calha|sobrecalha|chamin[eé]|testeira|condutor|colarinho|[aá]gua furtada|externo|interno|marquise)/i;
+/** Linha que diz só "rufo" (sem tipo) vira "Rufo convencional", mesmo que a IA tenha escolhido outro. */
+export function rufoProduct(original: string | null | undefined, product: string): string {
+  const text = String(original ?? "");
+  if (!/\brufos?\b/i.test(text) || /^pingadeira/i.test(text.trim())) return product;
+  return RUFO_TYPE.test(text) ? product : "Rufo convencional";
+}
+
 export function quoteItems(data: QuoteData): { items: ImportedGutterItem[]; specialItems: ImportedSpecialItem[] } {
   const items: ImportedGutterItem[] = [];
   const specialItems: ImportedSpecialItem[] = [];
@@ -157,7 +170,7 @@ export function quoteItems(data: QuoteData): { items: ImportedGutterItem[]; spec
       const unit_price = Math.round(((raw.value_total ?? 0) / meters) * 100) / 100;
       items.push({
         category: raw.category,
-        product: raw.product,
+        product: raw.category === "Rufos" ? rufoProduct(raw.original, raw.product) : raw.product,
         thickness: raw.thickness ?? "0.5mm",
         cut: raw.cut ?? "200 mm",
         color: raw.color ?? "Aluminio Natural",
