@@ -15,20 +15,24 @@ const FIELD_ID: Record<string, string> = { cliente: "cliente-orcamento", telefon
 
 export async function QuoteApprovalPanel({ quoteId }: { quoteId: string }) {
   const db = await getRequestClient();
-  const [{ data: issuesRaw }, { data: terms }] = await Promise.all([
+  const [{ data: issuesRaw, error: issuesError }, { data: terms, error: termsError }] = await Promise.all([
     db.rpc("quote_approval_issues", { p_quote_id: quoteId }),
     db.from("quotes").select("payment_method,entry_percent,entry_due_date,installments_count,first_due_date,production_deadline,installation_date,sent_at,total").eq("id", quoteId).single(),
   ]);
-  const issues = (issuesRaw ?? []) as Issue[];
+  // Se o banco não respondeu, nunca diz "tudo certo": avisa e não oferece aprovar às cegas.
+  const unavailable = !!issuesError || !!termsError || !Array.isArray(issuesRaw);
+  const issues = (Array.isArray(issuesRaw) ? issuesRaw : []) as Issue[];
   const t = (terms ?? {}) as Terms;
   const href = (campo: string) => `#${FIELD_ID[campo] ?? `aprov-${campo}`}`;
   return <section id="aprovacao" className="no-print mb-4 rounded-xl border border-ink/10 p-4">
     <h2 className="text-lg font-semibold">Aprovação do orçamento</h2>
-    {issues.length > 0
+    {unavailable
+      ? <p className="mt-2 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert"><AlertCircle className="h-4 w-4"/>Não consegui conferir os dados deste orçamento agora. Atualize a página; se continuar, avise o suporte.</p>
+      : issues.length > 0
       ? <div className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status"><p className="flex items-center gap-2 font-semibold"><AlertCircle className="h-4 w-4"/>Falta para aprovar:</p>
           <ul className="mt-1 list-disc pl-5">{issues.map((i) => <li key={i.campo + i.mensagem}><a className="underline" href={href(i.campo)}>{i.mensagem}</a></li>)}</ul></div>
       : <p className="mt-2 flex items-center gap-2 text-sm text-green-800"><CheckCircle2 className="h-4 w-4"/>Tudo certo para aprovar.</p>}
-    <form className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {!unavailable && <form className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <input type="hidden" name="quote_id" value={quoteId}/>
       <label id="aprov-payment_method" className="text-sm">Forma de pagamento (escolha uma)
         <select name="payment_method" className="field mt-1 w-full" defaultValue={t.payment_method ?? ""}><option value="">Escolher…</option>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
@@ -48,6 +52,6 @@ export async function QuoteApprovalPanel({ quoteId }: { quoteId: string }) {
         <span>Este orçamento ainda não foi enviado. Confirmo que o cliente aprovou <b>fora do sistema</b> (isso fica registrado no histórico).</span></label>}
       <div className="sm:col-span-2 lg:col-span-3">
         <ConfirmButton formAction={approveQuote} className="button" message="Aprovar gera venda, pedido, produção e as parcelas combinadas. Confirmar aprovação?"><CheckCircle2 className="h-4 w-4"/> Salvar e aprovar orçamento</ConfirmButton></div>
-    </form>
+    </form>}
   </section>;
 }
