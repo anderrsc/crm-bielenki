@@ -31,6 +31,15 @@ jobs:
           \echo '== consultas mais chamadas — top 25'
           select calls, rows, left(regexp_replace(query, '\s+', ' ', 'g'), 220) as consulta
             from pg_stat_statements order by calls desc limit 25;
+          \echo '== consultas que mais tempo gastam no banco (soma) — top 20'
+          select calls, round(total_exec_time::numeric/1000) seg_total, round(mean_exec_time::numeric,1) ms_media, rows,
+                 left(regexp_replace(query, '\s+', ' ', 'g'), 200) as consulta
+            from pg_stat_statements where query not ilike '%pg_stat_statements%'
+           order by total_exec_time desc limit 20;
+          \echo '== consultas mais lentas por chamada (com 50+ chamadas) — top 15'
+          select calls, round(mean_exec_time::numeric,1) ms_media, left(regexp_replace(query, '\s+', ' ', 'g'), 200) as consulta
+            from pg_stat_statements where calls >= 50 and query not ilike '%pg_stat_statements%'
+           order by mean_exec_time desc limit 15;
           \echo '== Storage por bucket'
           select bucket_id, count(*) arquivos, pg_size_pretty(sum(coalesce((metadata->>'size')::bigint,0))) tamanho
             from storage.objects group by 1 order by sum(coalesce((metadata->>'size')::bigint,0)) desc;

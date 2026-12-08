@@ -69,9 +69,11 @@ export async function main() {
 
   const results = [];
     for (const path of ROUTES) {
+          const started = performance.now();
           const result = await checkRoute(cookie, path);
+          result.ms = Math.round(performance.now() - started);
           results.push(result);
-          console.log(`${result.ok ? "OK  " : "FAIL"} ${path}${result.ok ? "" : ` - ${result.reason}`}`);
+          console.log(`${result.ok ? "OK  " : "FAIL"} ${String(result.ms).padStart(5)} ms ${path}${result.ok ? "" : ` - ${result.reason}`}`);
     }
 
   const failures = results.filter((result) => !result.ok);
