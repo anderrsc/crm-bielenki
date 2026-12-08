@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { ArrowLeft, CheckCircle2, ClipboardList, ListChecks, Printer, RotateCcw } from "lucide-react";
-import { setOrderInstaller, setOsPrint } from "@/app/(crm)/service-order-actions";
+import { setOrderInstaller, setOrderPickupDate, setOsPrint } from "@/app/(crm)/service-order-actions";
 import type { ServiceCallSheet, ServiceOrderSheet as Data } from "@/lib/service-order";
 import { OS_CSS, OsSheets, ServiceCallCard, orderCards } from "./os-card";
 
@@ -49,6 +49,29 @@ export function InstallerPicker({ data, onSaved }: { data: Data; onSaved?: () =>
   </span>;
 }
 
+/** Data em que o cliente vem buscar (só OS de retirada). */
+export function PickupDatePicker({ data }: { data: Data }) {
+  const router = useRouter();
+  const [value, setValue] = useState(data.pickupDate ?? "");
+  const [msg, setMsg] = useState("");
+  const [pending, start] = useTransition();
+  if (!data.factory?.pickup || !data.orderId) return null;
+  function save(next: string) {
+    const prev = value;
+    setValue(next); setMsg("");
+    start(async () => {
+      const r = await setOrderPickupDate({ saleId: data.saleId, orderId: data.orderId!, date: next || null });
+      if (r.error) { setValue(prev); setMsg(r.error); } else { setMsg("Salvo."); router.refresh(); }
+    });
+  }
+  return <span className="flex flex-wrap items-end gap-2">
+    <label className="flex flex-col gap-1"><span className="label">Vem buscar em{data.number ? ` · ${data.number}` : ""}</span>
+      <input type="date" className="field p-2 text-sm" value={value} disabled={pending || !data.canEdit || data.pickupColumn === false} onChange={e => save(e.target.value)} />
+    </label>
+    {data.pickupColumn === false && <span className="os-msg">Falta aplicar a atualização do banco. Preencha a data à mão.</span>}
+    {msg && <span className="os-msg">{msg}</span>}
+  </span>;
+}
 
 /**
  * Impressão com confirmação obrigatória: ao mandar imprimir, a OS fica "enviada" no banco e esta janela
@@ -123,7 +146,7 @@ export function ServiceOrderSheet({ data, fresh = false }: { data: Data; fresh?:
       {done && <p className="os-fresh">{done}</p>}
       <p className="os-msg">{data.printedAt ? `Impressa em ${when(data.printedAt)}.` : data.queuedAt ? "Na fila de impressão." : ""}</p>
       <div className="os-controls">
-        <InstallerPicker data={data} />
+        {data.factory?.pickup ? <PickupDatePicker data={data} /> : <InstallerPicker data={data} />}
         <label><span className="label">Vias na folha A4</span>
           <select className="field p-2 text-sm" value={copies} onChange={e => setCopies(Number(e.target.value))}>
             {data.factory ? <><option value={1}>1 jogo (fábrica + instalação)</option><option value={2}>2 jogos</option></>
@@ -159,8 +182,8 @@ export function ServiceOrderBatch({ list, services = [] }: { list: Data[]; servi
       <Link href="/ordens-servico" className="button-ghost self-start"><ArrowLeft size={16} /> Voltar à fila</Link>
       <p className="os-fresh">{total} {total === 1 ? "ordem de serviço" : "ordens de serviço"} · {sheets} {sheets === 1 ? "folha A4" : "folhas A4"} (4 por folha)</p>
       {factoryWarning(list) && <p className="os-warn">{factoryWarning(list)}</p>}
-      {list.length > 0 && <details><summary className="cursor-pointer text-sm font-semibold">Definir instaladores antes de imprimir</summary>
-        <div className="mt-3 flex flex-col gap-3">{list.map(d => <InstallerPicker key={d.saleId} data={d} />)}</div>
+      {list.length > 0 && <details><summary className="cursor-pointer text-sm font-semibold">Definir instaladores e datas de retirada antes de imprimir</summary>
+        <div className="mt-3 flex flex-col gap-3">{list.map(d => d.factory?.pickup ? <PickupDatePicker key={d.saleId} data={d} /> : <InstallerPicker key={d.saleId} data={d} />)}</div>
       </details>}
       <div className="os-controls"><button type="button" className="button" disabled={pending} onClick={print}><Printer size={16} /> Imprimir / salvar PDF</button></div>
       {msg && <p className="os-warn">{msg}</p>}

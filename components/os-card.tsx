@@ -39,6 +39,18 @@ function OsItems({ items }: { items: Data["items"] }) {
   </div>;
 }
 
+const money = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Situação do pagamento na OS de retirada: pago, parcial (com o que falta) ou não pago. */
+export function paymentText(total: number | null | undefined, paid: number | null | undefined) {
+  if (total == null) return "Conferir no escritório";
+  const p = Math.max(Number(paid ?? 0), 0);
+  const open = Math.max(total - p, 0);
+  if (open < 0.005) return "PAGO";
+  if (p >= 0.005) return `PARCIAL · falta ${money(open)}`;
+  return "NÃO PAGO";
+}
+
 /** Uma ordem de serviço em 1/4 de A4 (105 × 148,5 mm). */
 export function OsCard({ data, via }: { data: Data; via?: number }) {
   const c = data.client;
@@ -62,12 +74,18 @@ export function OsCard({ data, via }: { data: Data; via?: number }) {
       <p className="os-label">Serviço · {data.serviceType}</p>
       <OsItems items={data.items} />
     </section>
-    <section className="os-grid">
+    {data.factory?.pickup ? <section className="os-grid">
+      <div><p className="os-label">Valor da venda</p><p className="os-strong">{data.total != null ? money(data.total) : "________________"}</p></div>
+      <div><p className="os-label">Pagamento</p><p className="os-strong">{paymentText(data.total, data.paid)}</p></div>
+      <div><p className="os-label">Fechado em</p><p className="os-strong">{br(data.closedAt)}</p></div>
+      <div className="os-deadline"><p className="os-label">Vem buscar em</p><p className="os-strong">{data.pickupDate ? br(data.pickupDate) : "___/___/______"}</p></div>
+      {data.measurer && <div><p className="os-label">Medido por</p><p className="os-strong">{data.measurer}</p></div>}
+    </section> : <section className="os-grid">
       <div><p className="os-label">Medido por</p><p className="os-strong">{data.measurer || "________________"}</p></div>
       <div><p className="os-label">Instalador</p><p className="os-strong">{data.installer || "________________"}</p></div>
       <div><p className="os-label">Fechado em</p><p className="os-strong">{br(data.closedAt)}</p></div>
       <div className="os-deadline"><p className="os-label">Prazo máx. instalação</p><p className="os-strong">{data.deadlineDate ? br(data.deadlineDate) : (data.deadlineText || "A combinar")}</p>{data.deadlineDate && data.deadlineText && <small>({data.deadlineText})</small>}</div>
-    </section>
+    </section>}
     {data.factory?.pickup ? <>
       <section className="os-block os-pickup"><p className="os-label">Checklist de retirada</p>
         <p>☐ Corte autorizado (escritório)</p><p>☐ Pronto na fábrica</p><p>☐ Pagamento conferido (escritório)</p></section>

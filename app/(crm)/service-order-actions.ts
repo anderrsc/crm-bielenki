@@ -17,6 +17,20 @@ export async function setOrderInstaller(input: { saleId: string; orderId: string
   return { error: null };
 }
 
+/** Data em que o cliente vem buscar (OS de retirada). Vazio limpa a data. */
+export async function setOrderPickupDate(input: { saleId: string; orderId: string; date: string | null }) {
+  const ids = z.object({ saleId: z.string().uuid(), orderId: z.string().uuid() }).safeParse(input);
+  if (!ids.success) return { error: "Pedido inválido" };
+  const date = input.date ? z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(input.date) : null;
+  if (date && !date.success) return { error: "Data inválida" };
+  const db = await createClient();
+  const { error } = await db.rpc("set_order_pickup_date", { p_order_id: ids.data.orderId, p_date: date?.data ?? null });
+  if (error) return { error: /set_order_pickup_date|function/.test(error.message) ? "Falta aplicar a atualização do banco 20261212150000_os_retirada_data.sql." : error.message };
+  revalidatePath(`/vendas/${ids.data.saleId}/os`);
+  revalidatePath("/ordens-servico");
+  return { error: null };
+}
+
 /** Apaga ordens da tela de OS (ou recupera). Pedido, venda e serviço não são alterados. */
 export async function setOsRemoved(orderIds: string[], serviceIds: string[], removed: boolean) {
   const clean = (list: string[]) => [...new Set(list)].filter(id => z.string().uuid().safeParse(id).success).slice(0, 200);
