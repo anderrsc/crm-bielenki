@@ -41,7 +41,7 @@ export async function login(page, email, password) {
   await page.goto(`${BASE}/login`, { waitUntil: "networkidle0" });
   await page.type('input[name="email"]', email);
   await page.type('input[name="password"]', password);
-  await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click('form button')]);
+  await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click('form button:not([type="button"])')]);
   if (new URL(page.url()).pathname === "/login") throw new Error("login falhou: " + (await page.evaluate(() => document.body.innerText)).slice(0, 300));
 }
 

@@ -19,3 +19,10 @@ export function sameOrigin(request: NextRequest): boolean {
 export function seeOther(path: string): Response {
   return new Response(null, { status: 303, headers: { Location: path.startsWith("/") ? path : `/${path}` } });
 }
+
+/** Mesmo endereço público, a partir dos cabeçalhos (server actions não têm NextRequest). */
+export function publicOriginFromHeaders(h: { get(name: string): string | null }): string {
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = (h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")).split(",")[0].trim();
+  return `${proto}://${host.split(",")[0].trim()}`;
+}

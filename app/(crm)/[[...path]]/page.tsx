@@ -84,6 +84,7 @@ import type { MeasureRow } from "@/lib/measurements";
 import QRCode from "qrcode";
 import { loadSystemTexts, quoteDefaults, SYSTEM_TEXT_DEFAULTS } from "@/lib/system-texts";
 import { SystemTextsPage } from "@/components/system-texts-page";
+import { TestDataPage } from "@/components/test-data-page";
 const TemplatesPage = dynamic(() => import("@/components/templates-page").then((m) => m.TemplatesPage));
 
 export default async function CatchAll({ params, searchParams }: { params: Promise<{ path?: string[] }>; searchParams: Promise<{ q?: string; erro?: string; criado?: string }> }) {
@@ -100,6 +101,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     const s = search as { aba?: string; espessura?: string; salvo?: string; q?: string };
     return <PricingCenter tab={s.aba as never} thickness={s.espessura} q={s.q} error={search.erro} saved={s.salvo === "1"} backHref="/dashboard" selfHref="/tabela-calhas" />;
   }
+  if (path[0] === "configuracoes" && path[1] === "testes") { return <TestDataPage ok={(search as { ok?: string }).ok} error={search.erro} />; }
   if (path[0] === "configuracoes" && path[1] === "textos") { const s = search as { salvo?: string; grupo?: string }; return <SystemTextsPage saved={s.salvo} open={s.grupo} error={search.erro} />; }
   if (path[0] === "configuracoes" && path[1] === "origens-lead") return <LeadSourcesPage error={search.erro} saved={(search as { salvo?: string }).salvo === "1"} />;
   if (path[0] === "configuracoes" && path[1] === "identidade") {

@@ -19,19 +19,21 @@ export async function updateSession(request: NextRequest) {
     },
   );
   const isLogin = request.nextUrl.pathname === "/login";
+  // Recuperação de senha: a tela e a rota de retorno do e-mail são abertas (sem sessão).
+  const isRecovery = ["/esqueci-senha", "/auth/redefinir"].includes(request.nextUrl.pathname);
   // Rotas /api e server actions conferem permissao por conta propria (RLS): so a
   // sessao e renovada aqui, sem a consulta de acesso a cada foto/acao.
   const lightweight = request.nextUrl.pathname.startsWith("/api/") || (request.method === "POST" && request.headers.has("next-action"));
   const { resource, management } = moduleAccess(request.nextUrl.pathname);
   // O banco fica longe do servidor: a consulta de acesso sai junto com a conferência do login
   // (uma ida e volta a menos em cada página). Se a sessão precisou ser renovada, repete depois.
-  const early = !isLogin && !lightweight && request.cookies.getAll().some((c) => c.name.includes("auth-token"))
+  const early = !isLogin && !isRecovery && !lightweight && request.cookies.getAll().some((c) => c.name.includes("auth-token"))
     ? supabase.rpc("session_access", { p_resource: resource }).then((r) => r, (e) => ({ data: null, error: e }))
     : null;
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user && !isLogin) return NextResponse.redirect(new URL("/login", request.url));
+  if (!user && !isLogin && !isRecovery) return NextResponse.redirect(new URL("/login", request.url));
   if (user && isLogin) return NextResponse.redirect(new URL("/dashboard", request.url));
-  if (user && !lightweight) {
+  if (user && !lightweight && !isRecovery) {
     // Status do perfil, cargos e acesso ao modulo numa unica consulta.
     let { data: access, error } = early ? await early : { data: null, error: true as unknown };
     if (error || !access) ({ data: access, error } = await supabase.rpc("session_access", { p_resource: resource }));
@@ -48,7 +50,7 @@ export async function updateSession(request: NextRequest) {
     if (status !== "ativo") {
       await supabase.auth.signOut();
       const target = new URL("/login", request.url);
-      target.searchParams.set("erro", "Usuario inativo ou sem perfil");
+      target.searchParams.set("aviso", "inativo");
       return NextResponse.redirect(target);
     }
     if (resource && !allowed) return NextResponse.redirect(new URL("/dashboard?erro=Sem+permissao", request.url));
