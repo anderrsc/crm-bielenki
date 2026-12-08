@@ -67,7 +67,7 @@ echo "==> verificando consultas do codigo contra o banco"
 node tests/static/check-queries.mjs
 
 echo "==> testes do banco"
-node --test --test-concurrency=1 --test-reporter=spec tests/db/db.test.mjs tests/db/integridade.test.mjs tests/db/dados-teste.test.mjs tests/db/travas-aprovacao.test.mjs tests/db/corte-entrada.test.mjs tests/db/estagio-cancelamento.test.mjs
+node --test --test-concurrency=1 --test-reporter=spec tests/db/db.test.mjs tests/db/integridade.test.mjs tests/db/dados-teste.test.mjs tests/db/travas-aprovacao.test.mjs tests/db/corte-entrada.test.mjs tests/db/estagio-cancelamento.test.mjs tests/db/fluxo-central.test.mjs
 
 echo "==> build e start do Next"
 npx next build > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; }
