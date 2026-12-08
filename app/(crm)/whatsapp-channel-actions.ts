@@ -294,7 +294,7 @@ export async function channelRecentMessages(id: string): Promise<Result<{ messag
     const ctx = await context();
     const { data, error } = await ctx.db.from("messages")
       .select("id,direction,author,body,sent_at,delivery_status,conversation_id,conversation:conversations!inner(channel_id,contact_name,phone)")
-      .eq("company_id", ctx.companyId).eq("conversation.channel_id", id)
+      .eq("company_id", ctx.companyId).eq("channel_id", id)
       .order("sent_at", { ascending: false }).limit(12);
     if (error) return { error: error.message };
     type Row = { id: string; direction: string; author: string | null; body: string | null; sent_at: string; delivery_status: string | null; conversation_id: string; conversation: { contact_name: string | null; phone: string | null } | Array<{ contact_name: string | null; phone: string | null }> | null };
