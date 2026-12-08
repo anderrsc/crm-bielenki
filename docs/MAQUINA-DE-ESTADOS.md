@@ -1,6 +1,15 @@
-# Máquina de estados do fluxo (CRM-003) — RASCUNHO PARA APROVAÇÃO
+# Máquina de estados do fluxo (CRM-003)
 
-Status: **proposta, ainda não aprovada.** Nada neste documento muda o sistema. Depois da aprovação do dono, o CRM-004 cria o serviço único de transição.
+Status: **proposta APROVADA pelo dono em 08/12/2026.** Este documento não muda o sistema por si; o CRM-004 implementa o serviço único de transição seguindo-o.
+
+## 0. Decisões do dono (08/12/2026)
+
+1. O pedido segue a **linha principal** da seção 2.2 (7 estados).
+2. **"Pronto"** (produzido, antes de instalar) entra como estado.
+3. Instalação reagendada: o pedido **volta de "em instalação" para "pronto"**.
+4. Cancelamento: o vendedor cancela até "em produção"; **depois disso só gerente ou administrador**, com motivo. (Item 4 não foi respondido de forma expressa; adotei esta regra por seguir o padrão do corte sem entrada. Pode ser revista.)
+
+Observação sobre o histórico: o banco já grava mudanças de linha (quem, quando, valor antigo e novo) em `audit_logs` pelo gatilho `zz_historico`. A tabela única de histórico do passo 1 da seção 3 só é necessária para o **motivo** da transição; o autor e a data já existem.
 
 ## 1. O que existe hoje (levantamento de 08/12/2026)
 
@@ -64,7 +73,7 @@ Uma função única `transition(entidade, ação, motivo)` no banco que: confere
 
 Ordem de entrega sugerida (cada passo em PR pequeno, sem parar a operação):
 1. Tabela de histórico única e leitura dela nas telas.
-2. Unificar o vocabulário (`cancelada`, `concluida`) com migração dos valores antigos.
+2. Unificar o vocabulário **dentro de cada entidade** (não entre entidades: `cancelado` e `cancelada` aparecem em dezenas de arquivos de entidades diferentes). Começar pela ordem de produção, conferindo antes no banco de produção quais valores existem.
 3. Passar orçamento e pedido pela função de transição.
 4. Passar produção, instalação e financeiro.
 5. Tornar os campos duplicados da venda e o checklist somente leitura.
