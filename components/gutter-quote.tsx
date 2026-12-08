@@ -228,7 +228,7 @@ export function GutterQuote({
       // Older drafts may have the current paint rate embedded in the piece price.
       const embedded = !hasSavedPaint && base !== undefined && paint > 0 && Math.abs(saved - (base + paint)) < 0.005;
       return { ...item, unit_price: embedded || !saved ? base ?? 0 : saved };
-    }) : initial?.special_items?.length ? [] : [blankFabricated("Calhas", prices, rates)]
+    }) : [] // Orçamento novo começa vazio: a pessoa escolhe o primeiro item nos botões abaixo.
   );
   const [specialItems, setSpecialItems] = useState<SpecialItem[]>(() =>
     (initial?.special_items ?? []).filter(item => !item.product.startsWith(automaticPaintPrefix)).map((item) => {
@@ -463,7 +463,7 @@ export function GutterQuote({
           {importSuccess ? (
             <div className="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
               <span className="flex-1">{importSuccess}</span>
-              <button type="button" className="shrink-0 text-xs text-green-600 underline hover:text-green-800" onClick={() => { setImportSuccess(null); setImportError(null); setItems([blankFabricated("Calhas", prices, rates)]); setSpecialItems([]); setClientId(""); }}>
+              <button type="button" className="shrink-0 text-xs text-green-600 underline hover:text-green-800" onClick={() => { setImportSuccess(null); setImportError(null); setItems([]); setSpecialItems([]); setClientId(""); }}>
                 Limpar
               </button>
             </div>
@@ -496,7 +496,7 @@ export function GutterQuote({
           {/* ── Itens Fabricados agrupados ── */}
           {!items.length && (
             <div className="rounded-2xl border border-dashed border-sand bg-surface p-5 text-sm text-ink/55">
-              Sem itens de fabricação própria. O orçamento será montado apenas com complementares, serviços ou itens especiais.
+              {specialItems.length ? "Sem itens de fabricação própria. O orçamento será montado apenas com complementares, serviços ou itens especiais." : "Nenhum item ainda. Escolha abaixo o que adicionar: Calhas, Rufos, Pingadeiras, Condutores…"}
             </div>
           )}
 
@@ -521,7 +521,7 @@ export function GutterQuote({
                   onChange={changeFab}
                   onDuplicate={() => setItems(c => [...c.slice(0, idx + 1), { ...item }, ...c.slice(idx + 1)])}
                   onRemove={() => setItems(c => c.filter((_, i) => i !== idx))}
-                  canRemove={items.length > 1 || specialItems.length > 0}
+                  canRemove
                 />
               ))}
             </div>

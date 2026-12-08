@@ -104,9 +104,16 @@ test("editar cliente", async () => {
   assert.equal(rows[0].address, "Rua das Calhas, 100");
 });
 
+// Orçamento novo começa vazio: adiciona o primeiro item pelo botão "+ Calhas".
+async function addCalha() {
+  await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.innerText.trim() === "Calhas")?.click());
+  await page.waitForFunction(() => [...document.querySelectorAll("label")].some((l) => l.textContent.trim() === "Metros"));
+}
+
 test("criar orcamento de calhas com preco automatico da tabela", async () => {
   await page.goto(`${BASE}/orcamentos/calhas`, { waitUntil: "networkidle0" });
   await selectByText(page, "select.field", CLIENT);
+  await addCalha();
   assert.equal(Number(await readNumberByLabel("R$/metro")), 95, "preco da tabela nao foi aplicado (espessura 0.5mm x 0.50 mm)");
   await setNumberByLabel("Metros", 10);
   await page.type('[data-testid="installation-duration-hours"]','1.5');
@@ -247,6 +254,7 @@ test("orcamento aprovado nao mostra Editar nem Excluir", async () => {
 test("orcamento salva sozinho: volta depois de recarregar, aparece na lista e sai dela ao salvar", { timeout: 120000 }, async () => {
   await page.goto(`${BASE}/orcamentos/calhas`, { waitUntil: "networkidle0" });
   await selectByText(page, "select.field", CLIENT);
+  await addCalha();
   await setNumberByLabel("Metros", 7);
   const saved = () => page.waitForFunction(() => document.body.innerText.includes("Salvo automaticamente"), { timeout: 20000 });
   await saved();
