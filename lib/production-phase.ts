@@ -10,6 +10,16 @@ export const STEPS_CALHAS = [
   "Pós-venda",
 ];
 
+export const STEPS_CALHAS_RETIRADA = [
+  "Medição",
+  "Corte",
+  "Dobra",
+  "Pintura",
+  "Aviso de retirada",
+  "Retirada",
+  "Pós-venda",
+];
+
 export const STEPS_ESQUADRIAS = [
   "Medição",
   "Projeto",
@@ -22,8 +32,9 @@ export const STEPS_ESQUADRIAS = [
   "Controle de Qualidade",
 ];
 
-export function stepList(flowType: string) {
-  return flowType === "esquadrias" ? STEPS_ESQUADRIAS : STEPS_CALHAS;
+/** Pedido de retirada na empresa não tem agendamento nem instalação: as etapas 5 e 6 viram aviso e retirada. */
+export function stepList(flowType: string, pickup = false) {
+  return flowType === "esquadrias" ? STEPS_ESQUADRIAS : pickup ? STEPS_CALHAS_RETIRADA : STEPS_CALHAS;
 }
 
 type PhaseOrder = { op_stage?: string | null; operational_status?: string | null; installation_status?: string | null };

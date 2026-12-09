@@ -28,7 +28,7 @@ export async function SaleDetail({ id, error, received, notice }: { id: string; 
     data.order ? OrderAluminumCost({ orderId: data.order.id }).catch(() => null) : null,
     SaleCorrection({ saleId: id }),
     data.access["clients:select"] ? RelatedConversations({db,companyId:data.sale.company_id,clientId:data.sale.client_id}).catch(()=>null) : null,
-    data.order ? OrderStageCard({ orderId: data.order.id, back: `/vendas/${id}` }).catch(() => null) : null,
+    data.order ? OrderStageCard({ orderId: data.order.id, back: `/vendas/${id}`, pickup: (data.order as { sale_type?: { requires_installation?: boolean | null } | null }).sale_type?.requires_installation === false }).catch(() => null) : null,
   ]);
   return <><SaleWorkspace data={data} error={error} received={received} notice={notice} operation={operation} aluminumCost={aluminumCost} conversations={conversations} stageCard={stageCard} />{correction}</>;
 }
