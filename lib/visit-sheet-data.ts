@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Item do orçamento como vai para a ficha: sem nenhum valor. */
 export type SheetItem = { key: string; name: string; details: string[]; quantity: string };
-export type SheetMedia = { id: string; kind: "foto" | "video"; name: string; url: string | null; qr?: string; selected: boolean };
+export type SheetMedia = { id: string; kind: "foto" | "video" | "pdf"; name: string; url: string | null; qr?: string; selected: boolean };
 export type SheetExtras = {
   companyId: string;
   /** Link sem login impresso no QR; nulo se não deu para criar. */
@@ -105,6 +105,8 @@ export async function loadSheetExtras(db: SupabaseClient, input: { clientId: str
       // Anexos internos do orçamento começam desmarcados: podem ter coisa que não vai para o papel.
       ...internal.map(f => photo(f, internalUrls, false)),
       ...videos,
+      // PDF fica só no QR (a pessoa abre pela ficha aberta no celular); não sai no papel.
+      ...office.filter(f => f.content_type === "application/pdf").map((f): SheetMedia => ({ id: f.id, kind: "pdf", name: f.original_name, url: null, selected: false })),
     ],
     canAttach: officeResult.data === true,
     warning: failed ? "Parte das informações não carregou. Atualize a página antes de imprimir." : null,

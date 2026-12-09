@@ -10,7 +10,7 @@ export type PublicSheet = {
   /** Só na folha de medida. */
   measure: { id: string; number: string; when: string | null; responsible: string | null; service: string; notes: string | null; orderNumber: string | null } | null;
   items: SheetItem[];
-  media: { id: string; kind: "foto" | "video"; name: string; url: string }[];
+  media: { id: string; kind: "foto" | "video" | "pdf"; name: string; url: string }[];
 };
 type State = {
   measure?: { id: string; number: string; scheduled_at: string | null; responsible: string | null; service_kind: keyof typeof KIND_LABEL | null; service_type: string | null; notes: string | null; order_number: string | null };
@@ -43,7 +43,7 @@ export async function openSheet(token: string, name: string): Promise<{ sheet?: 
       } : null,
       items: sheetItems(state.items, state.gutter, state.is_gutter),
       media: [
-        ...state.media.map(m => ({ id: m.id, kind: m.type.startsWith("video/") ? "video" as const : "foto" as const, name: m.name, url: office.get(m.path) ?? "" })),
+        ...state.media.map(m => ({ id: m.id, kind: m.type === "application/pdf" ? "pdf" as const : m.type.startsWith("video/") ? "video" as const : "foto" as const, name: m.name, url: office.get(m.path) ?? "" })),
         ...state.photos.map(p => ({ id: p.id, kind: "foto" as const, name: p.name, url: measured.get(p.path) ?? "" })),
       ].filter(m => m.url),
     },

@@ -136,8 +136,10 @@ export function InstallQr({ token, state }: { token: string; state: InstallState
       </> : <><p className="text-xs font-semibold text-ink/50">O que fazer</p><p className="whitespace-pre-line font-semibold">{state.description}</p></>}
     </section>
 
-    {state.media.length > 0 && <section className="card p-4"><h2 className="mb-2 font-semibold">Fotos e vídeos</h2>
-      <div className="grid grid-cols-2 gap-2">{state.media.map(m => !m.url ? null : m.type.startsWith("video/")
+    {state.media.length > 0 && <section className="card p-4"><h2 className="mb-2 font-semibold">Fotos, vídeos e PDFs</h2>
+      <div className="grid grid-cols-2 gap-2">{state.media.map(m => !m.url ? null : m.type === "application/pdf"
+        ? <a key={m.id} href={m.url} target="_blank" rel="noreferrer" className="button-ghost col-span-2 justify-start">Abrir PDF · {m.name}</a>
+        : m.type.startsWith("video/")
         ? <video key={m.id} src={m.url} controls preload="metadata" className="col-span-2 w-full rounded-xl" />
         : <a key={m.id} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.name} className="h-40 w-full rounded-xl object-cover" /></a>)}</div></section>}
 

@@ -42,9 +42,9 @@ export function InstallOffice({ data, back }: { data: InstallOfficeData; back: s
         {!i.resolved && canUpdate && <form action={resolveFactoryIssue} className="mt-2"><input type="hidden" name="issue_id" value={i.id} /><input type="hidden" name="_back" value={back} /><SubmitButton className="button-ghost">Marcar como resolvido</SubmitButton></form>}
       </div>)}</section>}
 
-    <section className="card space-y-3 p-5"><h2 className="font-semibold">Fotos e vídeos para a equipe</h2>
+    <section className="card space-y-3 p-5"><h2 className="font-semibold">Fotos, vídeos e PDFs para a equipe</h2>
       {state.media.length > 0 && <div className="flex flex-wrap gap-3">{state.media.map(m => <div key={m.id} className="w-32 space-y-1">
-        {m.url && (m.type.startsWith("video/") ? <video src={m.url} controls preload="metadata" className="h-32 w-32 rounded-lg object-cover" /> : <a href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.name} className="h-32 w-32 rounded-lg object-cover" /></a>)}
+        {m.url && (m.type === "application/pdf" ? <a href={m.url} target="_blank" rel="noreferrer" className="button-ghost h-32 w-32 justify-center text-center">Abrir PDF</a> : m.type.startsWith("video/") ?<video src={m.url} controls preload="metadata" className="h-32 w-32 rounded-lg object-cover" /> : <a href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.name} className="h-32 w-32 rounded-lg object-cover" /></a>)}
         <p className="truncate text-xs">{m.name}</p>
         {office && <form action={removeOsMedia}><input type="hidden" name="media_id" value={m.id} /><input type="hidden" name="_back" value={back} /><SubmitButton className="text-xs font-semibold text-red-700 underline">Remover</SubmitButton></form>}
       </div>)}</div>}

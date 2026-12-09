@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/3gpp": "3gp" };
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/3gpp": "3gp", "application/pdf": "pdf" };
 
 /** Escritório anexa fotos e vídeos; vão direto para o armazenamento (as regras do banco conferem quem é). */
 export function OsMediaUpload({ companyId, orderId, serviceId, clientId }: { companyId: string; orderId?: string; serviceId?: string; clientId?: string }) {
@@ -16,7 +16,7 @@ export function OsMediaUpload({ companyId, orderId, serviceId, clientId }: { com
   async function upload(files: File[]) {
     setError(""); setDone("");
     const bad = files.find(f => !EXT[f.type] || f.size > 50 * 1024 * 1024);
-    if (bad) { setError(`${bad.name}: use foto ou vídeo (MP4/MOV) de até 50 MB.`); return; }
+    if (bad) { setError(`${bad.name}: use foto, vídeo (MP4/MOV) ou PDF de até 50 MB.`); return; }
     const db = createClient();
     let sentCount = 0;
     for (const [i, file] of files.entries()) {
@@ -34,8 +34,8 @@ export function OsMediaUpload({ companyId, orderId, serviceId, clientId }: { com
     setBusy(""); if (input.current) input.current.value = ""; router.refresh();
   }
   return <div>
-    <label className="block"><span className="label">{clientId ? "Adicionar fotos ou vídeos do cliente" : "Adicionar fotos ou vídeos (aparecem no QR)"}</span>
-      <input ref={input} type="file" accept="image/*,video/*" multiple disabled={Boolean(busy)} className="field w-full" onChange={e => void upload(Array.from(e.target.files ?? []))} /></label>
+    <label className="block"><span className="label">{clientId ? "Adicionar fotos, vídeos ou PDF do cliente" : "Adicionar fotos, vídeos ou PDF (aparecem no QR)"}</span>
+      <input ref={input} type="file" accept="image/*,video/*,application/pdf" multiple disabled={Boolean(busy)} className="field w-full" onChange={e => void upload(Array.from(e.target.files ?? []))} /></label>
     {busy && <p role="status" className="mt-1 text-sm">{busy}</p>}
     {done && !busy && <p role="status" className="mt-1 text-sm font-semibold text-green-800">{done}</p>}
     {error && <p role="alert" className="mt-1 text-sm text-red-700">{error}</p>}

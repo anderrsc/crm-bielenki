@@ -67,6 +67,15 @@ test("pelo QR não há login: pede só o nome e mostra a ficha", async () => {
   expect(open).toHaveBeenCalledWith("abc", "Carlos");
   expect(screen.getByText("obra.mp4")).toBeTruthy();
 });
+test("pelo QR o PDF anexado abre num link, sem tentar tocar como vídeo ou foto", async () => {
+  open.mockResolvedValue({ sheet: { client: { name: "Maria", phone: null, address: null, neighborhood: null, city: null, state: null }, saleNumber: null, measure: null, items: [], media: [{ id: "d1", kind: "pdf", name: "projeto.pdf", url: "https://arquivos.test/projeto.pdf" }] } });
+  render(<SheetQr token="abc" />);
+  fireEvent.change(screen.getByLabelText("Seu nome"), { target: { value: "Carlos" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ver a ficha" }));
+  const link = await screen.findByRole("link", { name: "Abrir PDF · projeto.pdf" });
+  expect(link.getAttribute("href")).toBe("https://arquivos.test/projeto.pdf");
+  expect(document.querySelector("video, img[alt='projeto.pdf']")).toBeNull();
+});
 test("o QR da folha de medida mostra a visita e o atalho para o sistema", async () => {
   open.mockResolvedValue({ sheet: { client: { name: "João", phone: null, address: null, neighborhood: null, city: null, state: null }, saleNumber: null, items: [], media: [], measure: { id: "m1", number: "MED-2026-00001", when: "seg., 07/12, 08:10", responsible: "Ana", service: "Calhas", notes: "Portão azul", orderNumber: null } } });
   render(<SheetQr token="abc" />);
