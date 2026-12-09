@@ -36,7 +36,7 @@ export function SheetQr({ token }: { token: string }) {
 
   const { client } = sheet;
   const address = [client.address, client.neighborhood, client.city, client.state].filter(Boolean).join(" - ");
-  const photos = sheet.media.filter(m => m.kind === "foto"), videos = sheet.media.filter(m => m.kind === "video");
+  const photos = sheet.media.filter(m => m.kind === "foto"), videos = sheet.media.filter(m => m.kind === "video"), pdfs = sheet.media.filter(m => m.kind === "pdf");
   return <main className="mx-auto max-w-2xl space-y-4 p-4">
     <section className="card p-5">
       <p className="detail-kind">{sheet.measure ? `Folha de medida · ${sheet.measure.number}` : sheet.saleNumber ? `Ficha de conferência · ${sheet.saleNumber}` : "Ficha de visita"}</p>
@@ -52,6 +52,8 @@ export function SheetQr({ token }: { token: string }) {
     {sheet.items.length > 0 && <section className="card p-5"><h2 className="font-semibold">Itens</h2>
       <ul className="mt-2 divide-y divide-sand">{sheet.items.map(item => <li key={item.key} className="flex justify-between gap-3 py-2 text-sm">
         <div><b>{item.name}</b>{item.details.length > 0 && <span className="block">{item.details.join(" · ")}</span>}</div><span className="shrink-0 font-semibold">{item.quantity}</span></li>)}</ul></section>}
+    {pdfs.length > 0 && <section className="card space-y-2 p-5"><h2 className="font-semibold">Documentos (PDF)</h2>
+      {pdfs.map(d => <a key={d.id} className="button-ghost w-full justify-start" href={d.url} target="_blank" rel="noreferrer">Abrir PDF · {d.name}</a>)}</section>}
     {videos.length > 0 && <section className="card space-y-3 p-5"><h2 className="font-semibold">Vídeos</h2>
       {videos.map(v => <figure key={v.id} id={`v-${v.id}`}><video src={v.url} controls playsInline preload="metadata" className="w-full rounded-xl" /><figcaption className="text-xs text-ink/60">{v.name}</figcaption></figure>)}</section>}
     {photos.length > 0 && <section className="card p-5"><h2 className="font-semibold">Fotos</h2>

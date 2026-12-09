@@ -38,6 +38,15 @@ test("o escritorio anexa video no cliente, so na pasta do proprio cliente", asyn
   await expect(asUser(manager, () => add(`${company}/outra-pasta/b.mp4`))).rejects.toThrow(/row-level security/);
 });
 
+test("PDF tambem pode ser anexado; outros tipos continuam recusados", async () => {
+  const insert = (path: string, name: string, type: string) =>
+    db.query("insert into os_media(client_id,file_path,original_name,content_type) values($1,$2,$3,$4)", [client, path, name, type]);
+  await asUser(manager, () => insert(`${company}/${client}/escritorio/p.pdf`, "projeto.pdf", "application/pdf"));
+  await expect(asUser(manager, () => insert(`${company}/${client}/escritorio/p.exe`, "programa.exe", "application/x-msdownload"))).rejects.toThrow(/os_media_content_type_check/);
+  expect((await row("select allowed_mime_types a from storage.buckets where id='os-media'")).a).toContain("application/pdf");
+  await db.query("delete from os_media where original_name='projeto.pdf'");   // os testes seguintes contam os anexos do cliente
+});
+
 test("quem nao e do escritorio nao anexa, e cada arquivo tem um dono so", async () => {
   await expect(asUser(installer, () => add(`${company}/${client}/escritorio/c.mp4`))).rejects.toThrow(/row-level security/);
   await expect(db.query("insert into os_media(company_id,file_path,original_name,content_type) values($1,'x/y','a.jpg','image/jpeg')", [company])).rejects.toThrow(/os_media_um_dono/);
