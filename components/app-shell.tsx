@@ -15,7 +15,7 @@ import { NotificationCenter } from "@/components/notification-center";
 import { isManagement, moduleAccess } from "@/lib/module-access";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {Truck,Layers, House,LayoutGrid,Calculator,Smartphone,Workflow,ChevronDown,Star,ReceiptText,Wrench,History,AlertCircle,BarChart3,Bell,Bot,Boxes,Building2,CalendarCheck,ChevronLeft,ChevronRight,CircleDollarSign,ClipboardCheck,Factory,FileText,HandCoins,LayoutDashboard,Menu,Printer,MessageCircle,Plus,Ruler,Search,Settings,MessageSquareText,Shield,Sparkles,UserCog,Users,WalletCards,X } from "lucide-react";
+import {Hammer,Truck,Layers, House,LayoutGrid,Calculator,Smartphone,Workflow,ChevronDown,Star,ReceiptText,Wrench,History,AlertCircle,BarChart3,Bell,Bot,Boxes,Building2,CalendarCheck,ChevronLeft,ChevronRight,CircleDollarSign,ClipboardCheck,Factory,FileText,HandCoins,LayoutDashboard,Menu,Printer,MessageCircle,Plus,Ruler,Search,Settings,MessageSquareText,Shield,Sparkles,UserCog,Users,WalletCards,X } from "lucide-react";
 import { Suspense,useEffect,useRef,useState } from "react";
 import { NavProgress } from "./nav-progress";
 import { InputHelpers } from "./input-helpers";
@@ -25,12 +25,12 @@ import { FitNumbers } from "./fit-numbers";
 import { AuthorSignature,BrandLogo } from "./brand-logo";
 // Menu por área. Todo grupo abre/fecha no título; o da tela atual abre sozinho. Principal começa aberto.
 const groups=[
- {title:"Principal",items:[["Dashboard", "/dashboard",LayoutDashboard],["Pendências", "/pendencias",AlertCircle],["Atendimento", "/atendimento",MessageCircle],["WhatsApp", "/atendimento/canais",Smartphone],["Clientes", "/clientes",Users],["Pipeline", "/pipeline",BarChart3],["Orçamentos", "/orcamentos",FileText],["Vendas", "/vendas",HandCoins],["Pedidos", "/pedidos",ClipboardCheck]]},
+ {title:"Principal",items:[["Dashboard", "/dashboard",LayoutDashboard],["Pendências", "/pendencias",AlertCircle],["Atendimento", "/atendimento",MessageCircle],["WhatsApp", "/atendimento/canais",Smartphone],["Clientes", "/clientes",Users],["Pipeline", "/pipeline",BarChart3],["Orçamentos", "/orcamentos",FileText],["Vendas", "/vendas",HandCoins],["Pedidos", "/pedidos",ClipboardCheck],["Pedidos dos calheiros", "/pedidos/calheiros",Hammer]]},
  {title:"Operação",items:[["Agenda", "/agenda",CalendarCheck],["Obras de esquadrias", "/obras",Layers],["Equipes e veículos", "/equipes",Users],["Medições", "/medicoes",Ruler],["Produção", "/producao",Factory],["Materiais a chegar", "/producao/chegadas",Truck],["Instalações", "/instalacoes",CalendarCheck],["Ordens de serviço", "/ordens-servico",Printer],["Serviços", "/servicos",Wrench]]},
  {title:"Compras e estoque",items:[["Compras", "/compras",HandCoins],["Fornecedores", "/fornecedores",Building2],["Estoque", "/estoque",Boxes],["Produtos e peças", "/tabela-calhas",Boxes]]},
  {title:"Financeiro",items:[["Financeiro", "/financeiro",CircleDollarSign],["A receber", "/financeiro/receber",WalletCards],["A pagar", "/financeiro/pagar",HandCoins],["Conciliação", "/financeiro/conciliacao",ClipboardCheck],["Extrato por conta", "/financeiro/extrato",ReceiptText],["Recorrências", "/financeiro/recorrencias",CalendarCheck],["Relatórios financeiros", "/financeiro/relatorios",BarChart3],["Tributos (calculadora)", "/fiscal",Calculator],["Relatórios", "/relatorios",BarChart3]]},
  // IA num lugar só: a Central de IA abre conversas e configurações da Lia (antes "Agente IA" era outro item).
- {title:"Sistema",items:[["Central de IA", "/central-ia",Bot],["Automações", "/automacoes",Workflow],["Funcionários", "/configuracoes/funcionarios",UserCog],["Cargos", "/configuracoes/cargos",Shield],["Configurações", "/configuracoes",Settings],["Textos padrão", "/configuracoes/textos",MessageSquareText],["Histórico", "/auditoria",History],["Guia visual", "/design-system",Boxes]]},
+ {title:"Sistema",items:[["Central de IA", "/central-ia",Bot],["Automações", "/automacoes",Workflow],["Funcionários", "/configuracoes/funcionarios",UserCog],["Calheiros", "/configuracoes/calheiros",Hammer],["Cargos", "/configuracoes/cargos",Shield],["Configurações", "/configuracoes",Settings],["Textos padrão", "/configuracoes/textos",MessageSquareText],["Histórico", "/auditoria",History],["Guia visual", "/design-system",Boxes]]},
 ] as const;
 // Painel do Jarvis (fila de tarefas de IA na VPS). Projeto separado: anderrsc/JARVIS-AI-CRM-Bielenki.
 // Atalhos de criação da paleta Ctrl+K (cada um só aparece para quem vê o módulo).
