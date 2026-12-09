@@ -10,7 +10,7 @@ export const ORDER_STAGES: Array<[string, string]> = [
 const LABEL: Record<string, string> = { ...Object.fromEntries(ORDER_STAGES), cancelado: "Cancelado" };
 const LATE = new Set(["em_producao", "pronto", "em_instalacao"]);
 
-export async function OrderStageCard({ orderId, back }: { orderId: string; back: string }) {
+export async function OrderStageCard({ orderId, back, pickup = false }: { orderId: string; back: string; pickup?: boolean }) {
   const db = await getRequestClient();
   const [{ data: stage, error }, { data: canUpdate }] = await Promise.all([
     db.rpc("order_stage", { p_order_id: orderId }),
@@ -18,13 +18,15 @@ export async function OrderStageCard({ orderId, back }: { orderId: string; back:
   ]);
   // Banco ainda sem a função (migration não aplicada): não mostra nada em vez de quebrar a tela.
   if (error || typeof stage !== "string") return null;
-  const index = ORDER_STAGES.findIndex(([v]) => v === stage);
+  // Retirada na empresa não passa por instalação.
+  const line = pickup ? ORDER_STAGES.filter(([v]) => v !== "em_instalacao") : ORDER_STAGES;
+  const index = line.findIndex(([v]) => v === stage);
   const open = stage !== "cancelado" && stage !== "finalizado";
   return <section className="card p-5" aria-label="Estágio do pedido">
     <h2 className="font-semibold">Estágio do pedido: {LABEL[stage] ?? stage}</h2>
     {stage === "cancelado"
       ? <p className="mt-1 text-sm text-ink/70">Pedido cancelado. O motivo e quem cancelou ficam no histórico.</p>
-      : <ol className="mt-2 flex flex-wrap gap-1 text-sm" aria-label="Linha do pedido">{ORDER_STAGES.map(([v, label], i) =>
+      : <ol className="mt-2 flex flex-wrap gap-1 text-sm" aria-label="Linha do pedido">{line.map(([v, label], i) =>
           <li key={v} aria-current={v === stage ? "step" : undefined} className={`rounded-full px-3 py-1 ${v === stage ? "bg-brand-strong font-semibold text-white" : i < index ? "bg-sand" : "border border-sand text-ink/60"}`}>{label}</li>)}</ol>}
     {open && canUpdate === true && <details className="mt-3">
       <summary className="cursor-pointer text-sm font-semibold">Cancelar pedido</summary>

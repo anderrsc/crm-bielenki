@@ -19,8 +19,8 @@ const PHASES = [
   { key: "medidas", title: "Medidas e liberação para corte", hint: "Falta conferir medidas ou confirmar o envio para corte" },
   { key: "novo", title: "A iniciar", hint: "Pedido fechado, produção ainda não começou" },
   { key: "fabricacao", title: "Em fabricação", hint: "Corte, dobra, pintura e montagem" },
-  { key: "agendar", title: "Agendar instalação", hint: "Pronto: combinar a data com o cliente" },
-  { key: "instalar", title: "Para instalar", hint: "Marque quando a instalação terminar" },
+  { key: "agendar", title: "Agendar instalação ou avisar retirada", hint: "Pronto: combinar a data (instalação) ou avisar o cliente (retirada na empresa)" },
+  { key: "instalar", title: "Para instalar ou retirar", hint: "Marque quando a instalação terminar ou o cliente retirar" },
   { key: "posvenda", title: "Pós-venda", hint: "Instalado: conferir satisfação e pendências" },
   { key: "concluido", title: "Concluídos", hint: "Toque para ver" },
 ] as const;
@@ -33,9 +33,14 @@ type Order = {
   status: string;
   planned_end: string | null;
   responsible: { full_name: string } | null;
-  order: { id?: string; order_number: string; sale_id?: string | null; op_stage?: string | null; operational_status?: string | null; installation_status?: string | null; client?: { name: string; phone?: string | null; neighborhood?: string | null; city?: string | null } } | null;
+  order: { id?: string; order_number: string; sale_id?: string | null; op_stage?: string | null; operational_status?: string | null; installation_status?: string | null; sale_type?: { requires_installation: boolean | null } | null; client?: { name: string; phone?: string | null; neighborhood?: string | null; city?: string | null } } | null;
   trail?: { installed: boolean; missingMaterial?: boolean } | null;
 };
+
+/** Retirada na empresa: o tipo de venda do pedido não tem instalação. */
+function isPickup(order: { order?: { sale_type?: { requires_installation: boolean | null } | null } | null }) {
+  return order.order?.sale_type?.requires_installation === false;
+}
 
 /** Obras com trilha de etapas entre os pedidos informados, e se a etapa "Instalado" está resolvida. */
 async function loadTrails(db: Awaited<ReturnType<typeof createClient>>, orderIds: string[]) {
@@ -90,7 +95,7 @@ export async function ProductionFlowPage({
         .select(
           "id,production_number,flow_type,current_step,status,planned_start,planned_end,notes," +
             "responsible:profiles!production_orders_responsible_id_fkey(full_name)," +
-            "order:orders(id,order_number,sale_id,op_stage,operational_status,installation_status,client:clients(name))"
+            "order:orders(id,order_number,sale_id,op_stage,operational_status,installation_status,sale_type:sale_types(requires_installation),client:clients(name))"
         )
         .eq("id", id)
         .single(),
@@ -117,7 +122,8 @@ export async function ProductionFlowPage({
 
     const logs = (logsRes.data ?? []) as unknown as StepLog[];
     const profiles = profilesRes.data ?? [];
-    const steps = stepList(order.flow_type);
+    const pickup = isPickup(order);
+    const steps = stepList(order.flow_type, pickup);
     const isFinished = order.current_step > steps.length;
     // Pedido finalizado encerra a producao onde ela estava; reabrir uma etapa do pedido devolve a ordem.
     const closedWithOrder = !isFinished && order.status === "finalizado";
@@ -314,7 +320,7 @@ export async function ProductionFlowPage({
     .select(
       "id,production_number,flow_type,current_step,status,planned_end,created_at," +
         "responsible:profiles!production_orders_responsible_id_fkey(full_name)," +
-        "order:orders(id,order_number,sale_id,op_stage,operational_status,installation_status,client:clients(name,phone,neighborhood,city))"
+        "order:orders(id,order_number,sale_id,op_stage,operational_status,installation_status,sale_type:sale_types(requires_installation),client:clients(name,phone,neighborhood,city))"
     )
     .neq("status", "cancelado")
     .order("created_at", { ascending: false })
@@ -443,7 +449,8 @@ export async function ProductionFlowPage({
 }
 
 function ProductionCard({ order, people, overdue, waiting }: { order: Order; people: string[]; overdue: boolean; waiting: boolean }) {
-  const steps = stepList(order.flow_type);
+  const pickup = isPickup(order);
+  const steps = stepList(order.flow_type, pickup);
   const finished = phaseOf(order) === "concluido";
   // Obra com trilha: a fábrica já terminou, o cartão segue em instalar e pós-venda.
   const made = !finished && (order.current_step > steps.length || order.status === "finalizado");
@@ -478,13 +485,13 @@ function ProductionCard({ order, people, overdue, waiting }: { order: Order; peo
           <form action={advanceProductionStep} className="w-full">
             <input type="hidden" name="production_order_id" value={order.id} />
             <input type="hidden" name="_list" value="1" />
-            <SubmitButton className="button w-full justify-center" pendingText="Salvando…">{installing ? "✓ Já foi instalado" : `✓ Concluir ${stepName}`}</SubmitButton>
+            <SubmitButton className="button w-full justify-center" pendingText="Salvando…">{installing ? (pickup ? "✓ Já foi retirado" : "✓ Já foi instalado") : `✓ Concluir ${stepName}`}</SubmitButton>
           </form>
         )}
         <Link href={`/producao/${order.id}`} className="text-xs font-semibold text-forest underline">Detalhes</Link>
         {order.order?.sale_id && <Link href={`/vendas/${order.order.sale_id}`} className="text-xs font-semibold text-forest underline">Venda</Link>}
       </div>
-      {installing && <p className="mt-2 text-xs text-ink/55">Ao marcar como instalado, a mensagem ao cliente fica aguardando aprovação em Pós-instalação.</p>}
+      {installing && !pickup && <p className="mt-2 text-xs text-ink/55">Ao marcar como instalado, a mensagem ao cliente fica aguardando aprovação em Pós-instalação.</p>}
     </article>
   );
 }
