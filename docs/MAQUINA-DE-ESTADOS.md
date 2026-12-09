@@ -56,7 +56,7 @@ Regra geral: **cada etapa tem um único lugar onde o estado é gravado.** O rest
 - Pedidos já em andamento entram **no estado em que estão**, sem novas travas (decisão do dono).
 
 ### 2.3 Ordem de produção (`production_orders.status`)
-`aguardando_material → liberado → em_producao → concluida`; saída: `cancelada`. Vocabulário único: **`concluida` e `cancelada`** (feminino, como a OP).
+`aguardando_material → liberado → em_producao → finalizado`; saída: `cancelado`. Vocabulário único: **`finalizado` e `cancelado`** (corrigido em 09/12/2026: é o que o banco de produção e o código atual já usam; `concluida`/`cancelada` nunca foram gravados nas ordens de produção).
 
 ### 2.4 Instalação (`orders.installation_status`)
 `nao_agendada → agendada → em_andamento → concluida`; saída: `cancelada`.
@@ -85,3 +85,14 @@ Ordem de entrega sugerida (cada passo em PR pequeno, sem parar a operação):
 2. `pronto` (produzido, antes de instalar) entra como estado? Hoje não existe.
 3. O que acontece com o pedido quando a instalação é reagendada: volta de `em_instalacao` para `pronto`?
 4. Cancelar um pedido em produção: pode em qualquer estado, ou só até `em_producao` (depois exige gerente)?
+
+## 5. Conferência no banco de produção (09/12/2026)
+
+Consulta só de leitura, 64 pedidos (5 de teste) e as ordens de produção existentes:
+
+- `production_orders.status`: só existe **`finalizado`** (29 ordens). Nada a migrar; o passo 2 da seção 3 fica resolvido pela correção da seção 2.3. As listas antigas `not in ('concluido','concluida','finalizado','cancelado')` nas funções são defensivas e inofensivas; não precisam ser reescritas agora.
+- `orders.operational_status`: novo 42, finalizado 19, cancelado 3 (os 3 cancelados são de teste).
+- `orders.op_stage`: liberado_corte 33, aguardando_decisao 14, aguardando_liberacao_corte 7, aguardando_conferencia 4 e **6 pedidos sem estágio (nulo)**.
+- `orders.installation_status`: nao_agendada 60, concluida 4.
+- `orders.production_status`: **`nao_liberado` em todos os 64 pedidos**. O app não lê mais esta coluna (só gatilhos antigos e a função `order_stage`); o estágio real vem de `op_stage` e da ordem de produção. É candidata a ficar somente leitura no passo 5 e a sair depois.
+- Os 6 pedidos com `op_stage` nulo são pedidos antigos, anteriores ao fluxo de conferência. Pelo combinado, entram no estado em que estão, sem novas travas.
