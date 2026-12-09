@@ -86,7 +86,8 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
   font-size: 10px;
   font-weight: 900;
 }
-.measure-company h1 {
+/* Mais específico que ".app-content h1" (28px em tela estreita, que é a largura da folha na impressão). */
+.measure-sheet .measure-company h1 {
   margin: 0 0 1mm;
   font-size: 15.5px;
   line-height: 1;
