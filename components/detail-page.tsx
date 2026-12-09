@@ -32,6 +32,10 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
   const checklist = (checklistResult.data as unknown as Record<string, unknown>[]) ?? [];
   // Esquadrias, fachadas e portões têm a trilha das 13 etapas no lugar do checklist.
   const trail = config.table === "v_order_overview" ? await loadWorkTrail(db, id) : null;
+  // Pedido de calhas com produção: as etapas da produção e da instalação marcam sozinhas, não à mão.
+  const followsProduction = config.table === "v_order_overview" && !trail
+    && ((await db.from("production_orders").select("id").eq("order_id", id).neq("status", "cancelado").neq("flow_type", "esquadrias").limit(1)).data?.length ?? 0) > 0;
+  const locked = (title: unknown) => followsProduction && PRODUCTION_OWNED.includes(String(title));
   // Obra do orçamento/pedido (consulta separada: a página não pode quebrar se a coluna ainda não existir no banco).
   const siteTable = config.table === "quotes" ? "quotes" : config.table === "v_order_overview" ? "orders" : null;
   const siteRecord = siteTable ? ((await db.from(siteTable).select("client_id,client_site_id").eq("id", id).maybeSingle()).data as { client_id: string; client_site_id: string | null } | null) : null;
@@ -64,10 +68,11 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
       <div className="border-b p-5"><h2 className="font-semibold">Checklist operacional</h2><p className="text-xs text-ink/45">{checklist.filter((x) => x.status === "concluido").length} de {checklist.length} etapas concluídas</p></div>
       <div className="divide-y">{checklist.length ? checklist.map((item) => <form action={toggleChecklistItem} className="flex items-center gap-4 p-4" key={String(item.id)}>
         <input type="hidden" name="id" value={String(item.id)} /><input type="hidden" name="order_id" value={id} /><input type="hidden" name="status" value={String(item.status)} />
-        <ChecklistToggle done={item.status === "concluido"} title={String(item.title)} />
+        <ChecklistToggle done={item.status === "concluido"} title={String(item.title)} byProduction={locked(item.title)} />
         <div className="min-w-0 flex-1"><p className="font-semibold">{String(item.title)}</p>
           <p className="text-xs text-ink/60">{item.status === "concluido" ? `Concluído por: ${(item.executor as { full_name?: string })?.full_name ?? "Não registrado"}` : `Responsável: ${(item.responsible as { full_name?: string })?.full_name ?? "A definir"}`}</p>
           {item.status === "concluido" && Boolean(item.responsible) && <p className="text-xs text-ink/50">Responsável: {(item.responsible as { full_name?: string }).full_name}</p>}
+          {item.status !== "concluido" && locked(item.title) && <p className="text-xs text-ink/50">Marca sozinha quando a etapa for concluída em Produção.</p>}
         </div>
         <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-ink/55"><span>{item.status === "concluido" ? "Conclusão" : "Previsto"}</span><span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{(item.status === "concluido" ? item.completed_at : item.due_date) ? shortDate((item.status === "concluido" ? item.completed_at : item.due_date) as string) : "—"}</span></span>
       </form>) : <p className="p-8 text-center text-sm text-ink/45">Checklist ainda não gerado.</p>}</div>
@@ -76,10 +81,11 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
 }
 
 /** Etapas financeiras são atualizadas pelo módulo de origem. */
-function ChecklistToggle({ done, title }: { done: boolean; title: string }) {
-  const financial = ["Entrada recebida", "Cobrança final", "Pagamento recebido"].includes(title);
+const PRODUCTION_OWNED = ["Chapa separada", "Calhas dobradas", "Instalação agendada", "Instalação realizada", "Produto retirado pelo cliente"];
+function ChecklistToggle({ done, title, byProduction = false }: { done: boolean; title: string; byProduction?: boolean }) {
+  const financial = ["Entrada recebida", "Cobrança final", "Pagamento recebido"].includes(title) || (byProduction && !done);
   const className = `flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${done ? "bg-brand-strong text-white" : "border bg-surface"}`;
-  const label = financial ? `${title} — atualizado pelo Financeiro` : `${done ? "Reabrir" : "Concluir"} etapa: ${title}`;
+  const label = byProduction && !done ? `${title} — marca sozinha quando a Produção concluir a etapa` : financial ? `${title} — atualizado pelo Financeiro` : `${done ? "Reabrir" : "Concluir"} etapa: ${title}`;
   const icon = done ? <Check className="h-4 w-4" /> : <Circle className="h-4 w-4 text-ink/40" />;
   return <button type="submit" disabled={financial} aria-label={label} title={label} className={className}>{icon}</button>;
 }
