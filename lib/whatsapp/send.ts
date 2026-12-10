@@ -2,6 +2,8 @@
 import { decryptSecret } from "@/lib/encrypt";
 import { safeExternalUrl } from "@/lib/safe-url";
 import { brMobileAlternative, digitsOnly, whatsappTarget } from "@/lib/whatsapp/phone";
+import { decideOutbound, logOutboundDecision, redirectNotice, waBlockMode, waTestEnv, waWhitelisted } from "@/lib/whatsapp/guard";
+import { randomUUID } from "node:crypto";
 
 export type WhatsAppProvider = "meta" | "evolution";
 export type WhatsAppCredentials = {
@@ -43,6 +45,22 @@ export function whatsappCredentials(
 
 export class WhatsAppSendError extends Error {}
 
+/**
+ * Trava de homologação (lib/whatsapp/guard.ts): todo envio passa por aqui antes de sair.
+ * Em produção devolve o destino como veio. Em teste troca o destino, simula ou recusa.
+ */
+function guardOutbound(kind: string, to: string): { to: string; notice: string; mockId: string | null; redirected: boolean } {
+  const decision = decideOutbound(to);
+  logOutboundDecision(decision, kind);
+  if (decision.action === "block") throw new WhatsAppSendError("Envio bloqueado no ambiente de teste: este número não está na lista permitida (WA_WHITELIST).");
+  if (decision.action === "mock") return { to, notice: "", mockId: `mock-${randomUUID()}`, redirected: false };
+  if (decision.action === "redirect") return { to: decision.to, notice: redirectNotice(decision.original), mockId: null, redirected: true };
+  return { to: decision.to, notice: "", mockId: null, redirected: false };
+}
+
+/** Recibo de leitura, apagar e "não lida" mexem na conversa real: em teste, só em número da whitelist. */
+const realChatAllowed = (phone: string) => !waTestEnv() || (waBlockMode() !== "mock" && waWhitelisted(phone));
+
 /** Tempo esgotado / conexão caiu: a mensagem pode ter saído. Não presume falha (nem reenvia). */
 export function sendOutcomeUnknown(error: unknown, message = error instanceof Error ? error.message : String(error)) {
   return /timeout|aborted|fetch failed|ECONNRESET|socket|network/i.test(message) || (error instanceof Error && /TimeoutError|AbortError/.test(error.name));
@@ -53,6 +71,11 @@ export function sendOutcomeUnknown(error: unknown, message = error instanceof Er
 export type QuotedMessage = { id: string; fromMe: boolean; text: string };
 
 export async function sendWhatsAppText(c: WhatsAppCredentials, to: string, body: string, opts: { quoted?: QuotedMessage | null } = {}): Promise<string | null> {
+  const guard = guardOutbound("text", to);
+  if (guard.mockId) return guard.mockId;
+  to = guard.to;
+  // A mensagem citada pertence à conversa original, não à do número de teste.
+  if (guard.redirected) { body = guard.notice + body; opts = { ...opts, quoted: null }; }
   if (c.provider === "evolution") {
     if (!c.evolutionUrl || !c.evolutionInstance) throw new WhatsAppSendError("WhatsApp (Evolution) não configurado.");
     const base = safeExternalUrl(c.evolutionUrl);
@@ -99,6 +122,10 @@ export async function sendWhatsAppText(c: WhatsAppCredentials, to: string, body:
 
 /** Uploads private media directly to the provider. No public permanent download URL. */
 export async function sendWhatsAppMedia(c:WhatsAppCredentials,to:string,p:{bytes:Buffer;mime:string;name:string;caption:string;kind:'document'|'image'|'audio'|'video'}):Promise<string|null>{
+ const guard=guardOutbound(`media:${p.kind}`,to);
+ if(guard.mockId)return guard.mockId;
+ to=guard.to;
+ if(guard.redirected)p={...p,caption:guard.notice+p.caption};
  if(c.provider==='evolution'){
   const base=safeExternalUrl(c.evolutionUrl);
   if(!base||!c.evolutionInstance||!c.evolutionKey)throw new WhatsAppSendError('WhatsApp (Evolution) não configurado.');
@@ -127,7 +154,7 @@ export async function sendWhatsAppMedia(c:WhatsAppCredentials,to:string,p:{bytes
 
 /** Read receipts, never a customer-facing message. */
 export async function markWhatsAppRead(c: WhatsAppCredentials, phone: string, ids: string[]) {
-  if (!ids.length) return;
+  if (!ids.length || !realChatAllowed(phone)) return;
   if (c.provider === "evolution") {
     const base = safeExternalUrl(c.evolutionUrl);
     if (!base || !c.evolutionInstance || !c.evolutionKey) throw new Error("WhatsApp não conectado.");
@@ -156,7 +183,7 @@ function evolutionChatJid(phone: string) {
 
 /** Apaga para todos uma mensagem que o próprio número enviou (Evolution). A Meta oficial não permite. */
 export async function deleteWhatsAppMessage(c: WhatsAppCredentials, phone: string, externalId: string): Promise<boolean> {
-  if (c.provider !== "evolution") return false;
+  if (c.provider !== "evolution" || !realChatAllowed(phone)) return false;
   const base = safeExternalUrl(c.evolutionUrl);
   if (!base || !c.evolutionInstance || !c.evolutionKey) throw new Error("WhatsApp não conectado.");
   const response = await fetch(`${base}/chat/deleteMessageForEveryone/${encodeURIComponent(c.evolutionInstance)}`, {
@@ -170,7 +197,7 @@ export async function deleteWhatsAppMessage(c: WhatsAppCredentials, phone: strin
 
 /** Marca para retorno também no celular; a Meta não oferece esta operação. */
 export async function markWhatsAppUnread(c: WhatsAppCredentials, phone: string, externalId?: string | null) {
-  if (c.provider !== "evolution") return;
+  if (c.provider !== "evolution" || !realChatAllowed(phone)) return;
   const base = safeExternalUrl(c.evolutionUrl);
   if (!base || !c.evolutionInstance || !c.evolutionKey) throw new Error("WhatsApp não conectado.");
   evolutionChatJid(phone);

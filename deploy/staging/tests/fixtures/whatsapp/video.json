@@ -1,0 +1,14 @@
+{
+  "event": "messages.upsert",
+  "instance": "__INSTANCE__", "destination": "__WEBHOOK__", "date_time": "__ISO__", "server_url": "__EVOLUTION_URL__", "apikey": "omitido",
+  "data": {
+    "key": { "remoteJid": "__PHONE__@s.whatsapp.net", "fromMe": false, "id": "__MSG_ID__" },
+    "pushName": "__NAME__",
+    "status": "DELIVERY_ACK",
+    "message": { "videoMessage": { "url": "https://mmg.whatsapp.net/v/t62.7161-24/ficticio.enc", "mimetype": "video/mp4", "caption": "Vídeo do telhado", "seconds": 12, "fileLength": "2097152" } },
+    "messageType": "videoMessage",
+    "messageTimestamp": "__TS__",
+    "instanceId": "00000000-0000-0000-0000-000000000000",
+    "source": "android"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "event": "connection.update",
+  "instance": "__INSTANCE__", "destination": "__WEBHOOK__", "date_time": "__ISO__", "server_url": "__EVOLUTION_URL__", "apikey": "omitido",
+  "data": { "instance": "__INSTANCE__", "state": "open", "statusReason": 200 }
+}

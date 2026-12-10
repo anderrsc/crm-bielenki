@@ -1,0 +1,5 @@
+{
+  "event": "call",
+  "instance": "__INSTANCE__", "destination": "__WEBHOOK__", "date_time": "__ISO__", "server_url": "__EVOLUTION_URL__", "apikey": "omitido",
+  "data": { "id": "__MSG_ID__", "from": "__PHONE__@s.whatsapp.net", "status": "offer", "isVideo": false, "isGroup": false, "date": "__ISO__", "offline": false }
+}

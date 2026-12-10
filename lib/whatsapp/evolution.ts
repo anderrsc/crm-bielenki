@@ -1,5 +1,6 @@
 // Evolution API (WhatsApp não oficial, via QR code). Somente no servidor.
 import { safeExternalUrl } from "@/lib/safe-url";
+import { inboundAllowed } from "@/lib/whatsapp/guard";
 
 // 2.4.x exige ativar licença no servidor da Evolution; 2.3.7 é a última estável sem licença.
 export const EVOLUTION_IMAGE_TAG = "v2.3.7";
@@ -158,7 +159,8 @@ export async function evolutionChatPhones(base: string, apiKey: string, instance
       if (typeof alt === "string" && alt.endsWith("@s.whatsapp.net")) phones.add(alt.split("@")[0]);
     }
   }
-  return [...phones];
+  // Homologação: a agenda do número pareado é pessoal; só números permitidos.
+  return [...phones].filter((phone) => inboundAllowed(phone));
 }
 
 /**

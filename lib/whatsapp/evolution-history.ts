@@ -1,6 +1,7 @@
 // Importa para o Atendimento o histórico que a Evolution já guardou (sincronizado do celular).
 // Vai página por página (mais nova primeiro); reimportar não duplica (external_id).
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { filterEvolutionRecords } from "@/lib/whatsapp/guard";
 import { safeExternalUrl } from "@/lib/safe-url";
 import { getOrCreateConversation } from "@/lib/whatsapp/inbox-store";
 import { cleanContactName, phoneKey } from "@/lib/whatsapp/phone";
@@ -72,6 +73,8 @@ export function evolutionErrorMessage(e: unknown): string {
  * webhook estava fora continua sendo da Lia, a não ser que a equipe já tenha escrito para ele. */
 export async function importHistoryPage(db: SupabaseClient, companyId: string, records: EvoRecord[], channelId?: string | null, opts: { pauseNew?: boolean } = {}) {
   channelId=await resolveMessageChannel(db,companyId,channelId);
+  // Homologação: o histórico do número pareado é pessoal; só entram números permitidos.
+  records = filterEvolutionRecords(records);
   type Row = { phone: string; external_id: string; direction: "inbound" | "outbound"; author: string; sender_name: string | null; body: string; sent_at: string; contact: string | null; quoted_external_id: string | null; quoted_preview: string | null };
   const rows: Row[] = [];
   // Reações (👍) que o webhook pode ter perdido: aplicadas na mensagem reagida, na ordem em que vieram.

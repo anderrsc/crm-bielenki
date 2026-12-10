@@ -1,0 +1,14 @@
+{
+  "event": "messages.upsert",
+  "instance": "__INSTANCE__", "destination": "__WEBHOOK__", "date_time": "__ISO__", "server_url": "__EVOLUTION_URL__", "apikey": "omitido",
+  "data": {
+    "key": { "remoteJid": "__PHONE__@s.whatsapp.net", "fromMe": false, "id": "__MSG_ID__" },
+    "pushName": "__NAME__",
+    "status": "DELIVERY_ACK",
+    "message": { "imageMessage": { "url": "https://mmg.whatsapp.net/v/t62.7118-24/ficticio.enc", "mimetype": "image/jpeg", "caption": "Foto do local", "height": 1280, "width": 720, "fileLength": "184320" } },
+    "messageType": "imageMessage",
+    "messageTimestamp": "__TS__",
+    "instanceId": "00000000-0000-0000-0000-000000000000",
+    "source": "android"
+  }
+}

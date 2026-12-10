@@ -24,6 +24,7 @@ import { liaDecision, parseLiaHours, parseLiaMode, startOfBrasiliaDay } from "@/
 import { evaluatePolicy, classifyMessage } from "@/lib/ai/lia-policy";
 import { commandSender, handleLiaCommand } from "@/lib/lia-comandos/handler";
 import { scheduleAutoDelete } from "@/lib/lia-comandos/auto-delete";
+import { filterInboundPayload } from "@/lib/whatsapp/guard";
 
 // A IA pode levar alguns segundos: sem isso a Vercel corta a funcao antes da resposta.
 /** Respostas da Lia por contato por dia antes de passar para a equipe. */
@@ -214,6 +215,10 @@ export async function POST(req: NextRequest) {
   const body = await req.text();
   let payload: any;
   try { payload = JSON.parse(body); } catch { return NextResponse.json({ error: "JSON inválido" }, { status: 400 }); }
+  // Homologação: descarta o que não é de número permitido antes de gravar qualquer coisa.
+  const allowed = filterInboundPayload(payload);
+  if (!allowed) return NextResponse.json({ status: "ignored_test_env" });
+  payload = allowed;
   const res = await handleWebhook(req, body, payload, false);
   await logWebhook(payload, res).catch(() => undefined);
   return res;

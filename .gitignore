@@ -15,3 +15,9 @@ playwright-report
 test-results
 coverage
 supabase/.temp/
+
+# Ambiente de testes (staging): segredos, backups e logs nunca vão para o git
+.env.test
+.env.test.novo
+deploy/staging/backups/
+deploy/staging/logs/
