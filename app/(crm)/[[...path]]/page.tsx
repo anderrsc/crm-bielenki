@@ -20,6 +20,7 @@ const LIST_ORDER: Record<string, [string, boolean]> = {
   v_order_overview: ["order_number", false],
   v_stock_balance: ["name", true],
   v_estoque: ["name", true],
+  v_estoque_saldos: ["name", true],
   v_supplier_summary: ["name", true],
 };
 import { ModuleTable } from "@/components/module-table";
@@ -32,6 +33,7 @@ import { ClientForm } from "@/components/client-form";
 import { type GutterQuoteInitial } from "@/components/gutter-quote";
 const GutterQuote = dynamic(() => import("@/components/gutter-quote").then((m) => m.GutterQuote));
 import { DetailPage } from "@/components/detail-page";
+import { MaterialStockPage, MissingCoilsNotice } from "@/components/stock-panels";
 import { CompanySettings } from "@/components/company-settings";
 import { QuoteDocument } from "@/components/quote-document";
 import { scheduleQuotePdfPrewarm } from "@/lib/quote-pdf-cache";
@@ -336,6 +338,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
   const config = modules[key];
   if (!config) return <ComingSoon name={path[0] ?? "Página"} />;
   const isMaterialsList = path[0] === "producao" && path[1] === "materiais-do-pedido";
+  if (path[0] === "estoque" && path[1] && /^[0-9a-f-]{36}$/i.test(path[1])) return <MaterialStockPage id={path[1]} error={search.erro} notice={(search as { ok?: string }).ok} />;
     if (path[1] && path[1] !== "novo" && !isMaterialsList) return <DetailPage config={config} id={path[1]} subpage={path[2]} error={search.erro} notice={(search as { ok?: string }).ok} base={path[0]} />;
   const PAGE_SIZE = 50;
   const page = pageNumber((search as { pagina?: string }).pagina);
@@ -391,7 +394,8 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     const done = (search as { situacao?: string }).situacao === "finalizados";
     return <nav aria-label="Situação dos pedidos" className="mb-3 flex gap-2"><Link href="/pedidos" className={done ? "button-ghost" : "button"}>Em andamento</Link><Link href="/pedidos?situacao=finalizados" className={done ? "button" : "button-ghost"}>Finalizados e cancelados</Link></nav>;
   })() : undefined;
-  return <ModuleTable config={config} rows={rows} base={path[0]} query={search.q} error={error} page={page} hasMore={hasMore} tabs={ordersTabs} extraQuery={path[0] === "pedidos" && (search as { situacao?: string }).situacao === "finalizados" ? "&situacao=finalizados" : ""} />;
+  const stockNotice = path[0] === "estoque" && process.env.NEXT_PUBLIC_SUPABASE_URL ? await MissingCoilsNotice().catch(() => null) : undefined;
+  return <ModuleTable config={config} rows={rows} base={path[0]} query={search.q} error={error} page={page} hasMore={hasMore} tabs={ordersTabs ?? stockNotice} extraQuery={path[0] === "pedidos" && (search as { situacao?: string }).situacao === "finalizados" ? "&situacao=finalizados" : ""} />;
 }
 
 function ComingSoon({ name }: { name: string }) { return <div className="card mx-auto max-w-3xl p-10"><p className="text-xs font-semibold text-forest">Marquinhos Calhas e Esquadrias</p><h1 className="mt-2 text-3xl font-semibold ">{name.replaceAll("-", " ")}</h1><p className="mt-3 text-ink/55">Este módulo usa a estrutura central de permissões, atividades e auditoria do sistema. Configure o Supabase para começar a operá-lo.</p></div> }

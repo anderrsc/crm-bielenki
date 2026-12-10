@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { advanceProductionStep } from "@/app/(crm)/actions";
 import { productionStepBack } from "@/app/(crm)/undo-actions";
+import { OrderStockPanel } from "./stock-panels";
 import { ConfirmButton } from "@/components/confirm-button";
 import { SubmitButton } from "@/components/submit-button";
 import { shortDate, todayISO } from "@/lib/utils";
@@ -147,7 +148,7 @@ export async function ProductionFlowPage({
         )}
         {aviso && (
           <div role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-            {aviso === "queued" ? "Instalação concluída. A mensagem ao cliente está aguardando aprovação em Ordens de serviço → Pós-instalação." : "Etapa concluída."}
+            {aviso === "queued" ? "Instalação concluída. A mensagem ao cliente está aguardando aprovação em Ordens de serviço → Pós-instalação." : aviso === "sobra" ? "Sobra devolvida ao estoque." : "Etapa concluída."}
           </div>
         )}
 
@@ -285,6 +286,7 @@ export async function ProductionFlowPage({
             </form>
           </div>
         )}
+        {order.order?.id && <OrderStockPanel orderId={order.order.id} back={`/producao/${id}`} />}
         {order.current_step > 1 && order.status !== "cancelado" && !closedWithOrder && (
           <details className="card p-5">
             <summary className="cursor-pointer text-sm font-semibold text-ink/70">Concluiu etapa por engano? Voltar para a etapa {order.current_step - 1}: {steps[order.current_step - 2]}</summary>
