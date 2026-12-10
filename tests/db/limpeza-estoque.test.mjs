@@ -41,8 +41,8 @@ const enter = async (mat, qty) => db.query("insert into stock_movements(company_
 const byName = (name) => one("select * from materials where company_id=$1 and name=$2", [company, name]);
 
 async function sujeira() {
-  const velha = await material("167 - ARRUELA TESTE LIMPEZA C/500", "Acessório");
-  const nova = await material("ARRUELA TESTE LIMPEZA C/500", "Componentes para calhas", { sku: "167-TESTE" });
+  const velha = await material("9167 - ARRUELA TESTE LIMPEZA C/500", "Acessório");
+  const nova = await material("ARRUELA TESTE LIMPEZA C/500", "Componentes para calhas", { sku: "9167" });
   await enter(velha, 5); await enter(nova, 7);
   await material("ASU-001-TESTE - TRILHO TESTE LIMPEZA", "Perfil");
   await material("BOB NAT 250X0,5 LIGA TESTE", "Alumínio bobina");
@@ -63,7 +63,7 @@ test("a limpeza junta duplicados, tira o código do nome, põe bobina em kg e ti
   const arruelas = await all("select * from materials where company_id=$1 and name like '%ARRUELA TESTE LIMPEZA%'", [company]);
   assert.equal(arruelas.length, 1);
   assert.equal(arruelas[0].name, "ARRUELA TESTE LIMPEZA C/500");
-  assert.equal(arruelas[0].sku, "167-TESTE");
+  assert.equal(arruelas[0].sku, "9167");
   assert.equal((await one("select count(*)::int n from stock_movements where material_id=$1", [arruelas[0].id])).n, 2);
   const saldo = await one("select sum(balance)::numeric s from v_stock_balance where id=$1", [arruelas[0].id]);
   assert.equal(Number(saldo.s), 12);
@@ -87,8 +87,10 @@ test("a limpeza junta duplicados, tira o código do nome, põe bobina em kg e ti
   assert.equal((await byName("Rufo Teste Catalogo")).controla_estoque, false);
   assert.equal((await byName("Mao de Obra Teste")).controla_estoque, false);
   assert.equal((await byName("Rufo Teste Com Movimento")).controla_estoque, true);
-  assert.equal((await one("select count(*)::int n from v_stock_balance where name='Rufo Teste Catalogo'")).n, 0);
-  assert.ok((await one("select count(*)::int n from v_stock_balance where name='Rufo Teste Com Movimento'")).n >= 1);
+  assert.equal((await one("select count(*)::int n from v_estoque where name='Rufo Teste Catalogo'")).n, 0);
+  assert.ok((await one("select count(*)::int n from v_estoque where name='Rufo Teste Com Movimento'")).n >= 1);
+  // O saldo completo continua com o item fora do estoque (desfazer entrada, devolver e cancelar compra leem daqui).
+  assert.ok((await one("select count(*)::int n from v_stock_balance where name='Rufo Teste Catalogo'")).n >= 1);
 }));
 
 test("rodar a limpeza de novo não muda nada", () => inTx(async () => {
@@ -130,4 +132,52 @@ test("compra importada acha o material pelo código ou pelo nome sem o código e
   assert.equal((await all("select 1 from materials where company_id=$1 and name like '%TRILHO TESTE LIMPEZA%'", [company])).length, 1);
   const categoriasDepois = (await one("select count(*)::int n from material_categories where company_id=$1", [company])).n;
   assert.ok(categoriasDepois <= categoriasAntes + 1);   // no máximo "Outro", se ainda não existia
+}));
+
+// Casos achados na revisão da PR 281.
+test("códigos diferentes ou unidades diferentes não se juntam; o que fica herda o controle de estoque", () => inTx(async () => {
+  const a = await material("ASU-901 - TRILHO REVISAO TESTE", "Perfil");
+  const b = await material("ASU-902 - TRILHO REVISAO TESTE", "Perfil");
+  await enter(a, 4); await enter(b, 6);
+  const un = await material("CONDUTOR REVISAO TESTE 3 METROS", "Componentes para calhas");
+  const m = await material("CONDUTOR REVISAO TESTE 3 METROS", "Condutores", { unit: "m" });
+  await enter(un, 10);
+  // Item de catálogo (sem movimentação) com o mesmo nome e unidade de um item com estoque: fica o de código, que passa a controlar.
+  const catalogo = await material("ABRACADEIRA REVISAO TESTE", "Acessorios", { sku: "ABRACADEIRA-REV" });
+  const estoque = await material("ABRACADEIRA REVISAO TESTE", "Acessório");
+  await enter(estoque, 9);
+  await db.query(MIGRATION);
+  const trilhos = await all("select name, sku from materials where company_id=$1 and name like '%TRILHO REVISAO TESTE%' order by sku", [company]);
+  assert.deepEqual(trilhos.map((t) => [t.name, t.sku]), [["TRILHO REVISAO TESTE", "ASU-901"], ["TRILHO REVISAO TESTE", "ASU-902"]]);
+  assert.equal((await all("select 1 from materials where id = any($1::uuid[])", [[un, m]])).length, 2);
+  const abr = await all("select id, sku, controla_estoque from materials where company_id=$1 and name='ABRACADEIRA REVISAO TESTE'", [company]);
+  assert.equal(abr.length, 1);
+  assert.equal(abr[0].id, catalogo);
+  assert.equal(abr[0].controla_estoque, true);
+  assert.equal(Number((await one("select sum(balance) s from v_estoque where id=$1", [catalogo])).s), 9);
+}));
+
+test("compra não troca um material por outro só pelo código nem quebra 'Palavra - complemento'", () => inTx(async () => {
+  await db.query(MIGRATION);
+  const supplier = (await one("select id from suppliers where company_id=$1 limit 1", [company]))?.id
+    ?? (await one("insert into suppliers(company_id,name) values($1,'Fornecedor teste') returning id", [company])).id;
+  const pu = await material("PU REVISAO TESTE SACHE", "Outro", { sku: "230-REV" });
+  const parafuso = await material("PARAFUSO REVISAO TESTE 1/4", "Outro");
+  await material("ASU-903 - PERFIL REVISAO TESTE", "Perfil");
+  await db.query(MIGRATION);
+  const po = (await one("select create_manual_purchase_unchecked($1::jsonb) id", [JSON.stringify({
+    supplier_id: supplier, payment_method: "pix",
+    items: [
+      { description: "PARAFUSO REVISAO TESTE 1/4", category: "Outro", unit: "un", quantity: 1, unit_price: 3, code: "230-REV" },
+      { description: "ASU-904 - PERFIL REVISAO TESTE", category: "Perfil", unit: "un", quantity: 1, unit_price: 50 },
+      { description: "Silicone - Branco revisao", category: "Outro", unit: "un", quantity: 1, unit_price: 7 },
+    ],
+  })])).id;
+  const itens = await all("select i.description, i.material_id, m.name, m.sku from purchase_order_items i join materials m on m.id=i.material_id where i.purchase_order_id=$1", [po]);
+  const by = Object.fromEntries(itens.map((i) => [i.description, i]));
+  assert.equal(by["PARAFUSO REVISAO TESTE 1/4"].material_id, parafuso);
+  assert.notEqual(by["PARAFUSO REVISAO TESTE 1/4"].material_id, pu);
+  assert.equal(by["ASU-904 - PERFIL REVISAO TESTE"].sku, "ASU-904");               // código diferente: material novo
+  assert.equal(by["Silicone - Branco revisao"].name, "Silicone - Branco revisao"); // sem dígito não é código
+  assert.equal(by["Silicone - Branco revisao"].sku, null);
 }));
