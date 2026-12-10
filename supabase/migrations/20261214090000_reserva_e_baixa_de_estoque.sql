@@ -478,7 +478,7 @@ language sql stable security definer set search_path = pg_catalog, public as $$
    group by i.material_id
 $$;
 revoke all on function crm_private.estoque_a_chegar() from public, anon;
-grant execute on function crm_private.estoque_a_chegar() to authenticated;
+grant execute on function crm_private.estoque_a_chegar() to authenticated, service_role;
 create or replace view public.v_estoque_saldos with (security_invoker = true) as
 with fis as (
   select s.material_id, sum(case when s.movement_type in ('entrada', 'devolucao') then s.quantity when s.movement_type = 'ajuste' then s.quantity else -abs(s.quantity) end) as q
