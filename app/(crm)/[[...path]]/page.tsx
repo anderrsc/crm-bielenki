@@ -19,6 +19,7 @@ const LIST_ORDER: Record<string, [string, boolean]> = {
   v_order_materials: ["expected_at", true],
   v_order_overview: ["order_number", false],
   v_stock_balance: ["name", true],
+  v_estoque: ["name", true],
   v_supplier_summary: ["name", true],
 };
 import { ModuleTable } from "@/components/module-table";
