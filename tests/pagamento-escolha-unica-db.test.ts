@@ -41,3 +41,9 @@ test('padrão antigo com várias marcadas não escolhe nenhuma', async () => {
   await save({ formas_pagamento: '' });
   expect((await bare()).payment_method).toBeNull();
 });
+
+test('orçamento novo de qualquer origem mostra o valor unitário por padrão (ocultar é escolha do orçamento)', async () => {
+  const id = (await row('select create_window_quote($1::jsonb) id', [JSON.stringify({ client_id: client, discount: 0, freight: 0, notes: '', items: [{ product: 'Janela', thickness: '0.50 mm', cut: '200', color: 'Branco', measurements: '1200 x 1000', quantity: 1, meters: 2, unit_price: 100 }] })])).id;
+  expect((await row('select hide_unit_prices from quotes where id=$1', [id])).hide_unit_prices).toBe(false);
+  expect((await row(`insert into quotes(company_id,quote_number,client_id,sale_type_id) values($1,'ORC-H1',$2,$3) returning hide_unit_prices`, [company, client, type])).hide_unit_prices).toBe(false);
+});

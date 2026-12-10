@@ -141,11 +141,11 @@ test("orcamento: vendedor e formas de pagamento", async () => {
   await page.goto(`${BASE}/orcamentos/${q.id}`, { waitUntil: "networkidle0" });
   const before = (await db.query("select payment_method from quotes where id=$1", [q.id])).rows[0].payment_method;
   const target = before === "cheque" ? "dinheiro" : "cheque";
-  assert.equal(await page.$eval(".quote-pay-item input[type=checkbox]", (els) => els.length), 0, "forma de pagamento ainda aceita várias marcadas");
+  assert.equal(await page.$$eval(".quote-pay-item input[type=checkbox]", (els) => els.length), 0, "forma de pagamento ainda aceita várias marcadas");
   await page.evaluate((v) => [...document.querySelectorAll(".quote-pay-item")].find((l) => l.innerText.trim() === v).querySelector("input[type=radio]").click(), target === "cheque" ? "Cheque" : "Dinheiro");
   await settle();
   assert.equal((await db.query("select payment_method from quotes where id=$1", [q.id])).rows[0].payment_method, target);
-  assert.equal(await page.$eval(".quote-pay-item input[type=radio]:checked", (els) => els.length), 1);
+  assert.equal(await page.$$eval(".quote-pay-item input[type=radio]:checked", (els) => els.length), 1);
   await noProblem("forma de pagamento");
 });
 

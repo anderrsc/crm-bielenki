@@ -23,3 +23,7 @@ update public.quotes q set payment_method = q.payment_methods->>0
    and q.status not in ('aprovado', 'cancelado', 'perdido', 'recusado')
    and jsonb_typeof(q.payment_methods) = 'array' and jsonb_array_length(q.payment_methods) = 1
    and q.payment_methods->>0 in ('pix', 'cartao', 'cheque', 'dinheiro', 'transferencia');
+
+-- 3. Preço unitário visível por padrão em todo orçamento novo (esquadrias, WhatsApp, triagem). Ocultar continua sendo
+-- uma escolha do orçamento; os que já existem ficam como estão.
+alter table public.quotes alter column hide_unit_prices set default false;

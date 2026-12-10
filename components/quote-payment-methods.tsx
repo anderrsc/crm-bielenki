@@ -33,7 +33,7 @@ export function QuotePaymentMethods({ quoteId, selected, labels }: { quoteId: st
           </label>
         );
       })}
-      {!selected && <span className="quote-pay-item hidden print:inline-flex">—</span>}
+      {!selected && <span className="quote-pay-item quote-pay-empty">—</span>}
     </div>
   );
 }
