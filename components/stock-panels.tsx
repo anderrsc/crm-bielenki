@@ -94,7 +94,7 @@ export async function MissingCoilsNotice() {
 }
 
 type Movement = {
-  id: string; movement_type: string; quantity: number; unit_cost: number | null; notes: string | null; created_at: string; reverses_movement_id: string | null;
+  id: string; movement_type: string; quantity: number; notes: string | null; created_at: string; reverses_movement_id: string | null;
   location: { name: string } | null; author: { full_name: string } | null;
   order: { id: string; order_number: string } | null; production_order: { id: string; production_number: string } | null;
 };
@@ -106,21 +106,28 @@ export async function MaterialStockPage({ id, error, notice }: { id: string; err
     .select("id,name,sku,unit,minimum_stock,kg_por_metro,controla_estoque,category:material_categories(name)").eq("id", id).maybeSingle();
   if (!material) return <div className="card mx-auto max-w-3xl p-8"><OriginBack href="/estoque" label="Voltar ao estoque" /><p className="mt-3">Material não encontrado.</p></div>;
   const m = material as unknown as { id: string; name: string; sku: string | null; unit: string; minimum_stock: number; kg_por_metro: number | null; controla_estoque: boolean; category: { name: string } | null };
-  const [saldoRes, locaisRes, reservasRes, movRes, comprasRes, editRes] = await Promise.all([
+  const [saldoRes, locaisRes, reservasRes, movRes, comprasRes, editRes, finRes] = await Promise.all([
     db.from("v_estoque_saldos").select("fisico,reservado,disponivel,minimo,a_chegar,comprar").eq("id", id).maybeSingle(),
     db.from("v_stock_balance").select("location,balance").eq("id", id),
     db.from("stock_reservations").select("id,produto,corte_mm,espessura_mm,metros,kg,status,created_at,order:orders(id,order_number)").eq("material_id", id).in("status", ["ativa", "consumida"]).order("created_at", { ascending: false }).limit(50),
-    db.from("stock_movements").select("id,movement_type,quantity,unit_cost,notes,created_at,reverses_movement_id,location:stock_locations(name),author:profiles!stock_movements_created_by_fkey(full_name),order:orders(id,order_number),production_order:production_orders(id,production_number)").eq("material_id", id).order("created_at", { ascending: false }).limit(200),
+    db.from("stock_movements").select("id,movement_type,quantity,notes,created_at,reverses_movement_id,location:stock_locations(name),author:profiles!stock_movements_created_by_fkey(full_name),order:orders(id,order_number),production_order:production_orders(id,production_number)").eq("material_id", id).order("created_at", { ascending: false }).limit(200),
     db.from("purchase_order_items").select("unit_price,purchase_order:purchase_orders(order_number,created_at,status,supplier:suppliers(name))").eq("material_id", id).limit(50),
     db.rpc("has_table_access", { resource: "materials", action: "update" }),
+    db.rpc("has_table_access", { resource: "financial_entries", action: "select" }),
   ]);
   const saldo = saldoRes.data as { fisico: number; reservado: number; disponivel: number; minimo: number; a_chegar: number; comprar: number } | null;
   const locais = ((locaisRes.data ?? []) as { location: string; balance: number }[]).filter(l => Number(l.balance) !== 0);
   const reservas = (reservasRes.data ?? []) as unknown as { id: string; produto: string; corte_mm: number | null; espessura_mm: number | null; metros: number; kg: number; status: string; created_at: string; order: { id: string; order_number: string } | null }[];
   const movs = (movRes.data ?? []) as unknown as Movement[];
-  const entradas = movs.filter(x => x.movement_type === "entrada" && x.unit_cost != null && Number(x.quantity) > 0);
-  const qEnt = entradas.reduce((s, x) => s + Number(x.quantity), 0);
-  const custoMedio = qEnt > 0 ? entradas.reduce((s, x) => s + Number(x.quantity) * Number(x.unit_cost), 0) / qEnt : null;
+  // Custo e fornecedor só para quem vê o financeiro (a produção não vê preço de compra nem custo do alumínio).
+  const seesCost = finRes.data === true;
+  let custoMedio: number | null = null;
+  if (seesCost) {
+    const { data: ent } = await db.from("stock_movements").select("quantity,unit_cost").eq("material_id", id).eq("movement_type", "entrada").not("unit_cost", "is", null).gt("quantity", 0).limit(1000);
+    const rowsEnt = (ent ?? []) as { quantity: number; unit_cost: number }[];
+    const qEnt = rowsEnt.reduce((s, x) => s + Number(x.quantity), 0);
+    custoMedio = qEnt > 0 ? rowsEnt.reduce((s, x) => s + Number(x.quantity) * Number(x.unit_cost), 0) / qEnt : null;
+  }
   const compras = ((comprasRes.data ?? []) as unknown as { unit_price: number; purchase_order: { order_number: string; created_at: string; status: string; supplier: { name: string } | null } | null }[])
     .filter(c => c.purchase_order && c.purchase_order.status !== "cancelado")
     .sort((a, b) => Date.parse(b.purchase_order!.created_at) - Date.parse(a.purchase_order!.created_at));
@@ -129,8 +136,10 @@ export async function MaterialStockPage({ id, error, notice }: { id: string; err
   const tiles: [string, string][] = [
     ["Físico", `${qty(saldo?.fisico ?? 0)} ${m.unit}`], ["Reservado", `${qty(saldo?.reservado ?? 0)} ${m.unit}`],
     ["Disponível", `${qty(saldo?.disponivel ?? 0)} ${m.unit}`], ["Mínimo", `${qty(m.minimum_stock)} ${m.unit}`],
-    ["Custo médio", custoMedio == null ? "-" : `${custoMedio.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/${m.unit}`],
-    ["Último fornecedor", ultima?.purchase_order?.supplier?.name ?? "-"],
+    ...(seesCost ? [
+      ["Custo médio", custoMedio == null ? "-" : `${custoMedio.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/${m.unit}`],
+      ["Último fornecedor", ultima?.purchase_order?.supplier?.name ?? "-"],
+    ] as [string, string][] : []),
   ];
   return <div className="mx-auto max-w-6xl space-y-5" data-testid="material-stock-page">
     <OriginBack href="/estoque" label="Voltar ao estoque" />

@@ -94,6 +94,25 @@ describe('reserva na aprovação (CRM-009)', () => {
     expect(num((await saldo(b)).fisico)).toBeCloseTo(50 - num(depois.kg), 3);
   });
 
+  test('cortado sem bobina no cadastro: a pendência é encerrada e a bobina cadastrada depois não paga o corte antigo', async () => {
+    const { order, op } = await approved([beiral('300', 5, '1.0mm')]);
+    await cut(order, op);
+    const [r] = await reservas(order);
+    expect(r).toMatchObject({ status: 'liberada', released_reason: 'Cortado sem bobina cadastrada' });
+    expect(await rows('select 1 from v_bobinas_sem_cadastro where company_id=$1', [company])).toEqual([]);
+    const b = await coil('BOB NAT 1200X1,0', 50);
+    await db.query('select advance_production_step($1)', [op]);
+    expect((await reservas(order))[0].status).toBe('liberada');
+    expect(await saldo(b)).toMatchObject({ fisico: 50, reservado: 0 });
+  });
+
+  test('1 mm usa os pesos da empresa do custo do alumínio (bobina de 1.200 mm = 3,30 kg/m)', async () => {
+    const b = await coil('BOB NAT 1200X1,0', 50);
+    expect(num((await first('select kg_por_metro from materials where id=$1', [b])).kg_por_metro)).toBe(3.3);
+    const { order } = await approved([beiral('300', 5, '1.0mm')]);
+    expect(num((await reservas(order))[0].kg)).toBeCloseTo(8.25, 3); // 10 m × 0,825
+  });
+
   test('Chapa Lisa reserva pela descrição; aço galvanizado não reserva', async () => {
     await coil('BOB NAT 1200X0,5', 500);
     const { order } = await approved([beiral('200', 5), { ...beiral('300', 5), color: 'Galvanizado Branco' }], async quote => {
@@ -213,6 +232,21 @@ describe('baixa no corte e sobra (CRM-010)', () => {
     await cut(order, op);
     expect(await movimentos(order)).toEqual([]);
     expect(num((await saldo(b)).fisico)).toBe(100);
+  });
+});
+
+describe('cancelado e teste', () => {
+  test('pedido cortado, cancelado, marcado como teste por engano e desmarcado: a baixa volta', async () => {
+    const b = await coil('BOB NAT 200X0,5', 100);
+    const { order, op } = await approved([beiral()]);
+    await cut(order, op);
+    await db.query("update orders set operational_status='cancelado' where id=$1", [order]);
+    expect((await reservas(order))[0].status).toBe('consumida');
+    await db.query('update orders set is_test=true where id=$1', [order]);
+    expect(num((await saldo(b)).fisico)).toBe(100);
+    await db.query('update orders set is_test=false where id=$1', [order]);
+    expect((await reservas(order))[0].status).toBe('consumida');
+    expect(num((await saldo(b)).fisico)).toBeCloseTo(97.29, 3);
   });
 });
 

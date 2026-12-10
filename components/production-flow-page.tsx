@@ -148,7 +148,7 @@ export async function ProductionFlowPage({
         )}
         {aviso && (
           <div role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-            {aviso === "queued" ? "Instalação concluída. A mensagem ao cliente está aguardando aprovação em Ordens de serviço → Pós-instalação." : "Etapa concluída."}
+            {aviso === "queued" ? "Instalação concluída. A mensagem ao cliente está aguardando aprovação em Ordens de serviço → Pós-instalação." : aviso === "sobra" ? "Sobra devolvida ao estoque." : "Etapa concluída."}
           </div>
         )}
 

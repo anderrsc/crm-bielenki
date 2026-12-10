@@ -61,6 +61,7 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
     {config.table === "clients" && <ClientSites clientId={id} sites={(sitesResult.data ?? []) as unknown as ClientSite[]} />}
     {config.table === "clients" && <Suspense fallback={<div className="ui-skeleton mt-5 h-24" aria-hidden/>}><ClientHistory clientId={id} sites={((sitesResult.data ?? []) as unknown as ClientSite[]).map(({id,name})=>({id,name}))}/></Suspense>}
     {config.table === "v_order_overview" && <OrderAluminumCost orderId={id} />}
+    {config.table === "v_order_overview" && <div className="mt-5"><OrderStockPanel orderId={id} back={`/pedidos/${id}`} /></div>}
     {config.table === "v_order_overview" && <OrderProductionPhotos orderId={id} />}
     {notice && trail && <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice.slice(0, 200)}</p>}
     {trail && <OrderWorkTrail data={trail} />}

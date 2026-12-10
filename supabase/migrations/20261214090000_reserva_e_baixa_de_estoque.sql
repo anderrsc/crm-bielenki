@@ -119,6 +119,8 @@ declare m public.materials; d numeric[];
 begin
   if p_espessura is null or p_corte is null or p_espessura <= 0 or p_corte <= 0 then return null; end if;
   if p_espessura in (0.5, 0.6, 0.7) and p_corte <= 1200 then return crm_private.aluminum_kg_per_meter(p_espessura, p_corte); end if;
+  -- 1 mm: os pesos da empresa no custo do alumínio (bobina de 1.000 mm = 2,75 kg/m; 1.200 mm = 3,30 kg/m).
+  if p_espessura = 1.0 and p_corte <= 1200 then return round(p_corte / 1000.0 * 2.75, 4); end if;
   if p_material is not null then
     select * into m from public.materials where id = p_material;
     d := coalesce(crm_private.bobina_medidas(m.name), crm_private.bobina_medidas(m.sku));
@@ -260,6 +262,12 @@ begin
     return;
   end if;
   if o.operational_status = 'cancelado' then
+    -- Cortado, cancelado e marcado como teste por engano: ao desmarcar, a baixa volta (o material foi cortado).
+    for r in select * from public.stock_reservations where order_id = o.id and status = 'liberada' and released_reason = 'Pedido marcado como teste: baixa desfeita' loop
+      select * into op from public.production_orders where order_id = o.id order by created_at desc, id limit 1;
+      update public.stock_reservations set status = 'ativa', released_reason = null, updated_at = now() where id = r.id;
+      if op.id is not null then perform crm_private.stock_consume(r.id, op.id, 1::smallint); end if;
+    end loop;
     update public.stock_reservations set status = 'liberada', released_reason = 'Pedido cancelado', updated_at = now()
      where order_id = o.id and status in ('ativa', 'sem_material');
     return;
@@ -280,8 +288,26 @@ begin
     on conflict (order_id, line_key) do nothing;
   end loop;
 
-  -- Bobina cadastrada depois: a linha pendente passa a reservar.
+  select * into op from public.production_orders where order_id = o.id and status <> 'cancelado' order by created_at desc, id limit 1;
+  fin := (op.id is not null and op.status = 'finalizado') or o.operational_status = 'finalizado';
+  past_cut := fin or (op.id is not null and op.current_step >= case when op.flow_type = 'esquadrias' then 4 else 3 end);
+  split := coalesce((select f.split_phases from public.factory_sheets f where f.order_id = o.id), false);
+  p2_done := exists (select 1 from public.factory_progress f where f.order_id = o.id and f.phase = 2 and (f.checked_at is not null or f.finished_at is not null));
+
+  -- A OP voltou para antes do corte: a linha que tinha sido cortada sem bobina cadastrada volta a ficar pendente.
+  if not past_cut then
+    update public.stock_reservations set status = 'sem_material', released_reason = null, updated_at = now()
+     where order_id = o.id and status = 'liberada' and released_reason = 'Cortado sem bobina cadastrada';
+  end if;
+
+  -- Bobina cadastrada depois: a linha pendente passa a reservar. Se já foi cortada sem bobina no cadastro, a
+  -- pendência é encerrada (a bobina que chegou depois não pode pagar por um corte antigo).
   for r in select * from public.stock_reservations where order_id = o.id and status = 'sem_material' loop
+    ph := case when split and r.produto !~* '^\s*calha' then 2 else 1 end;
+    if (ph = 1 and past_cut) or (ph = 2 and (p2_done or fin)) then
+      update public.stock_reservations set status = 'liberada', released_reason = 'Cortado sem bobina cadastrada', updated_at = now() where id = r.id;
+      continue;
+    end if;
     mat := crm_private.escolher_bobina(o.company_id, r.espessura_mm, r.corte_mm);
     if mat is not null then
       kgm := crm_private.kg_por_metro_corte(r.espessura_mm, r.corte_mm, mat);
@@ -290,12 +316,7 @@ begin
     end if;
   end loop;
 
-  select * into op from public.production_orders where order_id = o.id and status <> 'cancelado' order by created_at desc, id limit 1;
   if op.id is null then return; end if;
-  fin := op.status = 'finalizado' or o.operational_status = 'finalizado';
-  past_cut := fin or op.current_step >= case when op.flow_type = 'esquadrias' then 4 else 3 end;
-  split := coalesce((select f.split_phases from public.factory_sheets f where f.order_id = o.id), false);
-  p2_done := exists (select 1 from public.factory_progress f where f.order_id = o.id and f.phase = 2 and (f.checked_at is not null or f.finished_at is not null));
 
   for r in select * from public.stock_reservations where order_id = o.id and status = 'ativa' order by created_at, line_key loop
     ph := case when split and r.produto !~* '^\s*calha' then 2 else 1 end;
@@ -445,6 +466,19 @@ revoke all on function public.stock_return_leftover(uuid, uuid, numeric, text) f
 grant execute on function public.stock_return_leftover(uuid, uuid, numeric, text) to authenticated;
 
 -- 7. Saldos por material (tela de Estoque) e pendências de bobina ------------------------------------------------
+-- Quanto há para chegar de cada material: só a soma por material da empresa de quem pergunta (sem preço nem
+-- fornecedor), para quem vê o estoque sem acesso a Compras não receber sugestão de comprar o que já foi comprado.
+create or replace function crm_private.estoque_a_chegar() returns table(material_id uuid, q numeric)
+language sql stable security definer set search_path = pg_catalog, public as $$
+  select i.material_id, sum(i.pending_quantity)
+    from public.purchase_order_items i join public.purchase_orders p on p.id = i.purchase_order_id
+   where i.material_id is not null and p.status <> 'cancelado' and i.status <> 'cancelado'
+     and p.company_id = public.current_company_id()
+     and public.has_table_access('stock_movements', 'select')
+   group by i.material_id
+$$;
+revoke all on function crm_private.estoque_a_chegar() from public, anon;
+grant execute on function crm_private.estoque_a_chegar() to authenticated;
 create or replace view public.v_estoque_saldos with (security_invoker = true) as
 with fis as (
   select s.material_id, sum(case when s.movement_type in ('entrada', 'devolucao') then s.quantity when s.movement_type = 'ajuste' then s.quantity else -abs(s.quantity) end) as q
@@ -452,9 +486,7 @@ with fis as (
 ), res as (
   select r.material_id, sum(r.kg) as q from public.stock_reservations r where r.status = 'ativa' and r.material_id is not null group by r.material_id
 ), cheg as (
-  select i.material_id, sum(i.pending_quantity) as q
-    from public.purchase_order_items i join public.purchase_orders p on p.id = i.purchase_order_id
-   where i.material_id is not null and p.status <> 'cancelado' and i.status <> 'cancelado' group by i.material_id
+  select a.material_id, a.q from crm_private.estoque_a_chegar() a
 )
 select m.id, m.company_id, m.sku, m.name, mc.name as category, m.unit,
        round(coalesce(fis.q, 0), 3) as fisico,
