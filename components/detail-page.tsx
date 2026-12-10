@@ -94,3 +94,4 @@ const get = (row: Record<string, unknown>, path: string) => path.split(".").redu
 const format = (value: unknown, kind?: string) => kind === "money" ? money(value as number) : kind === "date" ? shortDate(value as string) : kind === "status" ? statusLabel(String(value ?? "-")) : String(value ?? "-").replaceAll("_", " ");
 function Missing({ message }: { message?: string }) { return <div className="card mx-auto max-w-2xl p-8"><h1 className="text-2xl font-semibold">Registro não encontrado</h1><p className="mt-2 text-sm text-ink/50">{message ?? "Configure o Supabase e execute as migrações para consultar este registro."}</p></div>; }
 import { OrderAluminumCost } from "./aluminum-cost-summary";
+import { OrderStockPanel } from "./stock-panels";

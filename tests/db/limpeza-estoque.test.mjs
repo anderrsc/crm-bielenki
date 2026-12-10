@@ -76,9 +76,9 @@ test("a limpeza junta duplicados, tira o código do nome, põe bobina em kg e ti
   // Bobina em kg, com peso por metro quando a medida está no nome.
   const b1 = await byName("BOB NAT 250X0,5 LIGA TESTE");
   assert.equal(b1.unit, "kg");
-  assert.equal(Number(b1.kg_por_metro), 0.3375);
+  assert.equal(Number(b1.kg_por_metro), 0.339);   // tabela da empresa (mesma do custo do alumínio)
   const b2 = await byName("Bobina de Alumínio 0.7mm C/800mm TESTE");
-  assert.equal(Number(b2.kg_por_metro), 1.512);
+  assert.equal(Number(b2.kg_por_metro), 1.518);
   const b3 = await byName("Calha 300*0,5 TESTE");
   assert.equal(b3.unit, "kg");
   assert.equal(b3.kg_por_metro, null);       // medida desconhecida: não se inventa

@@ -15,6 +15,7 @@ import { OrderOperationCard } from "./order-operation-card";
 import { OrderStageCard } from "./order-stage-card";
 import { loadOrderOperation, type OrderOperationData } from "@/lib/order-operation";
 import { OrderAluminumCost } from "./aluminum-cost-summary";
+import { OrderStockPanel } from "./stock-panels";
 import { isEsquadria } from "@/lib/order-os";
 
 export async function SaleDetail({ id, error, received, notice }: { id: string; error?: string; received?: boolean; notice?: string }) {
@@ -25,7 +26,7 @@ export async function SaleDetail({ id, error, received, notice }: { id: string; 
   // Consultas independentes: não bloquear uma na outra.
   const [operation, aluminumCost, correction, conversations, stageCard] = await Promise.all([
     data.order ? loadOrderOperation(db, data.order.id).catch(() => null) : null,
-    data.order ? OrderAluminumCost({ orderId: data.order.id }).catch(() => null) : null,
+    data.order ? Promise.all([OrderAluminumCost({ orderId: data.order.id }).catch(() => null), OrderStockPanel({ orderId: data.order.id, back: `/vendas/${id}` }).catch(() => null)]).then(([cost, stock]) => cost || stock ? <>{cost}{stock}</> : null) : null,
     SaleCorrection({ saleId: id }),
     data.access["clients:select"] ? RelatedConversations({db,companyId:data.sale.company_id,clientId:data.sale.client_id}).catch(()=>null) : null,
     data.order ? OrderStageCard({ orderId: data.order.id, back: `/vendas/${id}`, pickup: (data.order as { sale_type?: { requires_installation?: boolean | null } | null }).sale_type?.requires_installation === false }).catch(() => null) : null,
