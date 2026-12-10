@@ -33,7 +33,7 @@ export type SystemTexts = Record<SystemTextKey, string>;
 export const COMPANY_COLUMNS = { validade_dias: "default_validity_days", rodape_orcamento: "quote_footer", qr_link: "qr_code_url", qr_legenda: "qr_code_label" } as const;
 
 export const PAYMENT_OPTIONS = [
-  { value: "pix", label: "PIX" }, { value: "cartao", label: "Cartão" }, { value: "cheque", label: "Cheque" }, { value: "dinheiro", label: "Dinheiro" },
+  { value: "pix", label: "PIX" }, { value: "cartao", label: "Cartão" }, { value: "cheque", label: "Cheque" }, { value: "dinheiro", label: "Dinheiro" }, { value: "transferencia", label: "Transferência" },
 ];
 
 export type TextField = {
@@ -55,7 +55,7 @@ export const SYSTEM_TEXT_GROUPS: TextGroup[] = [
     { key: "validade_dias", label: "Validade do orçamento (dias)", kind: "numero", max: 3 },
     { key: "observacoes_calhas", label: "Observações — calhas", help: "Uma por linha. Em branco, o orçamento começa sem observações.", kind: "texto", max: 3000 },
     { key: "observacoes_esquadrias", label: "Observações — esquadrias", help: "Uma por linha. Em branco, o orçamento começa sem observações.", kind: "texto", max: 3000 },
-    { key: "formas_pagamento", label: "Formas de pagamento já marcadas", help: "Sem nenhuma marcada, o orçamento mostra todas.", kind: "pagamentos", max: 80 },
+    { key: "formas_pagamento", label: "Forma de pagamento padrão", help: "Já vem escolhida em todo orçamento novo (o vendedor pode trocar). Em \"Nenhuma\", cada orçamento sai sem forma escolhida e a proposta mostra um traço até o vendedor escolher.", kind: "pagamentos", max: 80 },
   ] },
   { id: "retirada", title: "Retirada na empresa", help: "Usados quando o orçamento de calhas é pela tabela de retirada.", restorable: true, fields: [
     { key: "prazo_retirada", label: "Prazo que aparece na retirada", kind: "linha", max: 120 },

@@ -69,6 +69,7 @@ type QuoteData = {
   seller_id: string | null;
   seller_name: string | null;
   payment_methods: string[] | null;
+  payment_method?: string | null;
   hide_unit_prices: boolean;
   hide_travel_price?: boolean | null;
   measurer_id?: string | null;
@@ -101,6 +102,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   cartao: "Cartão",
   cheque: "Cheque",
   dinheiro: "Dinheiro",
+  transferencia: "Transferência",
 };
 
 const COMPLEMENTARY_PREFIXES = new Set(["condutores", "acessorios", "servicos", "itens especiais"]);
@@ -286,10 +288,9 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
     canManageAttachments=Boolean(permission.data);
     team=(people.data||[]) as typeof team;
   }
-  const availablePayments = company.payment_methods_available?.length
-    ? company.payment_methods_available
-    : ["pix", "cartao", "cheque", "dinheiro"];
-  const selectedPayments = quote.payment_methods?.length ? quote.payment_methods : availablePayments;
+  // CRM-007: a proposta mostra só a forma de pagamento escolhida (a mesma que a aprovação exige); sem escolha, um traço.
+  const chosenPayment = quote.payment_method ?? null;
+  const paymentLabel = chosenPayment ? PAYMENT_LABELS[chosenPayment] ?? chosenPayment : "—";
   const hideUnitPrices = quote.hide_unit_prices || /(?:^|\n)Referente à proposta nº [^\n]+\./.test(quote.notes ?? "");
   // Deslocamento, mao de obra, instalacao e visita tecnica aparecem como "Incluso", sem valor (padrao), a nao ser que o orcamento peca para mostrar.
   const hideTravelPrice = quote.hide_travel_price ?? true;
@@ -494,7 +495,8 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
             <tbody>{items.map((item,i)=>{
               const {tipo,quantidade}=buildTipoQuantidade(item,isGutter), media=itemMedia[i];
               const dil=diluted?.[i];
-              const unitPriceDisplay=money(dil?.unitPrice??item.unit_price)+(isGutter&&!isSpecialItem(item)?'/m':'');
+              const unitValue=dil?.unitPrice??item.unit_price;
+              const unitPriceDisplay=unitValue==null||!Number.isFinite(Number(unitValue))?'—':money(unitValue)+(isGutter&&!isSpecialItem(item)?'/m':'');
               const hiddenTravel=hideTravelPrice&&isTravelItem(item);
               const lineTotal=dil?dil.total:quoteItemTotal(item,isGutter);
               return <tr key={i}>
@@ -523,7 +525,8 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
             </div>
 
             <div className="quote-fin-box">
-              {!hideUnitPrices && <><div className="quote-fin-row">
+              {/* Subtotal, desconto e frete sempre aparecem (CRM-007), mesmo com o valor unitário oculto. */}
+              <div className="quote-fin-row">
                 <span>SUBTOTAL</span>
                 <span>{money(quote.subtotal)}</span>
               </div>
@@ -534,7 +537,7 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
               <div className="quote-fin-row">
                 <span>FRETE</span>
                 <span>{money(quote.freight)}</span>
-              </div></>}
+              </div>
               <div className="quote-fin-total">
                 <span>TOTAL GERAL</span>
                 <span>{money(quote.total)}</span>
@@ -546,7 +549,7 @@ export async function QuoteDocument({ id, error, printOnly = false }: { id: stri
           <div className="quote-footer-grid">
             <div className="quote-pay-block">
               <p className="quote-pay-title">FORMA DE PAGAMENTO</p>
-              {printOnly?<div className="quote-pay-icons">{selectedPayments.map(method=><span className="quote-pay-item" key={method}>{PAYMENT_LABELS[method]||method}</span>)}</div>:<QuotePaymentMethods quoteId={quote.id} available={availablePayments} selected={selectedPayments} labels={PAYMENT_LABELS}/>}
+              {printOnly||quote.status==="aprovado"?<div className="quote-pay-icons"><span className="quote-pay-item" data-testid="quote-payment-chosen">{paymentLabel}</span></div>:<QuotePaymentMethods quoteId={quote.id} selected={chosenPayment} labels={PAYMENT_LABELS}/>}
             </div>
             <div className="quote-sign-block">
               <div className="quote-sign-line" />
