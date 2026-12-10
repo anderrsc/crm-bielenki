@@ -15,6 +15,13 @@ api -X POST "$EVOLUTION_URL/webhook/set/$INST" --data "$(jq -n --argjson w "$WEB
 ESTADO=$(api "$EVOLUTION_URL/instance/connectionState/$INST" | jq -r '.instance.state // .state // "desconhecido"')
 echo "Estado da conexão: $ESTADO"
 [ "$ESTADO" = "open" ] && { echo "Número conectado. Webhook: $APP_URL/api/whatsapp/webhook"; exit 0; }
+# --codigo: pareamento pelo número (WhatsApp > Aparelhos conectados > Conectar com número de telefone), sem câmera.
+if [ "${1:-}" = "--codigo" ]; then
+  RESP=$(api "$EVOLUTION_URL/instance/connect/$INST?number=${WA_WHITELIST%%,*}")
+  PAR=$(jq -r '.pairingCode // empty' <<<"$RESP")
+  [ -n "$PAR" ] || { echo "A Evolution não devolveu o código de pareamento:"; echo "$RESP" | head -c 300; echo; exit 1; }
+  echo "CODIGO DE PAREAMENTO: $PAR   (digite no celular em até 1 minuto)"; exit 0
+fi
 RESP=$(api "$EVOLUTION_URL/instance/connect/$INST")
 COD=$(jq -r '.code // empty' <<<"$RESP")
 [ -n "$COD" ] || { echo "A Evolution não devolveu o QR:"; echo "$RESP" | head -c 400; echo; exit 1; }

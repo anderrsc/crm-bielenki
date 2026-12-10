@@ -66,8 +66,9 @@ echo "== mock de entrada"
 
 echo "== arquivos"
 [ "$(stat -c %a "$ENV_FILE")" = 600 ] && ok ".env.test só o dono lê" || ruim ".env.test com permissão $(stat -c %a "$ENV_FILE") (use chmod 600)"
-git -C "$BASE/app" ls-files --error-unmatch deploy/staging/.env.test >/dev/null 2>&1 && ruim ".env.test está no git" || ok ".env.test fora do git"
-git -C "$BASE/app" ls-files --error-unmatch deploy/staging/.env.test.example >/dev/null 2>&1 && ok ".env.test.example no git" || ruim ".env.test.example não está no git"
+# O código chega por git clone ou por cópia (sem .git): confere pelo que existe na pasta.
+[ ! -e "$BASE/app/deploy/staging/.env.test" ] && [ ! -e "$BASE/app/.env.test" ] && ok ".env.test fora do repositório" || ruim ".env.test dentro da pasta do repositório"
+[ -f "$BASE/app/deploy/staging/.env.test.example" ] && ok ".env.test.example no repositório" || ruim ".env.test.example não está no repositório"
 ls "$BASE"/backups/db-*.tgz >/dev/null 2>&1 && ok "existe backup (confira com scripts/backup.sh testar)" || ruim "nenhum backup feito (scripts/backup.sh fazer && scripts/backup.sh testar)"
 manual "testes do repositório contra o staging: ver docs/AMBIENTE-DE-TESTES.md, seção Testes"
 echo; [ "$falhas" = 0 ] && echo "Checklist automático: tudo verde." || echo "Checklist automático: $falhas falha(s)."

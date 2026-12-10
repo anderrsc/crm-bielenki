@@ -1,0 +1,99 @@
+name: Staging (ambiente de testes)
+
+# Executa ações prontas na VPS DEDICADA de testes (nunca na de produção), por SSH.
+# A ação vem da primeira linha de deploy/staging/ACAO (push nesta branch) ou do botão "Run workflow".
+# Secrets: STAGING_HOST (IP), STAGING_ROOT_PASSWORD ou STAGING_SSH_KEY, STAGING_WA_NUMBER (55DDDNUMERO).
+# O resultado, com segredos mascarados, vai para a branch claude/staging-log (relatorio/).
+on:
+  push:
+    branches: [claude/staging-fase0]
+    paths: [deploy/staging/ACAO]
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: "O que fazer"
+        required: true
+        default: diagnostico
+        type: choice
+        options: [diagnostico, preparar, dns, subir, atualizar, migrar, seed, parear, verificar, mock, backup, logs, reset]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      HOST: ${{ secrets.STAGING_HOST }}
+      SSHPASS: ${{ secrets.STAGING_ROOT_PASSWORD }}
+      SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+      WA_NUMBER: ${{ secrets.STAGING_WA_NUMBER }}
+      DOMINIO: bielenki.com.br
+      ACME_EMAIL: andersonbielenkii@gmail.com
+      PROD_IP: 178.92.204.54
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Executar na VPS de testes
+        id: run
+        run: |
+          set -uo pipefail
+          ACAO="${{ inputs.acao }}"; [ -n "$ACAO" ] || ACAO=$(head -1 deploy/staging/ACAO | tr -cd 'a-z-')
+          mkdir -p "$RUNNER_TEMP/out"; LOG="$RUNNER_TEMP/out/log.txt"
+          (
+            echo "acao=$ACAO commit=$(git rev-parse --short HEAD) em $(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')"
+            if [ -z "$HOST" ] || { [ -z "$SSH_KEY" ] && [ -z "$SSHPASS" ]; }; then echo "FALTAM SECRETS: STAGING_HOST e STAGING_ROOT_PASSWORD (ou STAGING_SSH_KEY)."; exit 3; fi
+            if [ "$HOST" = "$PROD_IP" ]; then echo "STAGING_HOST é o IP da PRODUÇÃO. Abortado."; exit 3; fi
+            sudo apt-get install -y -qq sshpass >/dev/null 2>&1
+            OPTS="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=30"
+            if [ -n "$SSH_KEY" ]; then python3 .github/scripts/vps-key.py; SSH="ssh -i $HOME/vps_key -o IdentitiesOnly=yes -o BatchMode=yes $OPTS root@$HOST"
+            else SSH="sshpass -e ssh $OPTS root@$HOST"; fi
+            B=/opt/crm-staging; DC="docker compose --env-file .env.test -f docker-compose.test.yml"
+            enviar_codigo() { git archive --format=tar HEAD | $SSH "rm -rf $B/app.novo && mkdir -p $B/app.novo && tar -x -C $B/app.novo && rm -rf $B/app && mv $B/app.novo $B/app && bash $B/app/deploy/staging/scripts/instalar.sh"; }
+            DNS_OK='for h in staging supabase-staging evolution-staging; do ip=$(getent ahostsv4 $h.'"$DOMINIO"' | awk "NR==1{print \$1}"); printf "%-36s -> %s\n" "$h.'"$DOMINIO"'" "${ip:-sem registro}"; [ "$ip" = "'"$HOST"'" ] || falta=1; done; [ -z "${falta:-}" ]'
+            case "$ACAO" in
+              diagnostico) $SSH 'echo "== máquina"; grep PRETTY_NAME /etc/os-release; nproc; free -h | head -2; df -h / | tail -1; uptime -p;
+                echo "== docker"; (docker --version && docker compose version) 2>&1 || echo "Docker NÃO instalado";
+                echo "== portas 80/443"; ss -ltnp 2>/dev/null | grep -E ":(80|443)\s" || echo livres;
+                echo "== containers"; docker ps -a --format "table {{.Names}}\t{{.Status}}" 2>/dev/null; ls -la /opt/crm-staging 2>/dev/null | head -20';;
+              preparar)
+                [ -n "$WA_NUMBER" ] || { echo "FALTA O SECRET STAGING_WA_NUMBER."; exit 3; }
+                $SSH 'export DEBIAN_FRONTEND=noninteractive; if docker ps -a --format "{{.Names}}" 2>/dev/null | grep -qx crm-bielenki; then echo "Esta máquina roda o CRM de PRODUÇÃO. Abortado."; exit 3; fi;
+                  command -v docker >/dev/null || { curl -fsSL https://get.docker.com | sh >/dev/null 2>&1; systemctl enable --now docker; }; docker --version; docker compose version;
+                  [ -f /swapfile ] || [ "$(free -m | awk "/^Mem/{print \$2}")" -ge 7000 ] || { fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab && echo "swap de 4G criado"; }' || exit 1
+                enviar_codigo || exit 1
+                $SSH "cd $B && if [ -f .env.test ]; then echo '.env.test já existe: mantido.'; else scripts/gerar-env.sh --dominio '$DOMINIO' --email '$ACME_EMAIL' --numero '$WA_NUMBER' --ip '$HOST'; fi; echo; echo '== DNS agora'; $DNS_OK || echo 'DNS ainda não aponta para esta VPS.'";;
+              dns) $SSH "$DNS_OK && echo 'DNS ok.' || { echo 'DNS ainda não aponta para esta VPS ($HOST).'; exit 1; }";;
+              subir) $SSH "$DNS_OK || { echo 'DNS não aponta para esta VPS: não subo para não queimar tentativas de certificado.'; exit 1; }; cd $B && $DC up -d --build 2>&1 | tail -40 && scripts/migrar.sh | tail -15 && scripts/seed.sh && $DC ps --format 'table {{.Service}}\t{{.Status}}'";;
+              atualizar) enviar_codigo && $SSH "cd $B && $DC up -d --build 2>&1 | tail -25 && scripts/migrar.sh | tail -8";;
+              migrar) $SSH "cd $B && scripts/migrar.sh | tail -30";;
+              seed) $SSH "cd $B && scripts/seed.sh";;
+              parear) $SSH "cd $B && scripts/evolution-parear.sh --codigo";;
+              verificar) $SSH "cd $B && scripts/verificar.sh";;
+              mock) $SSH "cd $B && scripts/wa-mock-inbound.sh todos";;
+              backup) $SSH "cd $B && scripts/backup.sh fazer && scripts/backup.sh testar";;
+              logs) $SSH "cd $B && $DC ps --format 'table {{.Service}}\t{{.Status}}' && $DC logs --no-color --tail 60 2>&1 | tail -400";;
+              reset) $SSH "cd $B && scripts/reset-test-db.sh --sim 2>&1 | tail -40";;
+              *) echo "Ação desconhecida: $ACAO"; exit 2;;
+            esac
+          ) > "$LOG" 2>&1
+          CODE=$?
+          echo "saida=$CODE" >> "$LOG"
+          # Mascara chaves, tokens e telefones antes de mostrar ou gravar. O código de pareamento fica (vale 1 minuto).
+          sed -E -i 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/***jwt***/g; s/\b[a-f0-9]{24,}\b/***/g; s/\b55[1-9][0-9]{9,11}\b/55*********/g; s/(PASSWORD|SECRET|KEY|PRIVATE)=[^ ]+/\1=***/g' "$LOG"
+          cat "$LOG"
+          exit $CODE
+      - name: Gravar o resultado na branch claude/staging-log
+        if: always()
+        run: |
+          LOG="$RUNNER_TEMP/out/log.txt"; [ -f "$LOG" ] || echo "sem saída (falha antes de executar)" > "$LOG"
+          git config user.name "staging-bot"; git config user.email "staging-bot@users.noreply.github.com"
+          git fetch -q origin claude/staging-log 2>/dev/null && git checkout -q -B claude/staging-log FETCH_HEAD || { git checkout -q --orphan claude/staging-log && git rm -rfq . ; }
+          mkdir -p relatorio; N="relatorio/$(TZ=America/Sao_Paulo date +%Y%m%d-%H%M%S)-${{ github.run_number }}.log"
+          cp "$LOG" "$N"; cp "$LOG" relatorio/ultimo.log
+          git add relatorio && git commit -qm "staging: resultado da execução ${{ github.run_number }}" && git push -q origin claude/staging-log
