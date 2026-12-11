@@ -26,16 +26,16 @@ afterAll(async () => { await db?.close(); });
 
 test("a folha de medida do pedido traz os itens do orcamento aprovado, sem valores", async () => {
   const type = (await row("select id from sale_types where company_id=$1 and name ilike 'Esquadrias%' limit 1", [company])).id;
-  const sale = (await row("insert into sales(company_id,sale_number,client_id,sale_type_id,total) values($1,'VEN-F1',$2,$3,987) returning id", [company, client, type])).id;
+  const sale = (await row("insert into sales(company_id,sale_number,client_id,sale_type_id,total) values($1,'VEN-F1',$2,$3,987654.32) returning id", [company, client, type])).id;
   const order = (await row("insert into orders(company_id,order_number,sale_id,client_id,sale_type_id) values($1,'PED-F1',$2,$3,$4) returning id", [company, sale, client, type])).id;
-  const quote = (await row("insert into quotes(company_id,quote_number,client_id,sale_type_id,subtotal,sale_id) values($1,'ORC-F1',$2,$3,987,$4) returning id", [company, client, type, sale])).id;
-  await db.query("insert into quote_items(company_id,quote_id,product,description,unit,quantity,unit_price) values($1,$2,'Janela','Suprema | 1200 x 1000','un',2,987)", [company, quote]);
+  const quote = (await row("insert into quotes(company_id,quote_number,client_id,sale_type_id,subtotal,sale_id) values($1,'ORC-F1',$2,$3,987654.32,$4) returning id", [company, client, type, sale])).id;
+  await db.query("insert into quote_items(company_id,quote_id,product,description,unit,quantity,unit_price) values($1,$2,'Janela','Suprema | 1200 x 1000','un',2,987654.32)", [company, quote]);
   const measure = (await row("insert into measurements(company_id,client_id,order_id,measurement_number) values($1,$2,$3,'MED-F1') returning id", [company, client, order])).id;
   const token = (await asUser(manager, () => row("select sheet_qr_measure_link($1) t", [measure]))).t as string;
   const sheet = (await row("select sheet_qr_open($1,'Carlos') s", [token])).s;
   expect(sheet.sale_number).toBe("VEN-F1");
   expect(sheet.items).toEqual([expect.objectContaining({ product: "Janela", quantity: 2 })]);
-  expect(JSON.stringify(sheet)).not.toMatch(/price|total|subtotal|987/i);
+  expect(JSON.stringify(sheet)).not.toMatch(/price|total|subtotal|987654/i);
 });
 
 test("a migration pode rodar de novo", async () => {
