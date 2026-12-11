@@ -74,6 +74,8 @@ export async function changeMeasurementStep(form: FormData) {
   if (openCheck && step === "cancelar") fail(path, "Esta é a conferência de um pedido: para dispensar, responda na tela do pedido.");
   const status = ({ iniciar: "em_medicao", feita: "medicao_concluida", cancelar: "cancelado", reabrir: "agendado" } as Record<string, string>)[step];
   if (!status) fail(path, "Ação inválida.");
+  // Quem mediu precisa constar (QA-017): sem responsável a medição não inicia nem conclui.
+  if ((step === "feita" || step === "iniciar") && !row.responsible_id) fail(path, "Escolha o responsável pela medição antes de iniciar ou concluir.");
   const { data, error } = await db.from("measurements").update({ status, completed_at: status === "medicao_concluida" ? new Date().toISOString() : null }).eq("id", id).select("id");
   if (error || !data?.length) fail(path, friendlyError(error?.message) ?? error?.message ?? "Sem permissão para alterar esta medição.");
   done(id, step === "cancelar" ? "Medição cancelada." : step === "feita" ? "Medida marcada como feita." : step === "iniciar" ? "Medição iniciada." : "Medição reaberta.");
