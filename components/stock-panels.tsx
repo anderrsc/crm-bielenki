@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { getRequestClient } from "@/lib/supabase/server";
 import { shortDate } from "@/lib/utils";
-import { returnLeftover, updateMaterialStockSettings } from "@/app/(crm)/stock-actions";
+import { adjustInventory, returnLeftover, updateMaterialStockSettings } from "@/app/(crm)/stock-actions";
 import { ConfirmButton } from "./confirm-button";
 import { OriginBack } from "./origin-memory";
 
@@ -106,7 +106,7 @@ export async function MaterialStockPage({ id, error, notice }: { id: string; err
     .select("id,name,sku,unit,minimum_stock,kg_por_metro,controla_estoque,category:material_categories(name)").eq("id", id).maybeSingle();
   if (!material) return <div className="card mx-auto max-w-3xl p-8"><OriginBack href="/estoque" label="Voltar ao estoque" /><p className="mt-3">Material não encontrado.</p></div>;
   const m = material as unknown as { id: string; name: string; sku: string | null; unit: string; minimum_stock: number; kg_por_metro: number | null; controla_estoque: boolean; category: { name: string } | null };
-  const [saldoRes, locaisRes, reservasRes, movRes, comprasRes, editRes, finRes] = await Promise.all([
+  const [saldoRes, locaisRes, reservasRes, movRes, comprasRes, editRes, finRes, allLocsRes] = await Promise.all([
     db.from("v_estoque_saldos").select("fisico,reservado,disponivel,minimo,a_chegar,comprar").eq("id", id).maybeSingle(),
     db.from("v_stock_balance").select("location,balance").eq("id", id),
     db.from("stock_reservations").select("id,produto,corte_mm,espessura_mm,metros,kg,status,created_at,order:orders(id,order_number)").eq("material_id", id).in("status", ["ativa", "consumida"]).order("created_at", { ascending: false }).limit(50),
@@ -114,7 +114,7 @@ export async function MaterialStockPage({ id, error, notice }: { id: string; err
     db.from("purchase_order_items").select("unit_price,purchase_order:purchase_orders(order_number,created_at,status,supplier:suppliers(name))").eq("material_id", id).limit(50),
     db.rpc("has_table_access", { resource: "materials", action: "update" }),
     db.rpc("has_table_access", { resource: "financial_entries", action: "select" }),
-  ]);
+    db.from("stock_locations").select("id,name").order("name")]);
   const saldo = saldoRes.data as { fisico: number; reservado: number; disponivel: number; minimo: number; a_chegar: number; comprar: number } | null;
   const locais = ((locaisRes.data ?? []) as { location: string; balance: number }[]).filter(l => Number(l.balance) !== 0);
   const reservas = (reservasRes.data ?? []) as unknown as { id: string; produto: string; corte_mm: number | null; espessura_mm: number | null; metros: number; kg: number; status: string; created_at: string; order: { id: string; order_number: string } | null }[];
@@ -159,6 +159,15 @@ export async function MaterialStockPage({ id, error, notice }: { id: string; err
         <label className="text-sm">Estoque mínimo ({m.unit})<input className="field mt-1" name="minimum_stock" inputMode="decimal" defaultValue={String(m.minimum_stock ?? 0)} required /></label>
         <label className="text-sm">Peso por metro (kg/m, bobina)<input className="field mt-1" name="kg_por_metro" inputMode="decimal" defaultValue={m.kg_por_metro == null ? "" : String(m.kg_por_metro)} /></label>
         <button className="button" type="submit">Salvar</button>
+      </form>
+    </details>}
+    {canEdit && ((allLocsRes.data ?? []) as { id: string; name: string }[]).length > 0 && <details className="card p-5"><summary className="cursor-pointer text-sm font-semibold">Registrar inventário (contagem física)</summary>
+      <form action={adjustInventory} className="mt-3 grid gap-2 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end">
+        <input type="hidden" name="material_id" value={m.id} />
+        <label className="text-sm">Local<select className="field mt-1" name="location_id" required>{((allLocsRes.data ?? []) as { id: string; name: string }[]).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+        <label className="text-sm">Contado ({m.unit})<input className="field mt-1" name="counted" inputMode="decimal" required /></label>
+        <label className="text-sm">Motivo<input className="field mt-1" name="reason" minLength={5} maxLength={300} placeholder="Ex.: contagem do mês" required /></label>
+        <ConfirmButton formAction={adjustInventory} className="button-ghost border border-sand" message="Registrar esta contagem? O saldo do local passa a ser o valor contado e a diferença fica no histórico.">Registrar</ConfirmButton>
       </form>
     </details>}
     {reservas.length > 0 && <section className="card p-5"><h2 className="text-lg font-semibold">Pedidos com este material</h2>
