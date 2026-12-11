@@ -76,3 +76,18 @@ export function shouldRestart(input:{ state: string; lastMessageEventAt: string 
   const quiet = input.quietFallbackMinutes ?? QUIET_FALLBACK_MINUTES;
   return min(input.lastMessageEventAt) >= quiet && min(input.lastRestartAt) >= Math.max(quiet, RESTART_EVERY_MINUTES);
 }
+
+// QA-003: o mesmo problema de webhook não é gravado a cada minuto (eram ~1.400 "erros" por dia num canal só).
+export const WEBHOOK_RECHECK_OK_MINUTES = 60;
+export const WEBHOOK_RECHECK_PROBLEM_MINUTES = 30;
+
+/** Confere o webhook de novo? OK recente (e depois da última publicação) pula 1 h; problema ou falha só repete a cada 30 min. */
+export function shouldCheckWebhook(last: { event_type: string; created_at: string } | null | undefined, now: number, processStartedAt: number): boolean {
+  if (!last?.created_at) return true;
+  const at = Date.parse(last.created_at);
+  if (!Number.isFinite(at)) return true;
+  const minutes = (now - at) / 60_000;
+  if (last.event_type === "webhook_ok") return !(minutes < WEBHOOK_RECHECK_OK_MINUTES && at > processStartedAt);
+  // Depois de uma publicação nova, confere de novo (o endereço pode ter mudado).
+  return minutes >= WEBHOOK_RECHECK_PROBLEM_MINUTES || at < processStartedAt;
+}
