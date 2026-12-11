@@ -13,6 +13,7 @@ export function LiveSearchForm({ children, className, action, query = "", delay 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composing = useRef(false);
   const typedEarly = useRef(false);
+  const stuck = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pending, startTransition] = useTransition();
   const cancel = () => { if (timer.current !== null) clearTimeout(timer.current); timer.current = null; };
 
@@ -26,6 +27,9 @@ export function LiveSearchForm({ children, className, action, query = "", delay 
     window.addEventListener("popstate", sync);
     return () => { cancel(); window.removeEventListener("popstate", sync); };
   }, [action]);
+
+  // A URL mudou: a navegação suave funcionou, o plano B não é mais necessário.
+  useEffect(() => { if (stuck.current !== null) { clearTimeout(stuck.current); stuck.current = null; } }, [query, pathname]);
 
   useEffect(() => {
     // The persistent top bar keeps typing when its own results page opens.
@@ -62,7 +66,16 @@ export function LiveSearchForm({ children, className, action, query = "", delay 
     for (const key of ["pagina", "page", "erro", "salvo", "criado"]) params.delete(key);
     const href = target + (params.size ? `?${params}` : "");
     if (href === window.location.pathname + window.location.search) return;
+    const term = ((form.current.elements.namedItem("q") as HTMLInputElement | null)?.value ?? "").trim();
     startTransition(() => router.replace(href, { scroll: false }));
+    // Se a navegação suave travar (a tela fica "buscando" e a lista não muda), navega de forma direta.
+    if (stuck.current !== null) clearTimeout(stuck.current);
+    stuck.current = setTimeout(() => {
+      stuck.current = null;
+      const input = form.current?.elements.namedItem("q") as HTMLInputElement | null;
+      // Só se a pessoa não digitou outra coisa nesse meio tempo.
+      if (input && input.value.trim() === term && href !== window.location.pathname + window.location.search) window.location.assign(href);
+    }, 8000);
   };
   const schedule = () => { cancel(); if (!composing.current) timer.current = setTimeout(search, delay); };
 
