@@ -394,7 +394,15 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
       sellers = ((p.data ?? []) as { id: string; full_name: string }[]).map((x) => ({ id: x.id, name: x.full_name }));
       saleTypes = (t.data ?? []) as { id: string; name: string }[];
     }
-    return <QuoteWorkspace rows={rows} error={error} query={search.q} page={page} hasMore={hasMore} status={quoteStatus} filters={search as never} sellers={sellers} saleTypes={saleTypes} userId={await draftOwner()} />;
+    // Total real por status (CRM-015): a soma dos status fecha com o total geral.
+    let counts: Record<string, number> | undefined;
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      const cdb = await getRequestClient();
+      const keys = ["rascunho", "enviado", "aprovado", "recusado", "cancelado"] as const;
+      const [all, ...each] = await Promise.all([cdb.from("quotes").select("id", { count: "exact", head: true }), ...keys.map((k) => cdb.from("quotes").select("id", { count: "exact", head: true }).eq("status", k))]);
+      if (!all.error) counts = { todos: all.count ?? 0, ...Object.fromEntries(keys.map((k, i) => [k, each[i].count ?? 0])) };
+    }
+    return <QuoteWorkspace counts={counts} rows={rows} error={error} query={search.q} page={page} hasMore={hasMore} status={quoteStatus} filters={search as never} sellers={sellers} saleTypes={saleTypes} userId={await draftOwner()} />;
   }
   const ordersTabs = path[0] === "pedidos" ? (() => {
     const done = (search as { situacao?: string }).situacao === "finalizados";
