@@ -32,6 +32,15 @@ export async function updateSession(request: NextRequest) {
     : null;
   const { data: { user } } = await supabase.auth.getUser();
   if (!user && !isLogin && !isRecovery) return NextResponse.redirect(new URL("/login", request.url));
+  // Calheiro (portal de orçamento): não tem perfil na empresa; só enxerga /calheiro.
+  // O sinal vem do app_metadata, que só o servidor (chave de serviço) consegue gravar.
+  if (user?.app_metadata?.calheiro === true) {
+    const path = request.nextUrl.pathname;
+    if (path === "/calheiro" || path.startsWith("/calheiro/") || isRecovery) return response;
+    if (path.startsWith("/api/")) return new NextResponse("Sem permissão", { status: 403 });
+    return NextResponse.redirect(new URL("/calheiro", request.url));
+  }
+  if (user && request.nextUrl.pathname.startsWith("/calheiro")) return NextResponse.redirect(new URL("/dashboard", request.url));
   if (user && isLogin) return NextResponse.redirect(new URL("/dashboard", request.url));
   if (user && !lightweight && !isRecovery) {
     // Status do perfil, cargos e acesso ao modulo numa unica consulta.
