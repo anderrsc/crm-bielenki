@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getRequestClient } from "@/lib/supabase/server";
 import { money, shortDate } from "@/lib/utils";
 import { friendlyError } from "@/lib/friendly-error";
-import { SubmitButton } from "@/components/submit-button";
+import { ConfirmButton } from "@/components/confirm-button";
 import { saveOpeningBalance } from "@/app/(crm)/cash-actions";
 import { currentBalance, projectScenario, weeklyProjection, SCENARIOS, type CashOverview, type ScenarioKey } from "@/lib/cash-flow";
 
@@ -62,7 +62,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
             <input type="hidden" name="account_id" value={a.id} />
             <label><span className="label">Saldo inicial</span><input className="field w-36" name="opening_balance" inputMode="decimal" defaultValue={Number(a.opening_balance).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} aria-label={`Saldo inicial de ${a.name}`} /></label>
             <label><span className="label">Contar baixas a partir de</span><input className="field" type="date" name="opening_date" max={overview.today} defaultValue={a.opening_date ?? ""} aria-label={`Data inicial de ${a.name}`} /></label>
-            <SubmitButton className="button-ghost">Salvar saldo inicial</SubmitButton>
+            <ConfirmButton formAction={saveOpeningBalance} className="button-ghost" message="Alterar o saldo inicial desta conta muda o saldo mostrado e o extrato. A alteração fica registrada no histórico. Confirmar?">Salvar saldo inicial</ConfirmButton>
           </form>}
         </div>)}
         {unassigned !== 0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
