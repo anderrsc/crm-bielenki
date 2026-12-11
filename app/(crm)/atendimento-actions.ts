@@ -145,7 +145,7 @@ async function refreshAgendaNames(db: Awaited<ReturnType<typeof context>>["db"],
   return result;
 }
 
-export async function loadInbox(): Promise<{ items: InboxItem[]; error?: string; companyId?: string; aiActive?: boolean; provider?: "meta" | "evolution" }> {
+export async function loadInbox(): Promise<{ items: InboxItem[]; total?: number; error?: string; companyId?: string; aiActive?: boolean; provider?: "meta" | "evolution" }> {
   try {
     const { db, companyId } = await context();
     // Liga conversas a clientes e atualiza os nomes da agenda DEPOIS de responder:
@@ -182,7 +182,10 @@ export async function loadInbox(): Promise<{ items: InboxItem[]; error?: string;
       lastMessageAt: latestIso(ch.last_message_event_at ?? ch.last_event_at, ...rows.filter((r) => r.channel_id === ch.id).map((r) => r.last_inbound_at)),
       now: new Date(),
     })]));
-    return { items: rows.map((r) => ({ ...toItem(r), channelAlert: alerts.get(r.channel_id ?? "") ?? null })), companyId, aiActive: cfg?.active === true, provider };
+    // Nenhum total truncado sem aviso (QA-016): a lista traz as mais recentes e a tela diz quantas existem.
+    const { count: total } = await db.from("conversations").select("id", { count: "exact", head: true })
+      .eq("company_id", companyId).eq("channel", "whatsapp").not("last_message_at", "is", null);
+    return { items: rows.map((r) => ({ ...toItem(r), channelAlert: alerts.get(r.channel_id ?? "") ?? null })), total: total ?? rows.length, companyId, aiActive: cfg?.active === true, provider };
   } catch (error) {
     return { items: [], error: error instanceof Error ? error.message : String(error) };
   }

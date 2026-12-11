@@ -71,11 +71,12 @@ export const STATUS_LABEL: Record<ConversationStatus, string> = { aberta: "Abert
 export const SETORES: Array<[string, string]> = [["comercial", "Comercial"], ["pos_venda", "Pós-venda"], ["financeiro", "Financeiro"], ["producao", "Produção/Instalação"]];
 const setorNome = (v: string | null) => SETORES.find(([k]) => k === v)?.[1] ?? null;
 
-export function AtendimentoPage({ initial, initialError, initialOpen, initialNumero }: { initial: InboxItem[]; initialError?: string; initialOpen?: string; initialNumero?: string }) {
+export function AtendimentoPage({ initial, initialError, initialTotal, initialOpen, initialNumero }: { initial: InboxItem[]; initialError?: string; initialTotal?: number; initialOpen?: string; initialNumero?: string }) {
   const [items, setItems] = useState(initial);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const [listError, setListError] = useState(initialError);
+  const [total, setTotal] = useState(initialTotal);
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<"todas" | "naolidas" | "lidas" | "semresposta" | "ana" | "equipe">("todas");
   // Relógio da lista: atualiza o "esperando há…" a cada minuto.
@@ -120,7 +121,7 @@ export function AtendimentoPage({ initial, initialError, initialOpen, initialNum
     const version = ++listVersion.current;
     const r = await loadInbox();
     if (version !== listVersion.current) return;
-    if (!r.error) setItems(r.items);
+    if (!r.error) { setItems(r.items); setTotal(r.total); }
     setListError(r.error);
     if (r.companyId) setCompanyId(r.companyId);
     setAiActive(r.aiActive === true);
@@ -402,6 +403,7 @@ export function AtendimentoPage({ initial, initialError, initialOpen, initialNum
             )}
           </div>
         </div>
+        {total !== undefined && total > items.length && <p className="m-3 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-700" data-testid="inbox-truncated">Mostrando as {items.length} conversas mais recentes de {total}. Use a busca para achar as outras.</p>}
         {listError && <p className="m-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-500">{listError}</p>}
         <ul className="flex-1 overflow-y-auto">
           {historico && (
