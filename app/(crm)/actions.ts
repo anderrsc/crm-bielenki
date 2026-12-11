@@ -101,7 +101,7 @@ export async function updateClientRecord(formData: FormData) {
   const id=String(formData.get("id")||"");
   const parsed=z.object({name:text,phone:z.string().transform(correctClientPhone).optional(),email:z.string().email().or(z.literal("")).optional(),tax_id:z.string().optional(),...clientAddressFields,notes:z.string().optional(),lead_source_id:z.string().uuid().or(z.literal("")).optional()}).safeParse(Object.fromEntries(formData));
   if(!z.string().uuid().safeParse(id).success||!parsed.success)redirect(`/clientes/${id}/editar?erro=Revise os campos de nome, e-mail e CEP, se informado`);
-  const {error}=await db.from("clients").update({...parsed.data,lead_source_id:parsed.data.lead_source_id||null,updated_at:new Date().toISOString()}).eq("id",id);
+  const {error}=await db.from("clients").update({...parsed.data,lead_source_id:parsed.data.lead_source_id||null,auto_messages_optout:formData.get("auto_messages_optout")==="on",updated_at:new Date().toISOString()}).eq("id",id);
   if(error)redirect(`/clientes/${id}/editar?erro=${encodeURIComponent(error.message)}`);
   // Endereco/nome do cliente no PDF: invalida o PDF em cache dos orcamentos dele.
   await db.from("quotes").update({pdf_generated_at:null}).eq("client_id",id);
