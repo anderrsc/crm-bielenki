@@ -24,7 +24,7 @@ const TYPE: Record<string, string> = { medicao: "Medição", instalacao: "Instal
 /** Início no celular, na organização das referências: saudação, 4 indicadores, ações rápidas, agenda de hoje e pedidos em andamento. */
 export function MobileHome({ name, greeting, dateLabel, hero, kpis, today, stages }: MobileHomeProps) {
   const tiles = [
-    { label: "Orçamentos", value: String(kpis.quotes), note: "pendentes", Icon: FileText, tone: "success", href: "/orcamentos" },
+    { label: "Orçamentos", value: String(kpis.quotes), note: "pendentes", Icon: FileText, tone: "success", href: "/orcamentos?status=pendentes" },
     { label: "Pedidos", value: String(kpis.orders), note: "em andamento", Icon: ShoppingCart, tone: "info", href: "/pedidos" },
     { label: "Agenda", value: String(kpis.today), note: "hoje", Icon: CalendarCheck, tone: "violet", href: "/agenda" },
     kpis.receivable !== null

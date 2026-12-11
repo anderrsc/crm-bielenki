@@ -129,7 +129,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
     (d?.overdue_receivable ?? 0) > 0 && { label:`${money(d.overdue_receivable)} a receber vencido(s)`, href:"/financeiro/receber", color:"bg-red-50 border-red-200 text-red-800", icon:AlertCircle },
     (d?.overdue_payable    ?? 0) > 0 && { label:`${money(d.overdue_payable)} a pagar vencido(s)`,      href:"/financeiro/pagar",  color:"bg-orange-50 border-orange-200 text-orange-800", icon:AlertCircle },
     (d?.due_today          ?? 0) > 0 && { label:`${d.due_today} vencimento(s) hoje`,                   href:"/financeiro",        color:"bg-amber-50 border-amber-200 text-amber-800", icon:AlertTriangle },
-    (d?.orcamentos_pendentes ?? d?.quotes_pending ?? 0) > 0 && { label:`${d?.orcamentos_pendentes ?? d?.quotes_pending} orçamento(s) pendente(s)`, href:"/orcamentos", color:"bg-blue-50 border-blue-200 text-blue-800", icon:FileText },
+    (d?.orcamentos_pendentes ?? d?.quotes_pending ?? 0) > 0 && { label:`${d?.orcamentos_pendentes ?? d?.quotes_pending} orçamento(s) pendente(s)`, href:"/orcamentos?status=pendentes", color:"bg-blue-50 border-blue-200 text-blue-800", icon:FileText },
   ].filter(item => item && (canViewFinancial || !item.href.startsWith("/financeiro"))) as { label:string; href:string; color:string; icon:typeof AlertCircle }[];
 
   const ABAS = [

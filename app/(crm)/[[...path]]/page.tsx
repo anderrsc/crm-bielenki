@@ -146,7 +146,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return <AtendimentoPage initial={[]} />;
     const inbox = await loadInbox();
     const open = (search as { c?: string }).c;
-    return <AtendimentoPage initial={inbox.items} initialError={inbox.error} initialOpen={open && /^[0-9a-f-]{36}$/i.test(open) ? open : undefined} initialNumero={(search as { numero?: string }).numero} />;
+    return <AtendimentoPage initial={inbox.items} initialTotal={inbox.total} initialError={inbox.error} initialOpen={open && /^[0-9a-f-]{36}$/i.test(open) ? open : undefined} initialNumero={(search as { numero?: string }).numero} />;
   }
   if (path[0] === "central-ia") {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return <AiCentral data={null} />;
@@ -353,6 +353,8 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     const [orderColumn, ascending] = LIST_ORDER[config.table] ?? ["created_at", false];
     let request = db.from(config.table).select(config.select).order(orderColumn, { ascending }).order("id").range(from, to);
     if (path[0] === "orcamentos" && quoteStatus && ["rascunho","enviado","aprovado","recusado","cancelado"].includes(quoteStatus)) request = request.eq("status", quoteStatus);
+    // "Pendentes" = a mesma definição do contador do painel (nem aprovado, nem recusado, cancelado ou perdido).
+    else if (path[0] === "orcamentos" && quoteStatus === "pendentes") request = request.not("status", "in", "(aprovado,recusado,cancelado,perdido)");
     // Filtros de orcamentos/vendas: periodo, vendedor e servico.
     const f = search as { de?: string; ate?: string; vendedor?: string; servico?: string };
     const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
