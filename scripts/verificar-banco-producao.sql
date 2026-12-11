@@ -628,6 +628,7 @@ with expected_columns(table_name, column_name) as (
   ('public', 'sheet_qr_open', 'p_token text, p_name text', '4293f156e3f41cd20b30c118b0d7a835'),
   ('public', 'sheet_qr_revoke', 'p_client_id uuid, p_sale_id uuid', '36af8683dda6ebe588a3b6ceb0d65587'),
   ('public', 'sign_contract', 'p_contract_id uuid, p_signed_on date, p_path text, p_name text', '73daddf7925f259601fa67a64591a4bd'),
+  ('public', 'stock_inventory_adjust', 'p_material uuid, p_location uuid, p_counted numeric, p_reason text', 'f677aa19b3cc5281bd88841af309e9e2'),
   ('public', 'stock_return_leftover', 'p_order uuid, p_material uuid, p_quantity numeric, p_reason text', '7ca792808ce291a6ca72743efb54b29a'),
   ('public', 'sync_client_lead_source_name', '', 'de7edcfccfe410245b7e2aafdeade394'),
   ('public', 'sync_client_opportunity', 'p_company_id uuid, p_client_id uuid, p_quote_id uuid, p_target text', 'ea185739ba651dd6e65ced1c74406c96'),

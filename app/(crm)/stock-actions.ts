@@ -29,6 +29,18 @@ export async function returnLeftover(form: FormData) {
   redirect(`${q(back)}${back.startsWith("/producao") ? "aviso=sobra&ok" : "ok"}=${encodeURIComponent(`Sobra de ${Number(data ?? p.data.quantity).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} devolvida ao estoque`)}`);
 }
 
+export async function adjustInventory(form: FormData) {
+  const p = z.object({ material_id: z.uuid(), location_id: z.uuid(), counted: quantidade.pipe(z.number().min(0).max(10000000)), reason: z.string().trim().min(5).max(300) })
+    .safeParse(Object.fromEntries(form));
+  const back = `/estoque/${p.success ? p.data.material_id : String(form.get("material_id") ?? "")}`;
+  if (!p.success) redirect(`${q(back)}erro=${encodeURIComponent("Escolha o local, informe a quantidade contada e o motivo (pelo menos 5 letras)")}`);
+  const db = await createClient();
+  const { data, error } = await db.rpc("stock_inventory_adjust", { p_material: p.data.material_id, p_location: p.data.location_id, p_counted: p.data.counted, p_reason: p.data.reason });
+  if (error) redirect(`${q(back)}erro=${encodeURIComponent(error.message)}`);
+  revalidatePath("/estoque"); revalidatePath(back);
+  redirect(`${q(back)}ok=${encodeURIComponent(`Inventário registrado (diferença de ${Number(data ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 })})`)}`);
+}
+
 export async function updateMaterialStockSettings(form: FormData) {
   const p = z.object({
     id: z.uuid(),
