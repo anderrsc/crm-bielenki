@@ -17,6 +17,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { normalizeApprovalTerms } from "@/lib/approval-terms";
+import { registrationProblem } from "@/lib/br-validation";
 import { decryptSecret, encryptSecret } from "@/lib/encrypt";
 import { safeExternalUrl } from "@/lib/safe-url";
 import { aiChat, aiErrorMessage, aiProviderKey, DEFAULT_AI_MODEL, parseAiProvider } from "@/lib/ai/chat";
@@ -64,6 +65,7 @@ export async function createClientRecord(formData: FormData) {
   const db = await createClient();
   const parsed = z.object({ name: text, phone: z.string().transform(correctClientPhone).optional(), email: z.string().email().or(z.literal("")).optional(), tax_id: z.string().optional(), ...clientAddressFields, notes: z.string().optional(), lead_source_id:z.string().uuid().or(z.literal("")).optional() }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) redirect("/clientes/novo?erro=Revise os campos de nome, e-mail e CEP, se informado");
+  { const problem = registrationProblem(parsed.data); if (problem) redirect(`/clientes/novo?erro=${encodeURIComponent(problem)}`); }
   const { data: profile } = await selectOwnProfile(db, "company_id");
   const { data, error } = await db.from("clients").insert({ ...parsed.data, lead_source_id:parsed.data.lead_source_id||null, company_id: profile?.company_id }).select("id").single();
   if (error) redirect(`/clientes/novo?erro=${encodeURIComponent(error.message)}`);
@@ -102,6 +104,7 @@ export async function updateClientRecord(formData: FormData) {
   const id=String(formData.get("id")||"");
   const parsed=z.object({name:text,phone:z.string().transform(correctClientPhone).optional(),email:z.string().email().or(z.literal("")).optional(),tax_id:z.string().optional(),...clientAddressFields,notes:z.string().optional(),lead_source_id:z.string().uuid().or(z.literal("")).optional()}).safeParse(Object.fromEntries(formData));
   if(!z.string().uuid().safeParse(id).success||!parsed.success)redirect(`/clientes/${id}/editar?erro=Revise os campos de nome, e-mail e CEP, se informado`);
+  {const problem=registrationProblem(parsed.data);if(problem)redirect(`/clientes/${id}/editar?erro=${encodeURIComponent(problem)}`);}
   const {error}=await db.from("clients").update({...parsed.data,lead_source_id:parsed.data.lead_source_id||null,auto_messages_optout:formData.get("auto_messages_optout")==="on",updated_at:new Date().toISOString()}).eq("id",id);
   if(error)redirect(`/clientes/${id}/editar?erro=${encodeURIComponent(error.message)}`);
   // Endereco/nome do cliente no PDF: invalida o PDF em cache dos orcamentos dele.
@@ -559,6 +562,7 @@ export async function saveSupplier(formData:FormData) {
   const back=safeBack(formData.get("_back"), "/configuracoes/fornecedores");
   const {data:profile}=await db.from("profiles").select("company_id").eq("id",user.id).single();if(!profile?.company_id)redirect(`${q(back)}erro=Empresa+não+encontrada`);
   const id=String(formData.get("id")||"");const name=String(formData.get("name")||"").trim();if(!name)redirect(`${q(back)}erro=Informe+o+nome+do+fornecedor`);
+  {const problem=registrationProblem({phone:String(formData.get("phone")||""),whatsapp:String(formData.get("whatsapp")||""),tax_id:String(formData.get("tax_id")||"")});if(problem)redirect(`${q(back)}erro=${encodeURIComponent(problem)}`);}
   const values={company_id:profile.company_id,name,tax_id:String(formData.get("tax_id")||"").trim()||null,phone:String(formData.get("phone")||"").trim()||null,whatsapp:String(formData.get("whatsapp")||"").trim()||null,email:String(formData.get("email")||"").trim()||null,city:String(formData.get("city")||"").trim()||null,state:String(formData.get("state")||"").trim()||null,payment_terms:String(formData.get("payment_terms")||"").trim()||null,notes:String(formData.get("notes")||"").trim()||null,status:formData.get("status_ativo")==="on"?"ativo":"inativo",updated_at:new Date().toISOString()};
   const result=id?await db.from("suppliers").update(values).eq("id",id):await db.from("suppliers").insert(values);if(result.error)redirect(`${q(back)}erro=${encodeURIComponent(pgErr(result.error.message))}`);
   revalidatePath("/configuracoes/fornecedores");revalidatePath("/fornecedores");redirect(`${q(back)}salvo=1`);

@@ -58,6 +58,14 @@ async function fillForm(formIndex, seed) {
     const future = new Date(Date.now() + 7 * 864e5);
     // Telefone e CPF/CNPJ diferentes a cada envio: o banco bloqueia cliente repetido.
     const digits = String(parseInt(seed, 36)).slice(-8);
+    // CNPJ com dígitos verificadores válidos (o cadastro valida): 8 dígitos + 0001 + 2 verificadores.
+    const cnpj = (base) => {
+      const d = (base.padStart(8, "0") + "0001").split("").map(Number);
+      for (const weights of [[5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]]) {
+        const r = weights.reduce((sum, w, i) => sum + w * d[i], 0) % 11; d.push(r < 2 ? 0 : 11 - r);
+      }
+      return d.join("");
+    };
     for (const el of form.querySelectorAll("input, select, textarea")) {
       if (el.disabled || el.type === "hidden" || el.type === "file" || el.type === "checkbox" || el.type === "radio" || el.type === "submit") continue;
       if (el.tagName === "SELECT") {
@@ -76,7 +84,7 @@ async function fillForm(formIndex, seed) {
       else if (el.type === "password" || name.includes("senha")) v = "senha-teste-123";
       else if (el.type === "color") v = "#d71920";
       else if (el.type === "url" || name.includes("url")) v = "https://exemplo.com.br";
-      else if (/cnpj|cpf|tax/.test(name)) v = `000${digits}100`;
+      else if (/cnpj|cpf|tax/.test(name)) v = cnpj(digits);
       else if (/estado|state|uf/.test(name)) v = "SC";
       else if (!el.required) continue;
       set(el, v);
