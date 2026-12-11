@@ -2,7 +2,8 @@
 // Financeiro → "Contas de recebimento": lista, cadastra, edita e desativa.
 import { useEffect, useState } from "react";
 import { Landmark, Pencil, Plus } from "lucide-react";
-import { ACCOUNT_KINDS, listReceivingAccounts, saveReceivingAccount, type ReceivingAccount, type ReceivingAccountKind } from "@/app/(crm)/receiving-accounts-actions";
+import { listReceivingAccounts, saveReceivingAccount, type ReceivingAccount } from "@/app/(crm)/receiving-accounts-actions";
+import { ACCOUNT_KINDS, type ReceivingAccountKind } from "@/lib/account-kinds";
 
 export function ReceivingAccountsManager() {
   const [accounts, setAccounts] = useState<ReceivingAccount[] | null>(null);

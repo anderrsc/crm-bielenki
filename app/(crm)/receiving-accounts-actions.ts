@@ -3,9 +3,8 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import type { ReceivingAccountKind } from "@/lib/account-kinds";
 
-export const ACCOUNT_KINDS = { banco: "Banco", pix: "Pix", caixa: "Caixa", pessoa: "Pessoa", fornecedor: "Fornecedor", a_classificar: "A classificar" } as const;
-export type ReceivingAccountKind = keyof typeof ACCOUNT_KINDS;
 export type ReceivingAccount = { id: string; name: string; details: string | null; active: boolean; pix_key: string | null; holder_name: string | null; holder_city: string | null; kind: ReceivingAccountKind };
 type Result<T = object> = ({ ok: true } & T) | { ok?: false; error: string };
 const missing = (m: string) => /pix_key|holder_/i.test(m) ? "Falta rodar a atualização do banco 20261109200000_contas_pix.sql." : /receiving_accounts|does not exist|schema cache/i.test(m) ? "Falta rodar a atualização do banco 20261109190000_contas_recebimento.sql." : m;
