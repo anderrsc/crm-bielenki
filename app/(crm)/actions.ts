@@ -16,6 +16,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
+import { normalizeApprovalTerms } from "@/lib/approval-terms";
 import { decryptSecret, encryptSecret } from "@/lib/encrypt";
 import { safeExternalUrl } from "@/lib/safe-url";
 import { aiChat, aiErrorMessage, aiProviderKey, DEFAULT_AI_MODEL, parseAiProvider } from "@/lib/ai/chat";
@@ -354,9 +355,10 @@ export async function approveQuote(formData: FormData) {
   const date = (k: string) => { const v = String(formData.get(k) || "").trim(); if (v && !validIsoDate(v)) back("Data inválida. Confira dia, mês e ano."); return v || null; };
   const num = (k: string) => { const v = String(formData.get(k) || "").replace(",", ".").trim(); return v === "" ? null : Number(v); };
   const method = String(formData.get("payment_method") || "");
-  const entry = num("entry_percent"), parts = num("installments_count");
-  if (entry !== null && (!Number.isFinite(entry) || entry < 0 || entry > 100)) back("A entrada deve ficar entre 0% e 100%.");
-  if (parts !== null && (!Number.isInteger(parts) || parts < 0 || parts > 60)) back("Informe de 0 a 60 parcelas.");
+  const rawEntry = num("entry_percent"), rawParts = num("installments_count");
+  if (rawEntry !== null && (!Number.isFinite(rawEntry) || rawEntry < 0 || rawEntry > 100)) back("A entrada deve ficar entre 0% e 100%.");
+  if (rawParts !== null && (!Number.isInteger(rawParts) || rawParts < 0 || rawParts > 60)) back("Informe de 0 a 60 parcelas.");
+  const { entry, parts } = normalizeApprovalTerms(rawEntry, rawParts);
   // Endereço da obra e telefone preenchidos no próprio painel: gravam na obra do orçamento (ou no cliente).
   const clientId = String(formData.get("client_id") || ""), siteId = String(formData.get("client_site_id") || "");
   const address = String(formData.get("address") || "").trim().slice(0, 200), phone = String(formData.get("phone") || "").trim().slice(0, 20);
@@ -377,10 +379,13 @@ export async function approveQuote(formData: FormData) {
     production_deadline: date("production_deadline"), installation_date: date("installation_date"),
   }).eq("id", quoteId);
   if (saveError) back(friendlyError(saveError.message) ?? saveError.message);
+  if (formData.get("save_only") === "1") { revalidatePath(`/orcamentos/${quoteId}`); redirect(`/orcamentos/${quoteId}?ok=${encodeURIComponent("Dados da aprovação salvos. Nada foi aprovado ainda.")}#aprovacao`); }
   const { data, error } = await db.rpc("approve_quote", { p_quote_id: quoteId, p_external_confirmed: formData.get("external_confirmed") === "1" });
   if (error) back((friendlyError(error.message) ?? error.message).replace(/^Faltam dados para aprovar: /, "Faltam dados para aprovar. "));
   revalidatePath("/orcamentos"); redirect(`/vendas/${data}?ok=${encodeURIComponent("Pedido fechado. A ordem de serviço entrou na fila de impressão (Operação › Ordens de serviço).")}`);
 }
+
+export async function saveApprovalDraft(formData: FormData) { formData.set("save_only", "1"); return approveQuote(formData); }
 
 export async function markQuoteSent(formData: FormData) {
   const db = await createClient();
