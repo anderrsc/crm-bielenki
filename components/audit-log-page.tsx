@@ -1,4 +1,5 @@
 import { accentPattern } from "@/lib/query";
+import { protectedValue } from "@/lib/audit-privacy";
 import { getRequestClient } from "@/lib/supabase/server";
 
 // Histórico do sistema: quem criou, alterou ou removeu cada registro, com dia, hora e o que mudou.
@@ -92,7 +93,7 @@ export function changedFields(log: Pick<LogEntry, "action" | "old_data" | "new_d
   if (log.action !== "UPDATE" && log.action !== "EDIT") return [];
   return [...new Set([...Object.keys(o), ...Object.keys(n)])]
     .filter((k) => k !== "updated_at" && JSON.stringify(o[k]) !== JSON.stringify(n[k]))
-    .map((k) => ({ field: FIELD_LABELS[k] ?? k.replace(/_/g, " "), before: formatValue(o[k]), after: formatValue(n[k]) }));
+    .map((k) => ({ field: FIELD_LABELS[k] ?? k.replace(/_/g, " "), before: protectedValue(k, o[k]) ?? formatValue(o[k]), after: protectedValue(k, n[k]) ?? formatValue(n[k]) }));
 }
 
 function recordLabel(log: LogEntry) {
