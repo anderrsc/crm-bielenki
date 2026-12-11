@@ -30,6 +30,8 @@ export async function deliverOsMessage(db: SupabaseClient, message: OsMessage): 
     return error;
   };
   try {
+    const { data: optedOut } = await db.rpc("os_message_client_optout", { p_id: message.id });
+    if (optedOut === true) return done("Cliente optou por não receber mensagens automáticas.");
     const phone = waDigits(message.phone);
     if (phone.length < 12) return done("Cliente sem WhatsApp válido no cadastro.");
     const [{ data: cfg }, { data: company }] = await Promise.all([
