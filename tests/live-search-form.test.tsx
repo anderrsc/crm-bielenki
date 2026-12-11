@@ -101,3 +101,16 @@ test('mudar para outro módulo cancela a busca pendente do módulo anterior', ()
   navigation.pathname = '/clientes'; window.history.replaceState({}, '', '/clientes'); rerender(field()); tick();
   expect(navigation.replace).not.toHaveBeenCalled();
 });
+
+test('plano B: se a navegação suave trava, depois de 8 s a página abre direto', () => {
+  const assign = vi.fn();
+  const original = window.location;
+  Object.defineProperty(window, 'location', { configurable: true, value: { pathname: '/estoque', search: '', assign } });
+  render(field());
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'calha' } }); tick(300);
+  expect(assign).not.toHaveBeenCalled();
+  tick(8000);
+  expect(assign).toHaveBeenCalledWith('/estoque?q=calha');
+  Object.defineProperty(window, 'location', { configurable: true, value: original });
+});
