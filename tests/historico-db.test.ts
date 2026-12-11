@@ -45,7 +45,7 @@ test("outra empresa não vê o histórico desta", async () => {
 
 test("tela: mostra campo, antes e depois em português", () => {
   expect(changedFields({ action: "UPDATE", old_data: { phone: "(47) 9", updated_at: "x" }, new_data: { phone: "(47) 8", updated_at: "y" } }))
-    .toEqual([{ field: "Telefone", before: "(47) 9", after: "(47) 8" }]);
+    .toEqual([{ field: "Telefone", before: "••••", after: "••••" }]);
   expect(formatValue(null)).toBe("vazio");
   expect(formatValue(true)).toBe("Sim");
   expect(formatValue("2026-11-26")).toBe("26/11/2026");
