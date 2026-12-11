@@ -1,3 +1,4 @@
+import { etapaGroupFilter } from "@/lib/order-etapa-groups";
 import { OperationalPending } from "@/components/operational-pending";
 import Link from "next/link";
 import { WhatsappChannels } from "@/components/whatsapp-channels";
@@ -365,6 +366,9 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     // Pedidos: o que está pronto (finalizado/cancelado) fica em aba própria, fora do meio dos novos.
     const ordersDone = path[0] === "pedidos" && (search as { situacao?: string }).situacao === "finalizados";
     if (path[0] === "pedidos") request = ordersDone ? request.in("operational_status", ["finalizado", "cancelado"]) : request.not("operational_status", "in", "(finalizado,cancelado)");
+    // Dashboard → lista: ?grupo=producao (ou "producao,corte") mostra os pedidos das mesmas etapas que o cartão contou.
+    const etapaGrupo = path[0] === "pedidos" && !ordersDone ? etapaGroupFilter(String((search as { grupo?: string }).grupo ?? "")) : null;
+    if (etapaGrupo) request = request.or(etapaGrupo);
     if (search.q && config.search.length) {
       let clause = searchFilter(config.search, search.q);
       // Orcamentos e vendas tambem pelo nome do cliente.

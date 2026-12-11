@@ -1,3 +1,4 @@
+import { countByGroup, percentBr } from "@/lib/order-etapa-groups";
 import { Suspense } from "react";
 import { PriorityQueue } from "@/components/priority-queue";
 import { MyWork } from "@/components/my-work";
@@ -29,7 +30,7 @@ async function loadDashboard(aba: string) {
   const date = todayISO();
   const geral = aba === "geral";
   const none = Promise.resolve({ data: null });
-  const [summaryRes, execRes, actionsRes, alertsRes, reportRes, upcomingRes, ordersCountRes, stagesRes, installsRes] = await Promise.all([
+  const [summaryRes, execRes, actionsRes, alertsRes, reportRes, upcomingRes, ordersCountRes, stagesRes, installsRes, etapasRes] = await Promise.all([
     db.rpc("dashboard_summary"),
     db.rpc("dashboard_executivo"),
     // Acoes, alertas, relatorio do ano e agenda so aparecem na aba Geral.
@@ -42,6 +43,8 @@ async function loadDashboard(aba: string) {
     geral ? db.rpc("operational_indicators") : none,
     // Instalações de hoje: fichas e compromissos da Agenda, como na tela de Instalações.
     db.from("v_installation_board").select("id",{count:"exact",head:true}).in("situation",["agendada","em_andamento"]).gte("scheduled_at",`${date}T00:00:00-03:00`).lte("scheduled_at",`${date}T23:59:59-03:00`),
+    // Pedidos ativos por etapa: a mesma coluna que a lista de Pedidos mostra, então cada cartão fecha com a lista.
+    geral ? db.rpc("order_etapa_counts") : none,
   ]);
   return {
     ...(summaryRes.data as Record<string,unknown> ?? {}),
@@ -52,6 +55,7 @@ async function loadDashboard(aba: string) {
     upcoming: upcomingRes.data,
     activeOrders: (ordersCountRes as { count?: number | null }).count ?? 0,
     stagesData: stagesRes.data,
+    etapas: etapasRes.data,
     ...(typeof (installsRes as { count?: number | null }).count === "number" ? { instalacoes_hoje: (installsRes as { count: number }).count } : {}),
   };
 }
@@ -103,10 +107,13 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
   const todayKey = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const todayEvents = ((d?.upcoming ?? []) as { id: string; source?: string; title: string; starts_at: string; event_type: string; client_name?: string }[]).filter(e => new Date(e.starts_at).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) === todayKey);
   const st = d?.stagesData as Record<string, number> | null | undefined;
+  const etapaRows = (d?.etapas ?? []) as Array<{ etapa: string | null; quantidade: number }>;
+  const byGroup = countByGroup(etapaRows);
+  const groupCount = (...keys: string[]) => byGroup.groups.filter(g => keys.includes(g.key)).reduce((n, g) => n + g.count, 0);
   const stages = st ? {
-    measure: (st.aguardando_decisao ?? 0) + (st.conferencias_sem_data ?? 0) + (st.aguardando_validacao ?? 0) + (st.aguardando_conferencia ?? 0),
-    production: (st.aguardando_corte ?? 0) + (st.em_producao ?? 0),
-    install: st.instalacoes_pendentes ?? 0,
+    measure: groupCount("medidas"),
+    production: groupCount("corte", "producao"),
+    install: groupCount("instalacao"),
     done: st.servicos_concluidos_mes ?? 0,
   } : null;
   const overdueReceivable = Number(d?.overdue_receivable ?? 0);
@@ -210,6 +217,20 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
           ))}
         </section>
 
+        <section className="desktop-only card mt-5 p-5" aria-label="Pedidos em andamento por etapa">
+          <div className="mb-3 flex items-center justify-between">
+            <div><h2 className="font-semibold">Pedidos em andamento por etapa</h2><p className="text-xs text-ink/45">Mesma etapa da lista de Pedidos; cada pedido está em uma só</p></div>
+            <Link href="/pedidos" className="text-sm font-semibold text-forest" data-testid="etapas-total">{byGroup.total} no total</Link>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
+            {byGroup.groups.filter(g => g.count > 0 || g.key !== "outras").map(g => (
+              <Link key={g.key} href={`/pedidos?grupo=${g.key}`} data-testid={`etapa-${g.key}`} className="rounded-xl border p-3 transition hover:bg-cream/50">
+                <p className="text-2xl font-semibold">{g.count}</p><p className="text-xs text-ink/60">{g.label}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
         <div className="desktop-only"><DashboardOverview report={d?.report} upcoming={d?.upcoming ?? []} /></div>
         <section className="desktop-only mt-5 grid gap-5 xl:grid-cols-[1.55fr_.8fr]">
           <div className="card overflow-hidden">
@@ -224,7 +245,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
                   <div><p className="text-xs text-ink/40">Próxima ação</p><p className="text-sm">{x.etapa_acao || x.etapa || "Definir próxima ação"}</p></div>
                   <span className="text-xs font-semibold text-ink/55">{shortDate(x.next_action_date)}</span>
                 </Link>
-              )) : <div className="p-10 text-center text-sm text-ink/45">Nenhum pedido ativo.</div>}
+              )) : <div className="p-10 text-center text-sm text-ink/45">{Number(d?.activeOrders ?? 0) > 0 ? "Não foi possível carregar as próximas ações. Abra a lista de pedidos." : "Nenhum pedido ativo."}</div>}
             </div>
           </div>
 
@@ -234,7 +255,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
               <div className="space-y-3">
                 <Attn icon={AlertTriangle} label="Pedidos travados"   value={d?.report?.blocked_orders ?? 0}     href="/pedidos"   color="text-red-600 bg-red-50" />
                 <Attn icon={ShoppingCart}  label="Compras atrasadas"  value={d?.report?.late_purchases ?? 0}  href="/compras"  color="text-orange-600 bg-orange-50" />
-                <Attn icon={ClipboardList} label="Em produção"        value={d?.em_producao ?? d?.in_production ?? 0}          href="/producao" color="text-amber-600 bg-amber-50" />
+                <Attn icon={ClipboardList} label="Em produção"        value={d?.em_producao ?? d?.in_production ?? 0}          href="/pedidos?grupo=producao" color="text-amber-600 bg-amber-50" />
                 <Attn icon={CalendarClock} label="Follow-ups hoje"    value={d?.followups_hoje ?? d?.late_followups ?? 0}      href="/pipeline" color="text-violet-600 bg-violet-50" />
                 <Attn icon={BadgeCheck}    label="Instalações hoje"   value={d?.instalacoes_hoje ?? 0}   href="/instalacoes" color="text-sky-600 bg-sky-50" />
               </div>
@@ -271,7 +292,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
           <KpiCard label="Leads do mês"      value={String(d?.leads_mes ?? 0)}         sub={`Mês anterior: ${d?.leads_mes_ant ?? 0}`}        icon={Users}      color="text-violet-700 bg-violet-50" />
           <KpiCard label="Vendas fechadas"   value={String(d?.qtd_vendas_mes ?? 0)}    sub={money(d?.vendas_mes ?? 0)}                         icon={TrendingUp} color="text-emerald-700 bg-emerald-50" />
           <KpiCard label="Ticket médio"      value={money(d?.ticket_medio ?? 0)}       sub="Média das vendas do mês"                           icon={BarChart3}  color="text-blue-700 bg-blue-50" />
-          <KpiCard label="Taxa de conversão" value={`${d?.taxa_conversao ?? 0}%`}      sub="Leads → Vendas"                                    icon={ArrowUpRight} color="text-amber-700 bg-amber-50" />
+          <KpiCard label="Taxa de conversão" value={percentBr(d?.funil_vendas ?? 0, d?.funil_leads ?? 0)}      sub="Leads do mês com venda"                                    icon={ArrowUpRight} color="text-amber-700 bg-amber-50" />
         </section>
         <section className="mt-5 grid gap-5 xl:grid-cols-2">
           <div className="card overflow-hidden">
@@ -291,9 +312,9 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
           <div className="card p-5">
             <h2 className="mb-4 font-semibold">Funil comercial</h2>
             <div className="space-y-3">
-              <FunnelRow label="Leads gerados"      value={d?.leads_mes ?? 0}            total={d?.leads_mes ?? 1} color="bg-violet-500" />
-              <FunnelRow label="Orçamentos criados"value={d?.orcamentos_mes ?? 0}       total={d?.leads_mes ?? 1} color="bg-blue-500" />
-              <FunnelRow label="Vendas fechadas"    value={d?.qtd_vendas_mes ?? 0}        total={d?.leads_mes ?? 1} color="bg-emerald-500" />
+              <FunnelRow label="Leads do mês"                value={d?.funil_leads ?? 0}      total={d?.funil_leads ?? 0} color="bg-violet-500" />
+              <FunnelRow label="Com orçamento ou venda"      value={d?.funil_orcamentos ?? 0} total={d?.funil_leads ?? 0} color="bg-blue-500" />
+              <FunnelRow label="Com venda fechada"           value={d?.funil_vendas ?? 0}     total={d?.funil_leads ?? 0} color="bg-emerald-500" />
             </div>
             <div className="mt-5 flex gap-3">
               <Link href="/pipeline" className="button-ghost flex-1 text-center text-sm">Ver pipeline</Link>
@@ -384,12 +405,12 @@ function KpiCard({ label, value, sub, icon:Icon, color }: { label:string; value:
 }
 
 function FunnelRow({ label, value, total, color }: { label:string; value:number; total:number; color:string }) {
-  const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+  const pct = Math.min(100, total > 0 ? Math.round((value / total) * 100) : 0);
   return (
     <div>
       <div className="mb-1 flex items-center justify-between text-sm">
         <span className="font-medium">{label}</span>
-        <span className="font-semibold">{value} <span className="font-normal text-ink/40">({pct}%)</span></span>
+        <span className="font-semibold">{value} <span className="font-normal text-ink/40">({percentBr(value, total)})</span></span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-cream/10">
         <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${pct}%` }} />
