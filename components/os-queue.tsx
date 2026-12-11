@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { AlertTriangle, CheckCircle2, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { setOsPrint, setOsRemoved } from "@/app/(crm)/service-order-actions";
 import { confirmAction } from "@/components/ui-feedback/confirm";
@@ -26,7 +26,7 @@ export function OsQueue({ rows, filtro }: { rows: OsRow[]; filtro: string }) {
   const router = useRouter();
   const orders = rows.filter(r => !r.serviceId);
   const firstFour = (orders.length ? orders : rows).slice(0, 4).map(keyOf);
-  const [sel, setSel] = useState<string[]>(() => filtro === "fila" ? orders.slice(0, 4).map(keyOf) : []);
+  const [sel, setSel] = useState<string[]>([])  // QA-005: abre sem nada marcado; apagar exige marcar à mão;
   const [msg, setMsg] = useState("");
   const [failed,setFailed]=useState(false);
   const [pending, start] = useTransition();
@@ -58,12 +58,18 @@ export function OsQueue({ rows, filtro }: { rows: OsRow[]; filtro: string }) {
     step(list,"impressa",n=>`Impressão confirmada: ${n} ordem(ns) saíram da fila.`);
   }
 
+  const asking = useRef(false);
   async function remove(list: OsRow[], removed: boolean) {
+    if (asking.current || pending || !list.length) return; // clique duplo: uma pergunta só
+    asking.current = true;
+    try { await removeConfirmed(list, removed); } finally { asking.current = false; }
+  }
+  async function removeConfirmed(list: OsRow[], removed: boolean) {
     // A fila já vem com 4 marcadas: os nomes na pergunta evitam apagar sem perceber.
     const names = list.slice(0, 5).map(r => `${r.client} (${r.number})`).join(", ") + (list.length > 5 ? ` e mais ${list.length - 5}` : "");
     if (removed && !(await confirmAction({
       title: "Apagar ordem de serviço", confirmLabel: "Apagar",
-      message: `Apagar da lista ${list.length === 1 ? "a ordem de serviço de" : `${list.length} ordens de serviço:`} ${names}? O pedido, a venda e o serviço continuam no CRM, e dá para recuperar na aba Apagadas.`,
+      message: `Apagar da lista ${list.length === 1 ? "1 ordem de serviço:" : `${list.length} ordens de serviço:`} ${names}? O pedido, a venda e o serviço continuam no CRM, e dá para recuperar na aba Apagadas.`,
     }))) return;
     start(async () => {
       const r = await setOsRemoved(list.flatMap(o => o.orderId || []), list.flatMap(o => o.serviceId ?? []), removed);
