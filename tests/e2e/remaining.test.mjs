@@ -219,6 +219,8 @@ test("OP: imprimir a ordem de produção completa a partir da produção (CRM-00
   await db.query("insert into order_items(company_id,order_id,product,description,quantity,unit) values($1,$2,'Calha de Beiral','Calhas | 0.50 mm | 300 | Branco',4,'m')", [cid, order]);
   let op = (await db.query("select id, production_number from production_orders where order_id=$1", [order])).rows[0];
   if (!op) op = (await db.query("insert into production_orders(company_id,order_id,production_number) values($1,$2,$3) returning id, production_number", [cid, order, `OP-E2E-${RUN}`])).rows[0];
+  // A folha de cortes é do fluxo de calhas; o tipo de venda escolhido acima pode ser de esquadrias.
+  await db.query("update production_orders set flow_type='calhas' where id=$1", [op.id]);
   try {
     await page.goto(`${BASE}/producao/${op.id}`, { waitUntil: "networkidle0" });
     await noProblem("producao");
