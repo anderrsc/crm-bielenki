@@ -8,11 +8,9 @@ Qualquer ajuste ou dúvida, é só me chamar. Se estiver tudo certo, me confirma
 /** Texto antigo da resposta /orcamento: troca pelo novo se ninguém editou. */
 export const OLD_QUOTE_REPLY = "{nome}, segue o seu orçamento. Qualquer dúvida estou à disposição!";
 
-// Começo sugerido: a equipe troca o que estiver entre [colchetes].
+// Começo sugerido. Atalhos que dependem de dado da empresa (endereço, horário, chave Pix) não vêm prontos:
+// com [colchetes] por preencher eles chegavam ao cliente como "[chave]" (QA-008). A equipe cria com o dado real.
 export const QUICK_REPLY_DEFAULTS: Array<{ shortcut: string; body: string }> = [
-  { shortcut: "endereco", body: "Nosso endereço: [rua, número, bairro], Jaraguá do Sul. Localização: [link do Google Maps]" },
-  { shortcut: "horario", body: "Atendemos de segunda a sexta, das [8h] às [18h], e sábado das [8h] às [12h]." },
-  { shortcut: "pix", body: "Segue nossa chave Pix: [chave]. Em nome de Marquinhos Calhas e Esquadrias. Depois é só me mandar o comprovante por aqui 🙏" },
   { shortcut: "foto", body: "{nome}, se puder me manda uma foto do local (de longe e de perto) que ajuda bastante a montar o orçamento certinho." },
   { shortcut: "medidas", body: "{nome}, você já tem as medidas? Se não tiver, a gente agenda uma visita técnica para medir." },
   { shortcut: "orcamento", body: QUOTE_MESSAGE },
@@ -31,4 +29,16 @@ export function fillQuickReply(body: string, contactName?: string | null): strin
 export function quickReplyQuery(text: string): string | null {
   const m = text.match(/^\/(\S*)$/);
   return m ? m[1].toLowerCase() : null;
+}
+
+/** Campos "[assim]" que ficaram sem preencher na mensagem (modelo não terminado). */
+export function unfilledPlaceholders(text: string): string[] {
+  return [...new Set(text.match(/\[[^\]\n]{1,80}\]/g) ?? [])];
+}
+
+/** Mensagem de erro se o texto ainda tem campo por preencher; null se pode enviar. */
+export function placeholderError(text: string): string | null {
+  const left = unfilledPlaceholders(text);
+  if (!left.length) return null;
+  return `A mensagem ainda tem ${left.length === 1 ? "um campo" : "campos"} para preencher: ${left.slice(0, 3).join(", ")}. Troque pelo dado real antes de enviar.`;
 }

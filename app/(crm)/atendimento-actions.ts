@@ -21,6 +21,7 @@ import { decryptSecret } from "@/lib/encrypt";
 import { cleanContactName, formatBrPhone, digitsOnly } from "@/lib/whatsapp/phone";
 import { markWhatsAppRead, markWhatsAppUnread, sendOutcomeUnknown, sendWhatsAppText, whatsappCredentials, type QuotedMessage } from "@/lib/whatsapp/send";
 import { advanceReadThrough } from "@/lib/whatsapp/delivery";
+import { placeholderError } from "@/lib/quick-replies";
 
 export type InboxItem = {
   id: string; name: string; phone: string; clientId: string | null; clientName: string | null;
@@ -332,6 +333,8 @@ export async function sendInboxMessage(conversationId: string, text: string, opt
   try {
     const body = text.trim();
     if (!body) return { error: "Mensagem vazia." };
+    const unfilled = placeholderError(body);
+    if (unfilled) return { error: unfilled };
     if (!z.string().uuid().safeParse(conversationId).success) return { error: "Conversa inválida." };
     const clientRef = opts.clientRef && z.string().uuid().safeParse(opts.clientRef).success ? opts.clientRef : crypto.randomUUID();
     const { db, user, companyId, myName } = await context();
