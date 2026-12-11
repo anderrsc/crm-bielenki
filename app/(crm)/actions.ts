@@ -120,6 +120,15 @@ export async function deactivateClient(formData: FormData) {
   revalidatePath("/clientes");redirect("/clientes");
 }
 
+export async function reactivateClient(formData: FormData) {
+  const db=await createClient();const id=String(formData.get("id")||"");
+  if(!z.string().uuid().safeParse(id).success)redirect("/clientes?erro=Cliente inválido");
+  const {error}=await db.from("clients").update({status:"ativo",updated_at:new Date().toISOString()}).eq("id",id);
+  if(error)redirect(`/clientes/${id}?erro=${encodeURIComponent(friendlyError(error.message)??error.message)}`);
+  // Auditoria: quem reativou e quando (o gatilho de auditoria do banco registra a mudança de status).
+  revalidatePath("/clientes");revalidatePath(`/clientes/${id}`);redirect(`/clientes/${id}?ok=${encodeURIComponent("Cliente reativado.")}`);
+}
+
 export async function deleteClientRecord(formData: FormData) {
   const db=await createClient();const id=String(formData.get("id")||"");
   if(!z.string().uuid().safeParse(id).success)redirect("/clientes?erro=Cliente inválido");
