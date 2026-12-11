@@ -134,13 +134,22 @@ export async function ProductionFlowPage({
     // Pedido novo ainda sem liberacao para corte: a producao espera a etapa de medidas. Na obra com
     // trilha nada trava: vira aviso.
     const waitingCut = cutPending && !trail;
+    // Prazo: o da OP; sem ele, o prazo de produção combinado na aprovação do orçamento.
+    // Vem da mesma função da OP impressa: a produção não lê orçamentos, e tela e papel mostram a mesma data.
+    const sheet = order.planned_end ? null : (await db.rpc("production_order_sheet", { p_op: order.id })).data as { quote?: { production_deadline?: string | null } } | null;
+    const quoteDeadline = typeof sheet?.quote?.production_deadline === "string" ? sheet.quote.production_deadline : null;
+    const deadline = order.planned_end ?? quoteDeadline;
 
     return (
       <div className="mx-auto max-w-4xl">
-        <div className="mb-6 flex items-center gap-3">
+        <div className="mb-6 flex flex-wrap items-center gap-3">
           <OriginBack href="/producao" label="Produção" />
           <span className="text-ink/25">/</span>
           <span className="text-sm font-semibold">{order.production_number}</span>
+          <span className="ml-auto flex flex-wrap gap-2">
+            {order.order?.id && <Link href={`/pedidos/${order.order.id}`} className="button-ghost">Abrir o pedido</Link>}
+            <Link href={`/producao/${order.id}/op`} className="button" data-testid="print-op">Imprimir OP</Link>
+          </span>
         </div>
 
         {error && (
@@ -161,11 +170,14 @@ export async function ProductionFlowPage({
               <h1 className="mt-1 text-2xl font-semibold">{order.production_number}</h1>
               {order.order && (
                 <p className="mt-1 text-sm text-ink/55">
-                  Pedido {(order.order as { order_number: string }).order_number}
-                  {(order.order as { client?: { name: string } }).client?.name &&
-                    ` — ${(order.order as { client: { name: string } }).client.name}`}
+                  Pedido {order.order.id ? <Link href={`/pedidos/${order.order.id}`} className="underline">{order.order.order_number}</Link> : order.order.order_number}
+                  {order.order.client?.name && ` — ${order.order.client.name}`}
                 </p>
               )}
+              <p className="mt-1 text-sm text-ink/55" data-testid="op-header-meta">
+                Prazo: <b className="text-ink">{deadline ? shortDate(deadline) : "não definido"}</b>
+                {" · "}Responsável: <b className="text-ink">{order.responsible?.full_name ?? "não definido"}</b>
+              </p>
             </div>
             <span
               className={`rounded-xl px-3 py-1 text-xs font-semibold ${

@@ -209,3 +209,38 @@ test("identidade: remover logo", async () => {
   await noProblem("remover logo");
   assert.equal((await db.query("select logo_url from companies where id=$1", [cid])).rows[0].logo_url, null);
 });
+
+test("OP: imprimir a ordem de produção completa a partir da produção (CRM-008)", async () => {
+  // Pedido próprio do teste: não depende de outra suíte ter criado uma OP.
+  const client = (await db.query("insert into clients(company_id,name) values($1,$2) returning id", [cid, `Cliente OP ${RUN}`])).rows[0].id;
+  const type = (await db.query("select id from sale_types where company_id=$1 limit 1", [cid])).rows[0].id;
+  const sale = (await db.query("insert into sales(company_id,sale_number,client_id,sale_type_id,total) values($1,$2,$3,$4,100) returning id", [cid, `VEN-OPI-${RUN}`, client, type])).rows[0].id;
+  const order = (await db.query("insert into orders(company_id,order_number,sale_id,client_id,sale_type_id) values($1,$2,$3,$4,$5) returning id", [cid, `PED-OPI-${RUN}`, sale, client, type])).rows[0].id;
+  await db.query("insert into order_items(company_id,order_id,product,description,quantity,unit) values($1,$2,'Calha de Beiral','Calhas | 0.50 mm | 300 | Branco',4,'m')", [cid, order]);
+  let op = (await db.query("select id, production_number from production_orders where order_id=$1", [order])).rows[0];
+  if (!op) op = (await db.query("insert into production_orders(company_id,order_id,production_number) values($1,$2,$3) returning id, production_number", [cid, order, `OP-E2E-${RUN}`])).rows[0];
+  // A folha de cortes é do fluxo de calhas; o tipo de venda escolhido acima pode ser de esquadrias.
+  await db.query("update production_orders set flow_type='calhas' where id=$1", [op.id]);
+  try {
+    await page.goto(`${BASE}/producao/${op.id}`, { waitUntil: "networkidle0" });
+    await noProblem("producao");
+    const href = await page.$eval('[data-testid="print-op"]', (a) => a.getAttribute("href"));
+    assert.equal(href, `/producao/${op.id}/op`);
+    const res = await page.goto(`${BASE}${href}`, { waitUntil: "networkidle0" });
+    assert.equal(res.status(), 200);
+    await noProblem("op impressa");
+    assert.equal(await page.$eval('[data-testid="op-number"]', (b) => b.textContent.trim()), op.production_number);
+    for (const id of ["op-deadline", "op-cuts", "op-material"]) assert.ok(await page.$(`[data-testid="${id}"]`), id);
+    const text = await page.evaluate(() => document.querySelector('[data-testid="op-sheet"]').innerText);
+    assert.match(text, /Calha de Beiral/);
+    assert.match(text, new RegExp(`PED-OPI-${RUN}`));
+    const back = await page.$$eval(".op-toolbar a", (as) => as.map((a) => a.getAttribute("href")));
+    assert.ok(back.includes(`/producao/${op.id}`), back.join(","));
+    assert.ok(back.includes(`/pedidos/${order}`), back.join(","));
+  } finally {
+    await db.query("delete from production_orders where order_id=$1", [order]).catch(() => {});
+    await db.query("delete from orders where id=$1", [order]).catch(() => {});
+    await db.query("delete from sales where id=$1", [sale]).catch(() => {});
+    await db.query("delete from clients where id=$1", [client]).catch(() => {});
+  }
+});
