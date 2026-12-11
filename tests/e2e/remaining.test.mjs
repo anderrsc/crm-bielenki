@@ -137,14 +137,16 @@ test("orcamento: vendedor e formas de pagamento", async () => {
   await page.click(".quote-seller-save");
   await settle();
   assert.equal((await db.query("select seller_name from quotes where id=$1", [q.id])).rows[0].seller_name, `Vendedor ${RUN}`);
-  // Desmarca a primeira forma de pagamento.
+  // CRM-007: a forma de pagamento é uma escolha só (grava em payment_method, a mesma da aprovação).
   await page.goto(`${BASE}/orcamentos/${q.id}`, { waitUntil: "networkidle0" });
-  const beforePm = (await db.query("select payment_methods from quotes where id=$1", [q.id])).rows[0].payment_methods;
-  await page.evaluate(() => document.querySelector(".quote-pay-item input[type=checkbox]:checked").click());
+  const before = (await db.query("select payment_method from quotes where id=$1", [q.id])).rows[0].payment_method;
+  const target = before === "cheque" ? "dinheiro" : "cheque";
+  assert.equal(await page.$$eval(".quote-pay-item input[type=checkbox]", (els) => els.length), 0, "forma de pagamento ainda aceita várias marcadas");
+  await page.evaluate((v) => [...document.querySelectorAll(".quote-pay-item")].find((l) => l.innerText.trim() === v).querySelector("input[type=radio]").click(), target === "cheque" ? "Cheque" : "Dinheiro");
   await settle();
-  const afterPm = (await db.query("select payment_methods from quotes where id=$1", [q.id])).rows[0].payment_methods;
-  assert.notDeepEqual(afterPm, beforePm);
-  await noProblem("formas de pagamento");
+  assert.equal((await db.query("select payment_method from quotes where id=$1", [q.id])).rows[0].payment_method, target);
+  assert.equal(await page.$$eval(".quote-pay-item input[type=radio]:checked", (els) => els.length), 1);
+  await noProblem("forma de pagamento");
 });
 
 test("pintura: cadastrar e excluir", async () => {

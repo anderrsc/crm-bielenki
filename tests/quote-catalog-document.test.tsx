@@ -4,11 +4,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { MARQUINHOS_CATALOG } from "@/lib/gutter-catalog";
 
-const fixture=vi.hoisted(()=>({count:6,hidePrices:false,notes:''}));
-vi.mock("@/app/(crm)/actions",()=>({approveQuote:vi.fn(),deleteQuote:vi.fn(),duplicateQuote:vi.fn(),updateQuoteSeller:vi.fn(),updateQuotePaymentMethods:vi.fn()}));
+const fixture=vi.hoisted(()=>({count:6,hidePrices:false,notes:'',payment:null as string|null,discount:0}));
+vi.mock("@/app/(crm)/actions",()=>({approveQuote:vi.fn(),deleteQuote:vi.fn(),duplicateQuote:vi.fn(),updateQuoteSeller:vi.fn(),updateQuotePaymentMethod:vi.fn()}));
 vi.mock("@/lib/supabase/server",()=>{const createClient=async()=>({from:(table:string)=>{
   let result: unknown;
-  if(table==='quotes') result={id:'00000000-0000-4000-8000-000000000123',quote_number:'EXEMPLO-001',status:'rascunho',subtotal:fixture.count*100,discount:0,freight:0,total:fixture.count*100,created_at:'2026-11-02',valid_until:'2026-12-02',installation_deadline:'A combinar',installation_duration_minutes:135,seller_name:'Equipe Marquinhos',hide_unit_prices:fixture.hidePrices,notes:fixture.notes||'EXEMPLO SEM VALIDADE COMERCIAL. Ilustrações de referência. Medidas e detalhes devem ser confirmados antes da fabricação.',client:{name:'CLIENTE DE EXEMPLO',city:'Jaraguá do Sul',state:'SC'},company:{name:'Calhas e Esquadrias Marquinhos',trade_name:'Calhas e Esquadrias Marquinhos'}};
+  if(table==='quotes') result={id:'00000000-0000-4000-8000-000000000123',quote_number:'EXEMPLO-001',status:'rascunho',subtotal:fixture.count*100,discount:fixture.discount,payment_method:fixture.payment,payment_methods:['pix','cartao','cheque','dinheiro'],freight:0,total:fixture.count*100,created_at:'2026-11-02',valid_until:'2026-12-02',installation_deadline:'A combinar',installation_duration_minutes:135,seller_name:'Equipe Marquinhos',hide_unit_prices:fixture.hidePrices,notes:fixture.notes||'EXEMPLO SEM VALIDADE COMERCIAL. Ilustrações de referência. Medidas e detalhes devem ser confirmados antes da fabricação.',client:{name:'CLIENTE DE EXEMPLO',city:'Jaraguá do Sul',state:'SC'},company:{name:'Calhas e Esquadrias Marquinhos',trade_name:'Calhas e Esquadrias Marquinhos'}};
   else if(table==='gutter_quotes')result={items:MARQUINHOS_CATALOG.pieces.slice(0,fixture.count).map(piece=>({product:piece.name,category:piece.category,thickness:'0.50 mm',cut:'300',color:'Aluminio Natural',quantity:1,meters:2,unit_price:50,total:100}))};
   else result=[];
   const query={select:()=>query,eq:()=>query,single:async()=>({data:result,error:null}),maybeSingle:async()=>({data:result,error:null}),then:(resolve:(value:unknown)=>unknown)=>Promise.resolve({data:result,error:null}).then(resolve)};
@@ -57,7 +57,9 @@ test.each([true,false])("sem unitário, com total por item: flag ou proposta WVe
     expect(html).not.toContain('quote-unit-value');
     // Decisão de 25/11 (commit 4605b35): o total por item continua; só o unitário some.
     expect(html).toContain('quote-td-total');
-    expect(html).not.toContain('quote-fin-row');
+    // CRM-007: subtotal, desconto e frete aparecem mesmo sem o unitário.
+    expect(html).toContain('quote-fin-row');
+    expect(html).toContain('DESCONTO');
     expect(html).toContain('TOTAL GERAL');
     expect(html).toContain('200,00');
     expect(html).toContain('DESCRIÇÃO');
@@ -73,4 +75,24 @@ test("estilo da marca d'agua presente (cobre a folha inteira, por cima do conteu
   expect(rule).toMatch(/position:\s*absolute/);
   expect(rule).toMatch(/inset:\s*0/);
   expect(rule).toMatch(/pointer-events:\s*none/);
+});
+
+test("CRM-007: a proposta mostra só a forma de pagamento escolhida, com unitário e desconto", async () => {
+  fixture.count=2; fixture.payment='pix'; fixture.discount=15;
+  try {
+    const html=renderToStaticMarkup(await QuoteDocument({id:'00000000-0000-4000-8000-000000000123',printOnly:true}));
+    const pay=html.match(/data-testid="quote-payment-chosen">([^<]*)</)?.[1];
+    expect(pay).toBe('PIX');
+    for (const other of ['Cartão','Cheque','Dinheiro']) expect(html).not.toContain('>'+other+'<');
+    expect(html).toContain('quote-unit-value');
+    expect(html).toContain('UNIT.');
+    expect(html).toMatch(/DESCONTO<\/span><span>R\$\s*15,00/);
+  } finally { fixture.payment=null; fixture.discount=0; }
+});
+
+test("CRM-007: sem forma escolhida a proposta mostra um traço, nunca todas as formas", async () => {
+  fixture.count=2;
+  const html=renderToStaticMarkup(await QuoteDocument({id:'00000000-0000-4000-8000-000000000123',printOnly:true}));
+  expect(html.match(/data-testid="quote-payment-chosen">([^<]*)</)?.[1]).toBe('—');
+  for (const other of ['PIX','Cartão','Cheque','Dinheiro']) expect(html).not.toContain('>'+other+'<');
 });

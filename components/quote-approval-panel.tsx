@@ -48,7 +48,7 @@ export async function QuoteApprovalPanel({ quoteId }: { quoteId: string }) {
       {missing.has("telefone") && <label id="aprov-telefone" className="text-sm">Telefone do cliente (com DDD)
         <input name="phone" inputMode="tel" maxLength={20} className="field mt-1 w-full" placeholder="(47) 99999-0000"/></label>}
       <label id="aprov-payment_method" className="text-sm">Forma de pagamento (escolha uma)
-        <select name="payment_method" className="field mt-1 w-full" defaultValue={t.payment_method ?? ""}><option value="">Escolher…</option>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <select key={t.payment_method ?? "nenhuma"} name="payment_method" className="field mt-1 w-full" defaultValue={t.payment_method ?? ""}><option value="">Escolher…</option>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label id="aprov-entry_percent" className="text-sm">Entrada (% do total)
         <input name="entry_percent" type="number" min={0} max={100} step="0.01" className="field mt-1 w-full" defaultValue={t.entry_percent ?? ""} placeholder="0 se não houver"/></label>
       <label id="aprov-entry_due_date" className="text-sm">Vencimento da entrada

@@ -233,7 +233,7 @@ const gutterQuotePayloadSchema = z.object({
   discount: z.number().nonnegative(),
   freight: z.number().nonnegative(),
   notes: z.string(),
-  hide_unit_prices: z.boolean().default(true),
+  hide_unit_prices: z.boolean().default(false),
   hide_travel_price: z.boolean().default(true),
   items: z.array(gutterItemSchema).default([]),
   special_items: z.array(specialItemSchema).default([]),
@@ -294,7 +294,9 @@ export async function updateGutterQuote(formData: FormData) {
 
 // Copia vira do usuario que duplicou: vendedor = primeiro nome dele.
 async function setSellerToCurrentUser(db:Awaited<ReturnType<typeof createClient>>,quoteId:string){const {data:{user}}=await db.auth.getUser();if(!user)return;const {data:p}=await db.from("profiles").select("full_name").eq("id",user.id).maybeSingle();const name=firstName(p?.full_name);if(name)await db.from("quotes").update({seller_name:name}).eq("id",quoteId);}
-export async function duplicateQuote(formData:FormData){const db=await createClient();const id=String(formData.get("quote_id")||"");const {data,error}=await db.rpc("duplicate_quote",{p_quote_id:id});if(error)redirect(`/orcamentos/${id}?erro=${encodeURIComponent(error.message)}`);await setSellerToCurrentUser(db,String(data));revalidatePath("/orcamentos");redirect(`/orcamentos/${data}/editar`);}
+export async function duplicateQuote(formData:FormData){const db=await createClient();const id=String(formData.get("quote_id")||"");const {data,error}=await db.rpc("duplicate_quote",{p_quote_id:id});if(error)redirect(`/orcamentos/${id}?erro=${encodeURIComponent(error.message)}`);await setSellerToCurrentUser(db,String(data));
+  // A cópia leva a forma de pagamento escolhida (CRM-007).
+  const {data:src}=await db.from("quotes").select("payment_method").eq("id",id).maybeSingle();if(src?.payment_method)await db.from("quotes").update({payment_method:src.payment_method}).eq("id",String(data));revalidatePath("/orcamentos");redirect(`/orcamentos/${data}/editar`);}
 export async function deleteQuote(formData:FormData){const db=await createClient();const id=String(formData.get("quote_id")||"");const {error}=await db.rpc("delete_draft_quote",{p_quote_id:id});if(error)redirect(`/orcamentos/${id}?erro=${encodeURIComponent(error.message)}`);revalidatePath("/orcamentos");redirect("/orcamentos");}
 
 export async function updateCompanyIdentity(formData: FormData) {
@@ -710,19 +712,17 @@ export async function updateQuoteTeam(formData: FormData) {
   return { error: null };
 }
 
-export async function updateQuotePaymentMethods(formData: FormData) {
+// CRM-007: uma forma de pagamento só, a mesma que a aprovação confere e que gera as parcelas.
+export async function updateQuotePaymentMethod(formData: FormData) {
   const db = await createClient();
   const quoteId = String(formData.get("quote_id") || "");
-  if (!quoteId) redirect("/orcamentos?erro=Orçamento inválido");
-  let methods: string[] = [];
-  try {
-    const parsed = JSON.parse(String(formData.get("payment_methods") || "[]"));
-    if (Array.isArray(parsed)) methods = parsed.filter((m) => typeof m === "string");
-  } catch {
-    redirect(`/orcamentos/${quoteId}?erro=Formas de pagamento inválidas`);
-  }
-  const { error } = await db.from("quotes").update({ payment_methods: methods }).eq("id", quoteId);
-  if (error) redirect(`/orcamentos/${quoteId}?erro=${encodeURIComponent(error.message)}`);
+  if (!z.string().uuid().safeParse(quoteId).success) redirect("/orcamentos?erro=Orçamento inválido");
+  const method = String(formData.get("payment_method") || "");
+  if (!["pix", "cartao", "cheque", "dinheiro", "transferencia"].includes(method)) redirect(`/orcamentos/${quoteId}?erro=${encodeURIComponent("Escolha uma forma de pagamento: Pix, cartão, cheque, dinheiro ou transferência.")}`);
+  const { data: current } = await db.from("quotes").select("status").eq("id", quoteId).maybeSingle();
+  if (current?.status === "aprovado") redirect(`/orcamentos/${quoteId}?erro=${encodeURIComponent("Orçamento aprovado: a forma de pagamento já gerou as parcelas e não muda aqui.")}`);
+  const { error } = await db.from("quotes").update({ payment_method: method }).eq("id", quoteId).neq("status", "aprovado");
+  if (error) redirect(`/orcamentos/${quoteId}?erro=${encodeURIComponent(friendlyError(error.message) ?? error.message)}`);
   revalidatePath(`/orcamentos/${quoteId}`);
 }
 

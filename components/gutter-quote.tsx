@@ -246,7 +246,7 @@ export function GutterQuote({
   );
   const [discount, setDiscount] = useState(initial?.discount ?? 0);
   const [freight, setFreight] = useState(initial?.freight ?? 0);
-  const [hideUnitPrices, setHideUnitPrices] = useState(initial?.hide_unit_prices ?? true);
+  const [hideUnitPrices, setHideUnitPrices] = useState(initial?.hide_unit_prices ?? false);
   const [hideTravelPrice, setHideTravelPrice] = useState(initial?.hide_travel_price ?? true);
   const [clientId, setClientId] = useState(initial?.client_id ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? defaults.observacoes);

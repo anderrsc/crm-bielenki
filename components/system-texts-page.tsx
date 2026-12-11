@@ -73,10 +73,11 @@ function Field({ field, value }: { field: TextField; value: string }) {
   const id = `texto-${field.key}`;
   const help = field.help && <p className="mt-1 text-xs text-ink/55">{field.help}</p>;
   if (field.kind === "pagamentos") {
-    const marked = value.split(",");
+    // Uma forma só (CRM-007). Valor antigo com várias marcadas fica como "Nenhuma".
+    const chosen = PAYMENT_OPTIONS.some((o) => o.value === value.trim()) ? value.trim() : "";
     return <fieldset><legend className="label">{field.label}</legend>
       <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-xl border bg-surface px-3.5 py-2.5">
-        {PAYMENT_OPTIONS.map((o) => <label key={o.value} className="flex min-h-8 items-center gap-2 text-sm font-semibold"><input type="checkbox" name={field.key} value={o.value} defaultChecked={marked.includes(o.value)} className="h-4 w-4 accent-forest" />{o.label}</label>)}
+        {[{ value: "", label: "Nenhuma" }, ...PAYMENT_OPTIONS].map((o) => <label key={o.value || "nenhuma"} className="flex min-h-8 items-center gap-2 text-sm font-semibold"><input type="radio" name={field.key} value={o.value} defaultChecked={chosen === o.value} className="h-4 w-4 accent-forest" />{o.label}</label>)}
       </div>{help}
     </fieldset>;
   }

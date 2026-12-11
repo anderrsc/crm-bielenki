@@ -1,46 +1,43 @@
 "use client";
+// CRM-007: a forma de pagamento é uma escolha só. Grava em quotes.payment_method, a mesma que a aprovação confere.
+import { useEffect, useState, useTransition } from "react";
+import { updateQuotePaymentMethod } from "@/app/(crm)/actions";
 
-import { useTransition } from "react";
-import { updateQuotePaymentMethods } from "@/app/(crm)/actions";
+export const QUOTE_PAYMENT_OPTIONS = ["pix", "cartao", "cheque", "dinheiro", "transferencia"] as const;
 
-export function QuotePaymentMethods({
-  quoteId,
-  available,
-  selected,
-  labels,
-}: {
-  quoteId: string;
-  available: string[];
-  selected: string[];
-  labels: Record<string, string>;
-}) {
+export function QuotePaymentMethods({ quoteId, selected, labels }: { quoteId: string; selected: string | null; labels: Record<string, string> }) {
   const [pending, startTransition] = useTransition();
+  // A escolha aparece marcada na hora; quando a página volta do servidor, vale o que ficou gravado.
+  const [current, setCurrent] = useState(selected);
+  useEffect(() => setCurrent(selected), [selected]);
 
-  function toggle(method: string, checked: boolean) {
-    const next = checked ? [...new Set([...selected, method])] : selected.filter((m) => m !== method);
+  function choose(method: string) {
+    setCurrent(method);
     const formData = new FormData();
     formData.set("quote_id", quoteId);
-    formData.set("payment_methods", JSON.stringify(next));
-    startTransition(() => updateQuotePaymentMethods(formData));
+    formData.set("payment_method", method);
+    startTransition(() => updateQuotePaymentMethod(formData));
   }
 
   return (
-    <div className="quote-pay-icons">
-      {available.map((method) => {
-        const isChecked = selected.includes(method);
+    <div className="quote-pay-icons" role="radiogroup" aria-label="Forma de pagamento (escolha uma)">
+      {QUOTE_PAYMENT_OPTIONS.map((method) => {
+        const isChecked = current === method;
         return (
-          <label key={method} className="quote-pay-item" data-checked={isChecked}>
+          <label key={method} className={`quote-pay-item${isChecked ? "" : " no-print"}`} data-checked={isChecked}>
             <input
-              type="checkbox"
+              type="radio"
+              name={`pagamento-${quoteId}`}
               className="no-print"
               checked={isChecked}
               disabled={pending}
-              onChange={(e) => toggle(method, e.target.checked)}
+              onChange={() => choose(method)}
             />
             <span>{labels[method] || method}</span>
           </label>
         );
       })}
+      {!current && <span className="quote-pay-item quote-pay-empty">—</span>}
     </div>
   );
 }

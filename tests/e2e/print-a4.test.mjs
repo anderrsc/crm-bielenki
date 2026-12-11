@@ -187,6 +187,8 @@ test("ocultar valores: sem unitário, com total por item e total geral, inclusiv
   assert.ok(!heads.includes("UNIT."), `coluna UNIT. apareceu: ${heads}`);
   // 25/11: o total por item continua visível; só o unitário some.
   assert.ok(heads.includes("TOTAL"), `total por item sumiu: ${heads}`);
-  assert.equal(await page.$(".quote-unit-value, .quote-fin-row"), null);
+  assert.equal(await page.$(".quote-unit-value"), null);
+  // CRM-007: subtotal, desconto e frete continuam visíveis com o unitário oculto.
+  assert.deepEqual(await page.$$eval(".quote-fin-row", (rows) => rows.map((r) => r.children[0].innerText.trim())), ["SUBTOTAL", "DESCONTO", "FRETE"]);
   assert.match(await page.$eval(".quote-fin-total", el => el.innerText), /TOTAL GERAL/);
 });
