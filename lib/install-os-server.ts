@@ -9,6 +9,8 @@ export async function loadInstallState(token: string): Promise<Loaded> {
   if (!db || !validToken(token)) return { state: null, error: qrErrorText("LINK_INVALIDO") };
   const { data, error } = await db.rpc("install_qr_state", { p_token: token });
   if (error || !data) return { state: null, error: qrErrorText(error?.message ?? "LINK_INVALIDO"), retry: Boolean(error && error.code !== "P0001") };
+  // Registro de acesso (QA-013): não impede a página de abrir se falhar.
+  await db.rpc("os_qr_log_access", { p_token: token }).then(() => undefined, () => undefined);
   return { state: data as InstallState & { company_id: string }, error: null };
 }
 
