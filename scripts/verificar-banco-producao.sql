@@ -542,6 +542,7 @@ with expected_columns(table_name, column_name) as (
   ('public', 'os_queue_installed', 'p_order_id uuid', 'c432d19c1908538844aa4b8fd15e4e58'),
   ('public', 'pending_center', '', 'd8db7bbd1c8085362b919f3d66b8f194'),
   ('public', 'preview_quote_aluminum_cost', 'p_quote_id uuid', 'e4eb7375b5d6a71600c566b5dbc0fbbb'),
+  ('public', 'production_order_sheet', 'p_op uuid', '5bf5031c25b82ee7d448836aff97d3d2'),
   ('public', 'production_step_back', 'p_production_order_id uuid, p_reason text', 'd3f78617acc147e0693869d00b3fea81'),
   ('public', 'queue_payment_confirmation', '', '8018d33863f3d60d17b29781808de755'),
   ('public', 'quote_approval_issues', 'p_quote_id uuid', '6fd8758161cab04bed102909ffbf9862'),
