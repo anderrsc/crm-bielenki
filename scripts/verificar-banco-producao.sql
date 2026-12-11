@@ -137,7 +137,7 @@ with expected_columns(table_name, column_name) as (
     ('quote_internal_attachments', 'company_id,content_type,created_at,file_path,id,original_name,quote_id,size_bytes,uploaded_by'),
     ('quote_items', 'company_id,description,id,item_type,metadata,product,quantity,quote_id,requires_production,requires_purchase,total,unit,unit_price'),
     ('quotes', 'approved_at,attendant_id,client_id,client_notes,client_site_id,company_id,created_at,discount,entry_due_date,entry_percent,first_due_date,followup_notified_at,freight,hide_travel_price,hide_unit_prices,id,installation_date,installation_deadline,installation_duration_minutes,installments_count,is_test,measurer_id,measurer_name,notes,payment_method,payment_methods,pdf_generated_at,production_deadline,quote_number,sale_id,sale_type_id,seller_id,seller_name,sent_at,status,subtotal,total,triage_session_id,updated_at,valid_days,valid_until,wvetro_number'),
-    ('receiving_accounts', 'active,company_id,created_at,details,holder_city,holder_name,id,name,opening_balance,opening_date,pix_key,updated_at'),
+    ('receiving_accounts', 'active,company_id,created_at,details,holder_city,holder_name,id,kind,name,opening_balance,opening_date,pix_key,updated_at'),
     ('sale_items', 'company_id,description,id,notes,product,quantity,requires_production,requires_purchase,sale_id,total,unit,unit_price'),
     ('sale_types', 'active,company_id,id,name,requires_installation,requires_production,requires_purchase,revenue_category_id'),
     ('sales', 'client_id,company_id,created_at,current_responsible_id,financial_status,id,installation_status,is_test,next_action,next_action_date,notes,open_amount,operational_status,paid_amount,production_status,sale_number,sale_type_id,seller_id,total,updated_at'),
