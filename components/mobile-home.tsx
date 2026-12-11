@@ -84,9 +84,9 @@ export function MobileHome({ name, greeting, dateLabel, hero, kpis, today, stage
       {stages && <section className="mh-col">
         <div className="mh-section-head"><h2 className="mh-title"><Layers size={20} />Pedidos em andamento</h2><Link href="/pedidos">Ver todos <ChevronRight size={15} /></Link></div>
         <div className="mh-stages">
-          <Link href="/medicoes" data-stage="measure"><strong>{stages.measure}</strong><span>Medição</span></Link>
-          <Link href="/producao" data-stage="production"><strong>{stages.production}</strong><span>Produção</span></Link>
-          <Link href="/instalacoes" data-stage="install"><strong>{stages.install}</strong><span>Instalação</span></Link>
+          <Link href="/pedidos?grupo=medidas" data-stage="measure"><strong>{stages.measure}</strong><span>Medição</span></Link>
+          <Link href="/pedidos?grupo=corte,producao" data-stage="production"><strong>{stages.production}</strong><span>Produção</span></Link>
+          <Link href="/pedidos?grupo=instalacao" data-stage="install"><strong>{stages.install}</strong><span>Instalação</span></Link>
           <Link href="/servicos" data-stage="done" title="Serviços concluídos no mês"><strong>{stages.done}</strong><span>Concluídos</span></Link>
         </div>
       </section>}
