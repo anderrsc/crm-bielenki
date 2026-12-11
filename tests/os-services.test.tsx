@@ -18,6 +18,10 @@ const service: OsRow = { ...base, orderId: '', saleId: '', serviceId: 's1', numb
 test('fila lista manutenções e imprime junto com os pedidos', () => {
   render(<OsQueue rows={[service, order]} filtro="fila" />);
   expect(screen.getByText('Manutenção / serviço')).toBeTruthy();
+  // QA-005: a fila abre sem nada marcado.
+  expect(screen.queryByRole('link', { name: /Imprimir selecionadas/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Apagar selecionadas/ })).toBeNull();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar PED-1' }));
   expect(screen.getByRole('link', { name: /Imprimir selecionadas/ }).getAttribute('href')).toBe('/ordens-servico/imprimir?vendas=v1');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar SRV-1' }));
   expect(screen.getByRole('link', { name: /Imprimir selecionadas/ }).getAttribute('href')).toBe('/ordens-servico/imprimir?vendas=v1&servicos=s1');
@@ -124,6 +128,7 @@ test('confirma somente as ordens selecionadas que aguardam confirmação',async(
   vi.mocked(setOsPrint).mockResolvedValue({error:null,count:1});
   const confirm=vi.spyOn(window,'confirm').mockReturnValue(false);
   render(<OsQueue rows={[{...service,unconfirmed:true},{...order,unconfirmed:true}]} filtro="fila"/>);
+  fireEvent.click(screen.getByRole('checkbox',{name:'Selecionar PED-1'}));
   await act(async()=>{fireEvent.click(screen.getByRole('button',{name:/Confirmar selecionadas/}));});
   expect(confirm.mock.calls[0][0]).toContain("Maria (PED-1)");
   expect(setOsPrint).not.toHaveBeenCalled();
@@ -153,4 +158,20 @@ test('lote acima do limite de impressão avisa em vez de truncar a seleção',()
   fireEvent.click(screen.getByRole('button',{name:/Selecionar todas desta lista/}));
   expect(screen.queryByRole('link',{name:/Imprimir selecionadas/})).toBeNull();
   expect(screen.getByText(/Para imprimir sem perder ordens/)).toBeTruthy();
+});
+
+test('apagar exige marcar à mão, pergunta com quantidade e nomes e não pergunta duas vezes no clique duplo', async () => {
+  vi.mocked(setOsRemoved).mockResolvedValue({ error: null, count: 2 });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  render(<OsQueue rows={[service, order]} filtro="fila" />);
+  expect(screen.queryByRole('button', { name: /Apagar selecionadas/ })).toBeNull();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar PED-1' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar SRV-1' }));
+  const apagar = screen.getByRole('button', { name: /Apagar selecionadas/ });
+  await act(async () => { fireEvent.click(apagar); fireEvent.click(apagar); });
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(confirm.mock.calls[0][0]).toContain('2 ordens de serviço');
+  expect(confirm.mock.calls[0][0]).toContain('Maria (PED-1)');
+  expect(confirm.mock.calls[0][0]).toContain('Francisco (SRV-1)');
+  expect(setOsRemoved).not.toHaveBeenCalled(); // recusou: nada é apagado
 });
