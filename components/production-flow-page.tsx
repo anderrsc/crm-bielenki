@@ -488,7 +488,7 @@ function ProductionCard({ order, people, overdue, waiting }: { order: Order; peo
       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-sand">
         <div className={`h-full rounded-full ${finished ? "bg-emerald-600" : overdue ? "bg-red-500" : "bg-brand-strong"}`} style={{ width: `${pct}%` }} />
       </div>
-      <p className={`mt-2 text-xs ${overdue ? "font-semibold text-red-700" : "text-ink/55"}`}>
+      <p className={`mt-2 text-xs ${overdue ? "font-semibold text-red-700" : !order.planned_end && !finished ? "font-semibold text-amber-700" : "text-ink/55"}`} data-testid="op-prazo">
         {order.planned_end ? `Prazo ${shortDate(order.planned_end)}${overdue ? " · atrasado" : ""}` : "Sem prazo definido"}
       </p>
       <p className={`mt-0.5 text-xs text-ink/55 ${people.length ? "" : "italic"}`}>{people.join(", ") || "Sem funcionário"}</p>
