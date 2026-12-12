@@ -72,7 +72,7 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
         <input type="hidden" name="id" value={String(item.id)} /><input type="hidden" name="order_id" value={id} /><input type="hidden" name="status" value={String(item.status)} />
         <ChecklistToggle done={item.status === "concluido"} title={String(item.title)} byProduction={locked(item.title)} />
         <div className="min-w-0 flex-1"><p className="font-semibold">{String(item.title)}</p>
-          <p className="text-xs text-ink/60">{item.status === "concluido" ? `Concluído por: ${(item.executor as { full_name?: string })?.full_name ?? "Não registrado"}` : `Responsável: ${(item.responsible as { full_name?: string })?.full_name ?? "A definir"}`}</p>
+          <p className="text-xs text-ink/60">{item.status === "concluido" ? `Concluído por: ${(item.executor as { full_name?: string })?.full_name ?? "Sistema (automático)"}${item.completed_at ? ` em ${new Date(String(item.completed_at)).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" })}` : ""}` : `Responsável: ${(item.responsible as { full_name?: string })?.full_name ?? "A definir"}`}</p>
           {item.status === "concluido" && Boolean(item.responsible) && <p className="text-xs text-ink/50">Responsável: {(item.responsible as { full_name?: string }).full_name}</p>}
           {item.status !== "concluido" && locked(item.title) && <p className="text-xs text-ink/50">Marca sozinha quando a etapa for concluída em Produção.</p>}
         </div>
