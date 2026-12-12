@@ -22,8 +22,8 @@ create policy operational_automations_select on public.operational_automations f
   using (company_id = (select public.current_company_id()));
 drop policy if exists operational_automations_update on public.operational_automations;
 create policy operational_automations_update on public.operational_automations for update to authenticated
-  using (company_id = (select public.current_company_id()) and public.has_role(array['administrador', 'gerente']::public.app_role[]))
-  with check (company_id = (select public.current_company_id()) and public.has_role(array['administrador', 'gerente']::public.app_role[]));
+  using (company_id = (select public.current_company_id()) and (select public.has_role(array['administrador', 'gerente']::public.app_role[])))
+  with check (company_id = (select public.current_company_id()) and (select public.has_role(array['administrador', 'gerente']::public.app_role[])));
 revoke all on public.operational_automations from public, anon;
 grant select, update on public.operational_automations to authenticated;
 grant all on public.operational_automations to service_role;
