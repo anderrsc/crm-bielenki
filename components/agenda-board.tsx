@@ -46,8 +46,8 @@ export function AgendaBoard({ events, pending = [], days, today, saving = [], on
   const inRange = new Set(days);
   const visible = events.filter((e) => inRange.has(eventDay(e))).sort(byStart);
   const late = overdueEvents(events, today).sort(byStart);
-  // Domingo só ocupa espaço quando tem serviço.
-  const columns = days.filter((d) => days.length === 1 || weekday(d) !== 0 || d === today || visible.some((e) => eventDay(e) === d));
+  // Domingo aparece sempre (QA-017): dá para marcar serviço no domingo; antes a coluna sumia quando vazia.
+  const columns = days;
   // O que já está na coluna de atrasados não se repete no dia.
   const lateSet = new Set(late);
   const onDay = (list: AgendaEvent[], day: string) => list.filter((e) => eventDay(e) === day && !lateSet.has(e));
