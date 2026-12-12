@@ -1,0 +1,71 @@
+name: Backup do banco
+
+# Backup diário do banco de produção (somente leitura), criptografado, com teste de restauração
+# num Postgres descartável. Procedimento completo: docs/BACKUP-RESTAURACAO.md.
+#
+# Secrets: SUPABASE_DB_URL (já usado nas migrations) e BACKUP_PASSPHRASE (senha da criptografia;
+# sem ela o job para, de propósito: nunca guarda cópia aberta dos dados dos clientes).
+
+on:
+  schedule:
+    - cron: "17 6 * * *" # 03:17 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-banco
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Conferir secrets
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ -n "$DATABASE_URL" ] || { echo "::error::Secret SUPABASE_DB_URL não configurado"; exit 1; }
+          [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::Secret BACKUP_PASSPHRASE não configurado (Settings > Secrets and variables > Actions). Sem ele não há backup."; exit 1; }
+
+      # O Supabase roda Postgres 17: pg_dump e pg_restore precisam ser da versão 17 ou mais nova.
+      - name: Instalar cliente do Postgres 17
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          pg_dump --version
+
+      - name: Fazer o backup
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: scripts/backup/fazer-backup.sh "$RUNNER_TEMP/backup" | tee "$RUNNER_TEMP/arquivo.txt"
+
+      - name: Guardar o backup (criptografado, 30 dias)
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-banco
+          path: ${{ runner.temp }}/backup/*.tar.gpg
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Testar a restauração num Postgres descartável
+        env:
+          ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: scripts/backup/testar-restauracao.sh "$(tail -n 1 "$RUNNER_TEMP/arquivo.txt")"
