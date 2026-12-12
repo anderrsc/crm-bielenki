@@ -240,7 +240,7 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
   if (path[0] === "producao" && path[1] && path[1] !== "materiais-do-pedido") return <ProductionFlowPage id={path[1]} error={search.erro} aviso={(search as { aviso?: string }).aviso} />;
   if (path[0] === "producao") { const p = search as { tipo?: string; aviso?: string; funcionario?: string; de?: string; ate?: string; atrasados?: string }; return <ProductionFlowPage filter={p.tipo} error={search.erro} search={search.q} aviso={p.aviso} person={p.funcionario} from={p.de} to={p.ate} late={p.atrasados === "1"} />; }
   if (path[0] === "instalacoes" && path[1]) return <InstallationChecklistPage id={path[1]} error={search.erro} saved={(search as { salvo?: string }).salvo === "1"}  aviso={(search as { aviso?: string }).aviso} />;
-  if (path[0] === "instalacoes") return <InstallationBoard done={(search as { situacao?: string }).situacao === "encerradas"} />;
+  if (path[0] === "instalacoes") return <InstallationBoard done={(search as { situacao?: string }).situacao === "encerradas"} week={(search as { semana?: string }).semana === "1"} />;
   if (path[0] === "clientes" && path[1] === "novo") {let sources:{id:string;name:string}[]=[];if(process.env.NEXT_PUBLIC_SUPABASE_URL){const db=await getRequestClient();const result=await db.from("lead_sources").select("id,name").eq("active",true).order("sort_order");sources=result.data??[];}return <ClientForm error={search.erro} sources={sources}/>;}
   if (path[0] === "clientes" && path[1] && path[2] === "editar") {if(!process.env.NEXT_PUBLIC_SUPABASE_URL)return notFound();const db=await getRequestClient();const [clientResult,sourceResult]=await Promise.all([db.from("clients").select("id,name,tax_id,phone,email,address,neighborhood,postal_code,city,state,notes,lead_source_id,auto_messages_optout").eq("id",path[1]).single(),db.from("lead_sources").select("id,name").eq("active",true).order("sort_order")]);if(!clientResult.data)return notFound();return <ClientForm error={search.erro} sources={sourceResult.data??[]} client={clientResult.data}/>;}
   if (path[0] === "vendas" && path[1] === "nova") {
@@ -355,6 +355,8 @@ export default async function CatchAll({ params, searchParams }: { params: Promi
     if (path[0] === "orcamentos" && quoteStatus && ["rascunho","enviado","aprovado","recusado","cancelado"].includes(quoteStatus)) request = request.eq("status", quoteStatus);
     // "Pendentes" = a mesma definição do contador do painel (nem aprovado, nem recusado, cancelado ou perdido).
     else if (path[0] === "orcamentos" && quoteStatus === "pendentes") request = request.not("status", "in", "(aprovado,recusado,cancelado,perdido)");
+    // Estoque abaixo do mínimo = mesma definição do painel "Decisões do dia" (comprar > 0).
+    if (path[0] === "estoque" && (search as { abaixo?: string }).abaixo === "1") request = request.gt("comprar", 0);
     // Filtros de orcamentos/vendas: periodo, vendedor e servico.
     const f = search as { de?: string; ate?: string; vendedor?: string; servico?: string };
     const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
