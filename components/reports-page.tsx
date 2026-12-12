@@ -1,4 +1,5 @@
 import { AlertTriangle, Banknote, CalendarRange, ChartNoAxesColumnIncreasing, CircleDollarSign, FileText, ShoppingCart, TrendingUp } from "lucide-react";
+import { MarginReport } from "@/components/margin-report";
 import { PrintButton } from "@/components/print-button";
 import { getRequestClient } from "@/lib/supabase/server";
 import { money, shortDate, todayISO, APP_TIME_ZONE } from "@/lib/utils";
@@ -16,6 +17,7 @@ export async function ReportsPage({start,end}:{start?:string;end?:string}){
     <section className="report-kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards.map(card=><div className="card p-5" key={card.label}><div className="flex items-center justify-between"><p className="text-sm font-medium text-ink/55">{card.label}</p><span className={`rounded-xl p-2.5 ${card.color}`}><card.icon className="h-5 w-5"/></span></div><p className="mt-4 text-2xl font-black">{card.value}</p><p className="mt-1 text-xs text-ink/40">{card.detail}</p></div>)}</section>
     <section className="report-breakdown mt-5 grid gap-5 lg:grid-cols-2"><ChartCard title="Vendas por tipo" data={data.sales_by_type}/><Monthly data={data.monthly_sales}/><ChartCard title="Pipeline por etapa" note="Hoje. Ganhas e perdidas: últimos 60 dias." data={data.pipeline_by_stage}/><QuoteStatus data={data.quotes_by_status}/></section>
     <section className="report-kpis mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Risk label="Contas vencidas" value={money(data.overdue_receivable)} icon={AlertTriangle} tone="red"/><Risk label="Compras atrasadas" value={String(data.late_purchases)} icon={ShoppingCart} tone="orange"/><Risk label="Pedidos bloqueados" value={String(data.blocked_orders)} icon={AlertTriangle} tone="red"/><Risk label="Aguardando material" value={String(data.waiting_materials)} icon={FileText} tone="amber"/></section>
+    {process.env.NEXT_PUBLIC_SUPABASE_URL&&<MarginReport from={from} to={to}/>}
     <section className="report-totals card mt-5 grid gap-6 p-6 sm:grid-cols-3"><Total label="A receber" value={money(data.receivable)}/><Total label="A pagar" value={money(data.payable)}/><Total label="Saldo previsto" value={money(data.receivable-data.payable)} accent/></section></div>
   </div>;
 }
