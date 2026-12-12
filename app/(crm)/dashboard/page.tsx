@@ -1,3 +1,4 @@
+import { DecisionPanel } from "@/components/decision-panel";
 import { countByGroup, percentBr } from "@/lib/order-etapa-groups";
 import { Suspense } from "react";
 import { PriorityQueue } from "@/components/priority-queue";
@@ -184,6 +185,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
         </div>
       )}
 
+      {aba === "geral" && <Suspense fallback={<div className="ui-skeleton mb-6 h-32" aria-hidden />}><DecisionPanel canViewFinancial={canViewFinancial} /></Suspense>}
       {aba === "geral" && <Suspense fallback={<div className="ui-skeleton mb-5 h-24" aria-hidden />}><MyWork /></Suspense>}
       {aba === "geral" && <Suspense fallback={<div className="ui-skeleton mb-6 h-24" aria-hidden />}><PriorityQueue /></Suspense>}
 

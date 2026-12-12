@@ -48,12 +48,16 @@ export function InstallationList({ rows, done, today }: { rows: InstallationRow[
   </section>)}</div>;
 }
 
-export async function InstallationBoard({ done }: { done: boolean }) {
+export async function InstallationBoard({ done, week = false }: { done: boolean; week?: boolean }) {
   const db = await getRequestClient();
   let query = db.from("v_installation_board").select("*");
   query = done ? query.in("situation", ["concluida", "cancelada"]).order("scheduled_at", { ascending: false }).limit(100)
     : query.in("situation", ["sem_data", "agendada", "em_andamento"]).order("scheduled_at").limit(300);
   const { data, error } = await query;
+  const today = dayOf(new Date().toISOString());
+  const weekEnd = dayOf(new Date(Date.now() + 6 * 86_400_000).toISOString());
+  // "Esta semana" = a mesma janela e situações do painel Decisões do dia (agendadas ou em andamento, de hoje a +6 dias).
+  const rows = ((data ?? []) as unknown as InstallationRow[]).filter((r) => !week || (!done && (r.situation === "agendada" || r.situation === "em_andamento") && !!r.scheduled_at && dayOf(r.scheduled_at) >= today && dayOf(r.scheduled_at) <= weekEnd));
   return <div className="mx-auto max-w-[1500px] space-y-4">
     <header><h1 className="text-2xl font-semibold">Instalações</h1><p className="text-sm text-ink/55">Tudo que está marcado na Agenda e nas fichas de instalação.</p></header>
     <nav aria-label="Situação das instalações" className="flex flex-wrap gap-2">
@@ -62,6 +66,7 @@ export async function InstallationBoard({ done }: { done: boolean }) {
       <Link href="/agenda" className="button-ghost">Marcar na Agenda</Link>
     </nav>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Não foi possível carregar as instalações.</p>}
-    <InstallationList rows={(data ?? []) as unknown as InstallationRow[]} done={done} today={dayOf(new Date().toISOString())} />
+    {week && <p className="text-sm text-ink/60" data-testid="week-filter">Mostrando só as instalações dos próximos 7 dias. <Link className="underline" href="/instalacoes">Ver todas</Link></p>}
+    <InstallationList rows={rows} done={done} today={today} />
   </div>;
 }
