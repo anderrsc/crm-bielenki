@@ -3,6 +3,7 @@ import { getRequestClient } from "@/lib/supabase/server";
 import { Plus, Play, Trash2, Zap, Clock, XCircle, ArrowRight, MessageSquare, Webhook, BarChart3, UserPlus, UserCheck, FileText, Send, CheckSquare, Wrench, CalendarCheck, AlertTriangle, CircleDollarSign, Link2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { deleteWorkflow } from "@/app/(crm)/actions";
+import { OperationalAutomations } from "@/components/operational-automations";
 import { AutomationNotice } from "@/components/automation-notice";
 import { ConfirmButton } from "@/components/confirm-button";
 
@@ -93,6 +94,7 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
     { key: "mensagens", label: "Mensagens", icon: <MessageSquare className="h-4 w-4" /> },
     { key: "execucoes", label: "Execuções", icon: <BarChart3 className="h-4 w-4" /> },
     { key: "webhooks", label: "Webhooks", icon: <Webhook className="h-4 w-4" /> },
+    { key: "operacionais", label: "Tarefas automáticas", icon: <CheckSquare className="h-4 w-4" /> },
   ];
 
   return (
@@ -128,6 +130,8 @@ export async function AutomationsHub({ tab = "fluxos", saved, error }: { tab?: s
           </Link>
         ))}
       </div>
+
+      {tab === "operacionais" && <OperationalAutomations error={error} />}
 
       {/* Tab: Fluxos */}
       {tab === "fluxos" && (

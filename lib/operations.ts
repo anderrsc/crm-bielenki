@@ -19,6 +19,11 @@ export function operationsDb() {
 export async function runOperations(db: ReturnType<typeof operationsDb>, cfg: { vapid_public: string; vapid_private: string }) {
   const deadline=Date.now()+42000;
   const productionAlerts = runProductionAlerts(db, deadline).catch(e => console.error('Fila de avisos da produção:', e instanceof Error ? e.message : e));
+  // CRM-027: tarefas automáticas (orçamento sem resposta, estoque abaixo do mínimo, avaliação pós-instalação).
+  // Uma vez por hora basta; a função não repete tarefa já criada.
+  const automations = new Date().getUTCMinutes() < 5
+    ? Promise.resolve(db.rpc('run_operational_automations')).then(r => { if (r.error) console.error('Automações operacionais:', r.error.message); }, e => console.error('Automações operacionais:', e instanceof Error ? e.message : e))
+    : Promise.resolve();
   let reconciled = 0;
   const { data: agents, error } = await db.from('ai_agent_config').select('*').eq('wpp_provider', 'evolution').not('evolution_api_url', 'is', null);
   if (error) throw error;
@@ -147,6 +152,7 @@ export async function runOperations(db: ReturnType<typeof operationsDb>, cfg: { 
   // Acompanhamento comercial da Lia (24 h sem resposta, até 3 tentativas): só roda onde o dono ligou.
   // Falha aqui não pode parar o resto da rotina.
   await productionAlerts;
+  await automations;
   try { await runOsReminders(db); } catch (e) { console.error('Pós-instalação sem resposta:', e instanceof Error ? e.message : e); }
   try { await runLiaFollowups(db); } catch (e) { console.error('Acompanhamento da Lia:', e instanceof Error ? e.message : e); }
   const { data: reminders, error: reminderError } = await db.rpc('collect_quote_followups');
