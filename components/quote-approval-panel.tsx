@@ -4,6 +4,7 @@ import { approveQuote, saveApprovalDraft } from "@/app/(crm)/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { getRequestClient } from "@/lib/supabase/server";
 import { FormMemory } from "@/components/form-memory";
+import { ApprovalSummaryLive } from "@/components/approval-summary";
 
 type Issue = { campo: string; mensagem: string };
 type Terms = {
@@ -65,6 +66,7 @@ export async function QuoteApprovalPanel({ quoteId }: { quoteId: string }) {
         <input name="installation_date" type="date" className="field mt-1 w-full" defaultValue={t.installation_date ?? ""}/></label>}
       {!t.sent_at && <label className="flex items-start gap-2 text-sm sm:col-span-2 lg:col-span-3"><input type="checkbox" name="external_confirmed" value="1" className="mt-1"/>
         <span>Este orçamento ainda não foi enviado. Confirmo que o cliente aprovou <b>fora do sistema</b> (isso fica registrado no histórico).</span></label>}
+      <ApprovalSummaryLive total={Number(t.total ?? 0)} pickup={pickup}/>
       <div className="sm:col-span-2 lg:col-span-3">
         <ConfirmButton formAction={approveQuote} className="button" message="Aprovar gera venda, pedido, produção e as parcelas combinadas. Confirmar aprovação?"><CheckCircle2 className="h-4 w-4"/> Salvar e aprovar orçamento</ConfirmButton>
         <button type="submit" formAction={saveApprovalDraft} className="button-ghost ml-2">Salvar sem aprovar</button></div>
