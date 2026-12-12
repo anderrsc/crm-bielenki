@@ -3,6 +3,8 @@
 import { useEffect, useRef, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+const FOCUS_KEY = "live-search:refocus";
+
 /** Server-backed lists keep their filters and search the whole dataset as you type. */
 export function LiveSearchForm({ children, className, action, query = "", delay = 300 }: {
   children: ReactNode; className?: string; action?: string; query?: string; delay?: number;
@@ -53,6 +55,18 @@ export function LiveSearchForm({ children, className, action, query = "", delay 
     typedEarly.current = false;
   }, [query, pathname]);
 
+  // Se a atualização da lista tirou o foco do campo (a tela recarrega e o foco cai na página),
+  // devolve o foco ao campo, no fim do texto, só quando a pessoa estava digitando há instantes.
+  useEffect(() => {
+    let at = 0;
+    try { at = Number(sessionStorage.getItem(FOCUS_KEY) ?? 0); } catch { return; }
+    if (!at || Date.now() - at > 5000) return;
+    const input = form.current?.elements.namedItem("q") as HTMLInputElement | null;
+    if (!input || (document.activeElement && document.activeElement !== document.body && document.activeElement !== input)) return;
+    if (document.activeElement !== input) { input.focus(); const end = input.value.length; input.setSelectionRange?.(end, end); }
+    try { sessionStorage.removeItem(FOCUS_KEY); } catch { /* ignora */ }
+  });
+
   const search = () => {
     cancel();
     if (!form.current || composing.current) return;
@@ -67,6 +81,8 @@ export function LiveSearchForm({ children, className, action, query = "", delay 
     const href = target + (params.size ? `?${params}` : "");
     if (href === window.location.pathname + window.location.search) return;
     const term = ((form.current.elements.namedItem("q") as HTMLInputElement | null)?.value ?? "").trim();
+    const field = form.current.elements.namedItem("q") as HTMLInputElement | null;
+    if (field && document.activeElement === field) { try { sessionStorage.setItem(FOCUS_KEY, String(Date.now())); } catch { /* sem armazenamento: segue sem recuperar foco */ } }
     startTransition(() => router.replace(href, { scroll: false }));
     // Se a navegação suave travar (a tela fica "buscando" e a lista não muda), navega de forma direta.
     if (stuck.current !== null) clearTimeout(stuck.current);
