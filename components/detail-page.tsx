@@ -60,6 +60,7 @@ export async function DetailPage({ config, id, error: actionError, notice, base 
     {siteTable && siteRecord && <RecordSite table={siteTable} id={id} clientId={siteRecord.client_id} siteId={siteRecord.client_site_id} sites={recordSites} />}
     {config.table === "clients" && <ClientSites clientId={id} sites={(sitesResult.data ?? []) as unknown as ClientSite[]} />}
     {config.table === "clients" && <Suspense fallback={<div className="ui-skeleton mt-5 h-24" aria-hidden/>}><ClientHistory clientId={id} sites={((sitesResult.data ?? []) as unknown as ClientSite[]).map(({id,name})=>({id,name}))}/></Suspense>}
+    {config.table === "v_order_overview" && <OrderResultCard orderId={id} />}
     {config.table === "v_order_overview" && <OrderAluminumCost orderId={id} />}
     {config.table === "v_order_overview" && <div className="mt-5"><OrderStockPanel orderId={id} back={`/pedidos/${id}`} /></div>}
     {config.table === "v_order_overview" && <OrderProductionPhotos orderId={id} />}
@@ -95,4 +96,5 @@ const get = (row: Record<string, unknown>, path: string) => path.split(".").redu
 const format = (value: unknown, kind?: string) => kind === "money" ? money(value as number) : kind === "date" ? shortDate(value as string) : kind === "status" ? statusLabel(String(value ?? "-")) : String(value ?? "-").replaceAll("_", " ");
 function Missing({ message }: { message?: string }) { return <div className="card mx-auto max-w-2xl p-8"><h1 className="text-2xl font-semibold">Registro não encontrado</h1><p className="mt-2 text-sm text-ink/50">{message ?? "Configure o Supabase e execute as migrações para consultar este registro."}</p></div>; }
 import { OrderAluminumCost } from "./aluminum-cost-summary";
+import { OrderResultCard } from "./order-result-card";
 import { OrderStockPanel } from "./stock-panels";
