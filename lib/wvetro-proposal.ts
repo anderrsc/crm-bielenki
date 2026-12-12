@@ -97,7 +97,8 @@ function textAfter(row: Row, label: string, stopAt?: string): string {
 const startsWith = (row: Row, label: string) => joinRow(row).toUpperCase().startsWith(label.toUpperCase());
 const has = (row: Row, label: string) => joinRow(row).toUpperCase().includes(label.toUpperCase());
 
-const COLUMNS = ["TIPO", "QTDE.", "LARGURA:", "ALTURA:", "METRAGEM:", "DT.INSTALAÇÃO"] as const;
+// "ITEM", "M2:" e os valores aparecem no segundo layout do W.Vetro; entram só para os números não caírem na coluna vizinha.
+const COLUMNS = ["TIPO", "ITEM", "QTDE.", "M2:", "LARGURA:", "ALTURA:", "METRAGEM:", "VLR. UNIT.", "VLR. TOTAL", "DT.INSTALAÇÃO"] as const;
 
 /** Lê a linha de números alinhando cada valor com a coluna do cabeçalho mais próxima. */
 function readMeasures(header: Row, values: Row) {
@@ -140,7 +141,7 @@ export function parseWvetroRows(rows: Row[]): WvetroProposal {
       finish();
       mode = "item";
       titleDone = false;
-      const ambiente = textAfter(row, "*LOCAL/AMBIENTE:", "ITEM NRO:");
+      const ambiente = textAfter(row, "*LOCAL/AMBIENTE:", "ITEM NRO:").replace(/\s*TIPO:?$/i, "");
       const n = Number(valueAfter(row, "ITEM NRO:") ?? proposal.itens.length + 1);
       item = { n: Number.isFinite(n) ? n : proposal.itens.length + 1, ambiente, produto: "", linha: "", corEsquadria: "", corAcessorio: "", vidro: "", quantidade: 0, largura: 0, altura: 0, metragem: null, observacoes: "", variaveis: [] };
       continue;
@@ -183,21 +184,29 @@ export function parseWvetroRows(rows: Row[]): WvetroProposal {
 
     if (mode === "item" && item) {
       const it: WvetroItem = item;
-      if (startsWith(row, "*LINHA:")) { it.linha = textAfter(row, "*LINHA:"); titleDone = true; continue; }
-      if (startsWith(row, "*COR ESQUADRIA:")) {
-        it.corEsquadria = textAfter(row, "*COR ESQUADRIA:", "*COR");
+      if (startsWith(row, "*LINHA:") || startsWith(row, "LINHA:")) { it.linha = textAfter(row, upper.startsWith("*") ? "*LINHA:" : "LINHA:", "DATA ENTREGA"); titleDone = true; continue; }
+      if (startsWith(row, "*COR ESQUADRIA:") || startsWith(row, "*COR PERFIL:")) {
+        const label = upper.startsWith("*COR PERFIL:") ? "*COR PERFIL:" : "*COR ESQUADRIA:";
+        it.corEsquadria = textAfter(row, label, "*COR");
         it.corAcessorio = textAfter(row, "ACESSÓRIO:");
+        titleDone = true;
         continue;
       }
       if (startsWith(row, "*COR VIDRO")) { it.vidro = clean(textAfter(row, "*COR VIDRO").replace(/^:/, "")); continue; }
       if (has(row, "QTDE.") && has(row, "LARGURA")) {
-        const values = rows[r + 1] ?? [];
-        const m = readMeasures(row, values);
+        // No segundo layout, a descrição do vidro vem entre o cabeçalho e os números.
+        const startsNumeric = (x?: Row) => !!x?.length && /^\d/.test(clean(x.filter((c) => clean(c.s))[0]?.s ?? ""));
+        let valuesAt = r + 1;
+        if (!startsNumeric(rows[valuesAt]) && startsNumeric(rows[valuesAt + 1])) {
+          if (!it.vidro) it.vidro = joinRow((rows[valuesAt] ?? []).filter((c) => clean(c.s)));
+          valuesAt++;
+        }
+        const m = readMeasures(row, rows[valuesAt] ?? []);
         it.quantidade = brNumber(m["QTDE."]) ?? 0;
         it.largura = brNumber(m["LARGURA:"]) ?? 0;
         it.altura = brNumber(m["ALTURA:"]) ?? 0;
-        it.metragem = brNumber(m["METRAGEM:"]);
-        r++;
+        it.metragem = brNumber(m["METRAGEM:"]) ?? brNumber(m["M2:"]);
+        r = valuesAt;
         continue;
       }
       if (upper.startsWith("OBSERVAÇÕES DESTE ITEM") || upper.startsWith("OBSERVACOES DESTE ITEM")) { mode = "itemObs"; continue; }
