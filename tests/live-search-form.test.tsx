@@ -114,3 +114,24 @@ test('plano B: se a navegação suave trava, depois de 8 s a página abre direto
   expect(assign).toHaveBeenCalledWith('/estoque?q=calha');
   Object.defineProperty(window, 'location', { configurable: true, value: original });
 });
+
+test('se a atualização da lista tirar o foco do campo, o foco volta ao fim do texto', () => {
+  sessionStorage.setItem('live-search:refocus', String(Date.now()));
+  render(field('calha'));
+  const input = screen.getByRole('textbox') as HTMLInputElement;
+  expect(document.activeElement).toBe(input);
+  expect(input.selectionStart).toBe(5);
+  expect(sessionStorage.getItem('live-search:refocus')).toBeNull();
+});
+test('sem digitação recente, abrir a página não puxa o foco', () => {
+  sessionStorage.removeItem('live-search:refocus');
+  render(field('calha'));
+  expect(document.activeElement).not.toBe(screen.getByRole('textbox'));
+});
+test('foco em outro campo não é roubado', () => {
+  sessionStorage.setItem('live-search:refocus', String(Date.now()));
+  const other = document.body.appendChild(document.createElement('input')); other.focus();
+  render(field('calha'));
+  expect(document.activeElement).toBe(other);
+  other.remove(); sessionStorage.removeItem('live-search:refocus');
+});
