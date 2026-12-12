@@ -46,7 +46,7 @@ export function SaleWorkspace({ data, error, received, notice, operation, alumin
   const hasMeasurements = Boolean(measurementStep || measurements.length);
   const measurementPending = hasMeasurements && measurementStep?.status !== "concluido";
   const nextAction = order?.etapa_acao || order?.next_action;
-  const history = [...(operation?.history ?? []),...checklist.filter(item=>item.status==="concluido"&&item.completed_at&&Number.isFinite(Date.parse(item.completed_at))).map(item=>({action:"Etapa concluída",at:item.completed_at!,who:item.executor?.full_name??null,detail:item.title}))].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+  const history = [...(operation?.history ?? []),...checklist.filter(item=>item.status==="concluido"&&item.completed_at&&Number.isFinite(Date.parse(item.completed_at))).map(item=>({action:"Etapa concluída",at:item.completed_at!,who:item.executor?.full_name??"Sistema (automático)",detail:item.title}))].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
   const payment = (entry: SaleEntry, primary = false) => <PaymentDialog entryId={entry.id} openAmount={Number(entry.open_amount)}
     interestAmount={Number(entry.interest_amount ?? 0)} discountAmount={Number(entry.discount_amount ?? 0)}
     installmentCount={Number(entry.installment_count ?? 1)} firstDueDate={entry.first_installment_due_date ?? entry.due_date}
